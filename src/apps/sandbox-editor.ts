@@ -57,8 +57,12 @@ import { mountObjectParticles } from './object-particles';
 import { mountObjectSounds } from './object-sounds';
 import { mountRouteTool } from './route-tool';
 import { mountWayTool, wayTracing } from './way-tool';
+import { modePicked, pickedMode } from './character-modes';
+import { withTraits } from '../content/character-modes';
 import { legsAfter, mountWayPoints } from './way-points';
 import { followLinePieces, isLinePiece, lineOfPiece } from '../content/conveyor-line';
+import { driveShares } from '../content/robot-drive';
+import { startRobotMode } from '../content/robot-modes';
 import { mobileRobot, travelling } from '../content/mobile-robots';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
@@ -813,7 +817,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const rect = canvas?.getBoundingClientRect();
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
-    const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale);
+    const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale, driveShares(draft!.settings?.robotDrive, startRobotMode(draft!.settings?.robotModes)));
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
     const stops = way ? routeStops(way) : [];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
@@ -838,13 +842,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   /** A point of a moving platform being dragged: the route shown meanwhile, committed on release. */
   let routeDrag: { id: string; route: Way } | undefined;
+  /** The way of the mode its sheet is about, when that one has its own (docs/238 § 4). */
+  function ownWay(entity: Entity) {
+    const mode = entity.modeTraits && draft && pickedMode(draft, entity)?.name, way = mode === undefined ? undefined : entity.modeTraits![mode]?.way;
+    return mode !== undefined && way?.points.length ? { mode, way } : undefined;
+  }
   /** The points an object travels through: a platform's route, or a slime's patrol (SLIME-2), flat on the floor. */
   type Way = Pick<NonNullable<Entity['route']>, 'points' | 'closed'>;
-  function wayOf({ route, slime }: Entity): Way | undefined {
+  function wayOf(entity: Entity): Way | undefined {
+    const { route, slime } = entity, own = ownWay(entity);
+    if (own) return own.way;
     const patrol = slime?.patrol;
     return route ?? (patrol && { points: patrol.points.map(([x, z]) => [x, 0, z] as [number, number, number]), ...(patrol.closed ? { closed: true as const } : {}) });
   }
   function withWay(item: Entity, { points }: Way): Entity {
+    const own = ownWay(item);
+    if (own) return withTraits(item, own.mode, { way: { ...own.way, points: [...points] } });
     if (item.route) return { ...item, route: { ...item.route, points } };
     if (!item.slime && routeDrag?.id === item.id) return firstWay(item, points);
     const { slime } = item;
@@ -863,23 +876,26 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     grid: () => Number(gridStep.value) || 0.05,
     preview: (id, points) => {
       const item = draft?.entities.find(other => other.id === id);
-      routeDrag = item && points ? { id, route: { points: [...points], ...(item.route?.closed ? { closed: true as const } : {}) } } : undefined;
+      routeDrag = item && points ? { id, route: { points: [...points], ...(wayOf(item)?.closed ? { closed: true as const } : {}) } } : undefined;
       if (draft && editing()) showJumps();
     },
     commit: (id, points) => replaceEntity(id, item => {
+      if (ownWay(item)) return withWay(item, { points: [...points] });
       if (!item.route) return firstWay(item, [...points]);
       const { legs, ...route } = item.route;
       const kept = legs?.slice(0, points.length);
       return { ...item, route: { ...route, points: [...points], ...(kept?.length ? { legs: kept } : {}) } };
     }),
   });
+  const showPicked = () => { if (draft && editing()) showJumps(); };
+  modePicked.add(showPicked);
   wayTracing.start = id => {
     const item = draft?.entities.find(other => other.id === id);
     if (!item || !editing()) return;
     if (selected !== id) select(id);
     const robot = mobileRobot(item);
     const top = mainTop(item)?.y ?? item.position[1];
-    wayTool.start({ id, label: item.label || id, place: item.position, plane: robot ? item.position[1] - item.size[1] / 2 : top, ...(robot?.flies ? { level: 1, points: [[0, 1, 0]] as const } : {}) });
+    wayTool.start({ id, label: item.label || id, place: item.position, plane: robot || item.slime ? item.position[1] - item.size[1] / 2 : top, ...(robot?.flies ? { level: 1, points: [[0, 1, 0]] as const } : {}) });
   };
   /** The points of the route of what is chosen, edited in the view with the gestures of every 3D point (POINTS-2). */
   const wayPoints = mountWayPoints({
@@ -898,7 +914,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     },
     commit: (id, points, change) => replaceEntity(id, item => {
       const next = withWay(item, { points: points.map(point => [...point] as [number, number, number]) });
-      if (!next.route || (change.added === undefined && change.removed === undefined)) return next;
+      if (!next.route || ownWay(item) || (change.added === undefined && change.removed === undefined)) return next;
       const { legs, ...route } = next.route;
       const kept = legsAfter(legs, change);
       return { ...next, route: { ...route, ...(kept ? { legs: kept } : {}) } };
@@ -1551,7 +1567,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     ...room.settings, engine: undefined, resources: undefined, loading: undefined, browserProtocol: undefined, ghostProtocol: undefined,
     fall: undefined, fallHold: undefined, deckBalance: undefined, actionSounds: undefined, materialSounds: undefined, audio: undefined, soundLibrary: undefined,
     soundFiles: undefined, voices: undefined, lexicon: undefined,
-    robotModes: undefined, trainee: undefined, freedArms: undefined, capabilities: undefined, capabilityStates: undefined, idleReactions: undefined,
+    robotModes: undefined, robotDrive: undefined, trainee: undefined, freedArms: undefined, capabilities: undefined, capabilityStates: undefined, idleReactions: undefined,
   });
   /**
    * Level settings are built once per view: those changes need a new edit view. A
@@ -3026,6 +3042,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     cancel() { leave(false); },
     dispose() {
       controller.abort();
+      modePicked.delete(showPicked);
       boxTool.dispose();
       cameraBar.dispose();
       notice.dispose();

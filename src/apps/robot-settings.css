@@ -37,3 +37,12 @@
 .robot-stations li, .robot-animations li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 8px; }
 .robot-stations small { color: var(--muted); }
 .object-settings .robot-animations label.inline { margin: 2px 0; }
+/* « Conduite » (robot-drive-panel.ts) : le curseur sous son nom, ce qu’il donne à droite. */
+.object-settings .robot-drive-style { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: 8px; align-items: center; margin: 8px 0; }
+.robot-drive { display: grid; gap: 6px; }
+.robot-drive-dial { display: grid; grid-template-columns: minmax(0, 1fr) 7.2em 28px; gap: 0 8px; align-items: end; }
+.object-settings .robot-drive-dial label { display: grid; gap: 0; margin: 0; font-size: 13px; }
+.object-settings .robot-drive-dial input { width: 100%; margin: 0; }
+.robot-drive-dial output { padding-bottom: 3px; color: var(--muted); font-size: 12.5px; text-align: right; font-variant-numeric: tabular-nums; }
+.robot-drive-dial[data-own="true"] output { color: inherit; font-weight: 700; }
+.robot-settings .robot-drive-dial button { min-width: 0; min-height: 26px; padding: 0; }

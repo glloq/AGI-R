@@ -34,6 +34,7 @@ import { MAX_SOUND_FILE_CHARS, MAX_SOUND_FILES, SOUND_FILE_ID, SOUND_FILE_MIMES,
 import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DELAY } from './level-settings';
 import { handGesture } from './hand-traits';
 import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
+import { robotDriveSchema } from './robot-drive';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -1714,6 +1715,8 @@ export const roomDocumentSchema = z.strictObject({
      * Absent: the tall tank only, as before v44.
      */
     robotModes: z.optional(robotModesSchema),
+    /** How R-01 drives here (docs/238 § 4). Absent: as always. */
+    robotDrive: z.optional(robotDriveSchema),
     /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
     hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**
@@ -2036,6 +2039,8 @@ export const roomDocumentSchema = z.strictObject({
       /** A slime: another temper than that of its sheet; its cannons shut. */
       temper: z.optional(z.enum(['curious', 'hunter'])),
       laser: z.optional(z.literal(false)),
+      /** A way of its own, from its place as `route` (a robot that goes by itself) or `patrol` (a slime); no point: a robot waits at its place. */
+      way: z.optional(z.strictObject({ points: list(z.tuple([num(-20, 20), num(-10, 10), num(-20, 20)]), 0, ROUTE_POINTS), closed: z.optional(z.literal(true)) })),
     }))),
     /** A quadruped that minds R-01 (lot CHIEN-1, docs/201, optional, no schema bump): see `companion.ts`. */
     companion: z.optional(z.strictObject({ range: num(0.5, 6), watch: z.optional(z.literal(true)), wait: z.optional(z.literal(true)) })),

@@ -1816,7 +1816,7 @@ export function startSession(
     }
     // The edge is only looked for when the waiting moods may play (a few bodies, twice).
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
-    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
+    mood.update({ now, edge, airborne: world.airborne, height: world.player[1], leap: world.jumpRise(), empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
       perched: !edge && !world.airborne && world.player[1] > PERCHED_HEIGHT, listening: listening(),
       low: world.room.battery !== undefined && world.body.level < LOW_BATTERY, incline: inclineOf(world.groundPitch()) });
     // T10: driving from a lit place into the dark, lamp off; the neck pulls in, the head sweeps.

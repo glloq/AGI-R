@@ -48,28 +48,32 @@ const NEAR = 1.6;
 const SPAN = 1.2;
 const MOST = 6;
 
+/** How the level has R-01 drive (`robot-drive.ts`): shares of its usual speed and jump. */
+export interface Leap { readonly speed: number; readonly jump: number }
+const USUAL: Leap = { speed: 1, jump: 1 };
+
 /** Margin kept under the engine's limits: a ledge right at them is missed now and then. */
 const MARGIN = 0.02;
 
 /** Distance travelled in a jump `height` high before landing `rise` higher (lands a step under its top). */
-export function jumpReach(height: number, rise: number, scale = 1) {
+export function jumpReach(height: number, rise: number, scale = 1, pace = 1) {
   const land = rise - STEP_HEIGHT + MARGIN;
   if (land > height + 1e-9) return -1;
   const v = Math.sqrt(2 * GRAVITY * height);
-  return SPEED * scale * (v / GRAVITY + Math.sqrt(2 * Math.max(0, height - land) / GRAVITY));
+  return SPEED * scale * pace * (v / GRAVITY + Math.sqrt(2 * Math.max(0, height - land) / GRAVITY));
 }
 
 /** How the robot climbs `rise` metres over a gap `gap` metres wide (rise ≥ 0). */
-export function climb(rise: number, gap: number, scale = 1): Climb {
+export function climb(rise: number, gap: number, scale = 1, { speed, jump }: Leap = USUAL): Climb {
   if (rise <= STEP_HEIGHT + 1e-9 && gap <= WALK_GAP * scale) return 'walk';
-  if (gap <= jumpReach(JUMP_HEIGHT, rise, scale) + 1e-9) return 'hop';
-  if (gap <= jumpReach(JUMP_CHARGE.max, rise, scale) + 1e-9) return 'charged';
+  if (gap <= jumpReach(JUMP_HEIGHT * jump, rise, scale, speed) + 1e-9) return 'hop';
+  if (gap <= jumpReach(JUMP_CHARGE.max * jump, rise, scale, speed) + 1e-9) return 'charged';
   return 'none';
 }
 
 /** Can the robot get down `drop` metres (≥ 0) over a gap `gap` wide (a charged jump at most)? */
-export function descend(drop: number, gap: number, scale = 1) {
-  return gap <= WALK_GAP * scale || gap <= jumpReach(JUMP_CHARGE.max, -drop, scale) + 1e-9;
+export function descend(drop: number, gap: number, scale = 1, { speed, jump }: Leap = USUAL) {
+  return gap <= WALK_GAP * scale || gap <= jumpReach(JUMP_CHARGE.max * jump, -drop, scale, speed) + 1e-9;
 }
 
 const HIDDEN = new Set(['wall', 'ceiling', 'lintel', 'door', 'light', 'trigger']);
@@ -105,23 +109,23 @@ function closest(a0: number, a1: number, b0: number, b1: number): [number, numbe
 }
 
 /** The link between two tops (from `a`, the selection, to `b`). */
-export function linkOf(a: Top, b: Top, scale = 1): JumpLink {
+export function linkOf(a: Top, b: Top, scale = 1, leap?: Leap): JumpLink {
   const [ax, bx] = closest(a.x0, a.x1, b.x0, b.x1);
   const [az, bz] = closest(a.z0, a.z1, b.z0, b.z1);
   const gap = Math.hypot(bx - ax, bz - az);
   const rise = b.y - a.y;
   return {
     to: b.id, from: [ax, a.y, az], end: [bx, b.y, bz],
-    rise, gap, up: climb(Math.abs(rise), gap, scale), down: descend(Math.abs(rise), gap, scale),
+    rise, gap, up: climb(Math.abs(rise), gap, scale, leap), down: descend(Math.abs(rise), gap, scale, leap),
   };
 }
 
 /**
  * The links of a selected top: to the floor under it (when it is raised above it) and to the nearest tops
  * around it (at most six, edges at most 1,6 m apart, ±1,2 m high). `toward` places the floor link
- * on the edge facing it (the camera, say). `scale`: R-01's size in the level (`robotScale`).
+ * on the edge facing it (the camera, say). `scale`: R-01's size in the level (`robotScale`); `leap`, how it drives there.
  */
-export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: readonly number[], scale = 1): JumpLink[] {
+export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: readonly number[], scale = 1, leap?: Leap): JumpLink[] {
   const links: JumpLink[] = [];
   const tops = entities.filter(entity => entity.id !== selected.id).flatMap(entity => topsOf(entity).map(top => ({ entity, top })));
   // The floor under the selection: the highest top under its footprint (a storey's floor, a
@@ -139,7 +143,7 @@ export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: r
     if (overlap) continue;
     // Floors and slabs (a room wide or more): the floor, not a block to jump onto.
     if (Math.min(top.x1 - top.x0, top.z1 - top.z0) > 2.5) continue;
-    const link = linkOf(selected, top, scale);
+    const link = linkOf(selected, top, scale, leap);
     if (link.gap <= NEAR) links.push(link);
   }
   links.sort((a, b) => a.gap - b.gap || Math.abs(a.rise) - Math.abs(b.rise));
@@ -155,7 +159,7 @@ export function jumpLinks(selected: Top, entities: readonly Entity[], toward?: r
     const edge: [number, number] = alongX ? [tx > cx ? selected.x1 : selected.x0, cz] : [cx, tz > cz ? selected.z1 : selected.z0];
     near.unshift({
       to: 'floor', from: [edge[0], selected.y, edge[1]], end: [edge[0], under, edge[1]],
-      rise: under - selected.y, gap: 0, up: climb(selected.y - under, 0), down: true,
+      rise: under - selected.y, gap: 0, up: climb(selected.y - under, 0, 1, leap), down: true,
     });
   }
   return near;

@@ -1,13 +1,15 @@
 import './character-modes.css';
-import { addMode, firstPassage, modePassages, modesOf, setPassage, type ModePassage, type Passage } from '../content/character-modes';
+import { addMode, firstPassage, modePassages, modesOf, setPassage, withTraits, type ModePassage, type Passage } from '../content/character-modes';
 import { clipStarters } from '../content/animation/clip-starters';
 import { firstPlay, playsOf, playTriggers, setPlay, type Play } from '../content/character-plays';
 import { ownClips } from '../content/characters';
+import { mobileRobot } from '../content/mobile-robots';
 import type { LogicOpen } from '../content/level-logic';
 import { objectTriggers, reactionObjects, triggerChoice, triggerText } from '../content/reaction-words';
 import type { Trigger } from '../content/reactions';
 import type { Entity, Room } from '../content/room';
 import { button, el, hint } from './dom';
+import { wayTracing } from './way-tool';
 
 /*
  * « Modes » of a character in the inspector of « Construire » (docs/238 § 4): what makes it pass from one to
@@ -24,6 +26,8 @@ export interface ModesHost {
 const picked = new Map<string, string>();
 /** Draws the sheet that shows them again: it stays as it was while another atelier is open. */
 let redraw: (() => void) | undefined;
+/** Told when another mode is picked: the view shows the way of this one. */
+export const modePicked = new Set<() => void>();
 export function pickedMode(room: Room, entity: Entity) {
   const modes = modesOf(room, entity), name = picked.get(entity.id);
   return modes && name !== undefined && modes.names.includes(name) ? { memory: modes.memory, name } : undefined;
@@ -34,6 +38,7 @@ export function pickMode(entity: string, name: string | undefined) {
   if (picked.get(entity) === name) return;
   if (name === undefined) picked.delete(entity); else picked.set(entity, name);
   redraw?.();
+  for (const tell of modePicked) tell();
 }
 
 /** One chip by mode, « Tous » first. */
@@ -151,6 +156,28 @@ export function playsSection(entity: Entity, room: Room, host: ModesHost & { ope
   return section;
 }
 
+/** The way it takes in this mode, its points in the view like those of the common one. */
+function waySection(entity: Entity, mode: string, host: ModesHost): Node[] {
+  const { route, slime, courier } = entity, robot = mobileRobot(entity);
+  if (!slime && (!robot || courier)) return [];
+  if (!slime && route?.mode !== 'cycle') return [hint(`Pour qu’un mode ait son propre trajet, donnez-lui d’abord un « Déplacement » « Tout seul ».`)];
+  const way = entity.modeTraits?.[mode]?.way;
+  const pick = el('select', {}, new Option('Comme dans tous ses modes', ''), new Option('Le sien, aller et retour', 'back'), new Option('Le sien, en boucle', 'closed'), ...(slime ? [] : [new Option('Il reste à sa place', 'home')]));
+  pick.value = !way ? '' : !way.points.length ? 'home' : way.closed ? 'closed' : 'back';
+  pick.dataset.characterModeWay = '';
+  pick.setAttribute('aria-label', `Trajet en « ${mode} »`);
+  const common = route?.points ?? slime?.patrol?.points.map(([x, z]): [number, number, number] => [x, 0, z]) ?? [[2, 0, 0] as [number, number, number]];
+  pick.onchange = () => host.edit(current => ({ ...current, entities: current.entities.map(item => (item.id === entity.id ? withTraits(item, mode, { way: !pick.value ? undefined
+    : { points: pick.value === 'home' ? [] : way?.points.length ? way.points : common.map(point => [...point]), ...(pick.value === 'closed' ? { closed: true as const } : {}) } }) : item)) }));
+  const nodes: Node[] = [line('trajet', pick)];
+  if (way?.points.length) {
+    const trace = button('Tracer dans la vue', () => wayTracing.start?.(entity.id), 'Un clic par point dans la vue ; Entrée pour finir, Échap pour annuler');
+    trace.dataset.characterModeTrace = '';
+    nodes.push(trace, hint(`Les points bleus de la vue sont ceux de « ${mode} ». ${slime ? '' : 'Il finit d’abord son tour, puis prend ce trajet.'}`));
+  }
+  return nodes;
+}
+
 export function modesSection(entity: Entity, room: Room, host: ModesHost): HTMLElement {
   const modes = modesOf(room, entity);
   redraw = host.redraw;
@@ -178,8 +205,8 @@ export function modesSection(entity: Entity, room: Room, host: ModesHost): HTMLE
     section.append(link);
   }
   const chosen = pickedMode(room, entity)?.name;
-  section.append(el('p', { className: 'char-sub' }, 'Les gestes et animations ci-dessous valent pour :'), modeChips(modes.names.map(name => [name, name]), chosen, name => {
+  section.append(el('p', { className: 'char-sub' }, 'Trajet, gestes et animations ci-dessous, pour :'), modeChips(modes.names.map(name => [name, name]), chosen, name => {
     pickMode(entity.id, name);
-  }));
+  }), ...(chosen === undefined ? [] : waySection(entity, chosen, host)));
   return section;
 }

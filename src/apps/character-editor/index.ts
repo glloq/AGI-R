@@ -480,7 +480,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const list = el('div', { className: 'char-ways' }, el('p', { className: 'char-sub' }, 'Il y passe'), ...ways.map(way => el('p', {}, `• ${way}`)));
     if (!ways.length) list.append(hint(others.length ? 'Selon une réaction d’Orchestrer.' : name === modes.start ? 'Au début du niveau.' : 'Rien ne l’y amène encore.'));
     list.dataset.characterModeWays = String(ways.length);
-    const settle = button('Régler ses passages ›', () => build(entity.id, 'modes'), 'Ce qui le fait changer de mode, dans l’inspecteur de Construire');
+    const settle = button(entity.slime || (mobileRobot(entity) && !entity.courier) ? 'Régler ses passages et son trajet ›' : 'Régler ses passages ›', () => build(entity.id, 'modes'), 'Ce qui le fait changer de mode, dans l’inspecteur de Construire');
     settle.dataset.characterModeBuild = '';
     const remove = button(modes.names.length <= 2 ? 'Retirer les modes' : 'Supprimer ce mode', () => {
       const now = editor.document, done = now && removeMode(now, entity.id, name);

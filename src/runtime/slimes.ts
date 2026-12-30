@@ -60,7 +60,9 @@ export interface SlimeActor {
   /** Nearest it came to that point (m), and when (tick): stuck too long, it gives the point up. */
   near: number;
   stuck: number;
-  readonly stops: readonly (readonly [number, number])[];
+  stops: readonly (readonly [number, number])[];
+  /** The round it makes: that of its sheet, or of its mode. */
+  patrol: Round;
   /** The way round what bars it (SLIME-3), the target it was looked for, and the corner it goes to. */
   route: SlimeRoute | undefined;
   /** Ticks: no other search of a way, no other jump before. */
@@ -183,7 +185,7 @@ export class Slimes {
       const config = { ...SLIME_FOLLOW_DEFAULTS, ...slimeConfig(entity) };
       return { entity, at: [...entity.position] as Position, yaw: ((entity.yaw ?? 0) * 90 + (entity.angle ?? 0)) * Math.PI / 180, travel: 0, fall: 0, contact: false, recoil: 0, config, steering: createSlimeSteering(slimeSeed(entity.id), 0, config),
         order: entity.slime!.asleep ? 'asleep' : 'free', way: createSlimeSteering(slimeSeed(entity.id)), stop: 1, back: false, near: Infinity, stuck: 0,
-        stops: [[0, 0], ...(entity.slime!.patrol?.points ?? [])].map(([x, z]) => [entity.position[0] + x!, entity.position[2] + z!] as const),
+        patrol: entity.slime!.patrol, stops: stopsOf(entity, entity.slime!.patrol),
         route: undefined, retry: 0, hopAt: this.whim(slimeSeed(entity.id), 0), lead: 0, hunt: undefined, hop: undefined, gun: entity.slime!.laser ? freshGun() : undefined,
         walk: { ...config, ...WALK } };
     });
@@ -242,7 +244,7 @@ export class Slimes {
   /** The next point of the patrol: round, or there and back. */
   private next(actor: SlimeActor) {
     const last = actor.stops.length - 1;
-    if (actor.entity.slime!.patrol?.closed) actor.stop = (actor.stop + 1) % (last + 1);
+    if (actor.patrol?.closed) actor.stop = (actor.stop + 1) % (last + 1);
     else {
       if (actor.stop >= last) actor.back = true;
       else if (actor.stop <= 0) actor.back = false;
@@ -522,6 +524,15 @@ export class Slimes {
         actor.traits = traits;
         actor.config = { ...SLIME_FOLLOW_DEFAULTS, ...slimeConfig(actor.entity, traits) };
         actor.walk = { ...actor.config, ...WALK };
+        // Another round: from its first point, wherever it stands.
+        const way = traits?.way?.points.length ? traits.way : actor.entity.slime!.patrol;
+        if (way !== actor.patrol) {
+          actor.patrol = way;
+          actor.stops = stopsOf(actor.entity, way);
+          actor.stop = 1;
+          actor.back = false;
+          this.head(actor);
+        }
       }
     }
     runSlimeDecisionBudget(this.queue, this.actors.length, this.due, this.decide);
@@ -748,6 +759,10 @@ const chance = (seed: number, tick: number) => {
 const freshGun = (): SlimeGun => ({ open: 0, charge: 0, wait: 0, aim: [0, 0, 0] });
 const copyRoute = (route: SlimeRoute): SlimeRoute => ({ ...route, points: route.points.map(([x, z]) => [x, z]) });
 const copyHunt = (hunt: SlimeHunt): SlimeHunt => ({ ...hunt, points: hunt.points.map(([x, z]) => [x, z]) });
+
+type Round = { readonly points: readonly (readonly number[])[]; readonly closed?: true | undefined } | undefined;
+/** The places of a round, its own first: the points of its sheet are [x, z], those of a mode [x, height, z]. */
+const stopsOf = ({ position }: Entity, round: Round): SlimeActor['stops'] => [[0, 0], ...(round?.points ?? [])].map(point => [position[0] + point[0]!, position[2] + point.at(-1)!] as const);
 
 /** The steering numbers of the slime an author placed: only what its sheet changes. */
 export function slimeConfig(entity: Entity, { speed = 1, temper }: ModeTraits = {}): Partial<SlimeFollowConfig> {

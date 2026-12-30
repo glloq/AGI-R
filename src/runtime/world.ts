@@ -73,7 +73,8 @@ import type { Air } from './flight';
 import { canThrow, handGesture, handGets, headGets, type HandGesture } from '../content/hand-traits';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
-import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody } from './robot-body';
+import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody, type RobotDriveProfile } from './robot-body';
+import { driveShares, type DriveShares, type RobotDrive } from '../content/robot-drive';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
 import { BASE_FLOOR, curveNormal, curves, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
@@ -83,7 +84,7 @@ import type { Elevators } from './elevators';
 import { liftRiders } from '../content/lift-cabin';
 import { homeYaw, ridersOf } from '../content/riders';
 import { turnedAbout } from './facing';
-import { carriedByRoutes, routeClipId, routeClips, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
+import { carriedByRoutes, nextTour, robotTours, routeClipId, routeClips, type Tour, TRAP_DROP, TRAP_SHAKE, trapClipId } from '../content/route-clips';
 import { BOOST_LAMP_POWER, DEFAULT_LAMP_POWER, illuminates, illumination, LAMP_POWERS, lampPower, lightEmitter, robotLampEmitter, type Illumination } from './lighting';
 import { headSight, leanPitch } from './head-sight';
 import { crankIndex, describe, detentIndex, INSPECT_RANGE, inspectable, type Affordance } from './affordance';
@@ -373,7 +374,7 @@ export class World {
   /** Moving platforms played on command (`signal`, `auto`): the world tells their clip which way to go. */
   private readonly routes: Entity[];
   /** Characters whose route goes at the speed of their mode (docs/238 § 4). */
-  private readonly paced: Entity[];
+  private readonly paced: { readonly entity: Entity; readonly tours: readonly Tour[] }[];
   /** Round platforms that turn on themselves. */
   private readonly turntables: Entity[];
   /** Objects placed on a moving platform (by their parent link): the platform each one rides. */
@@ -784,7 +785,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
-    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle');
+    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle').map(entity => ({ entity, tours: robotTours(entity) }));
     this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
@@ -2915,6 +2916,23 @@ export class World {
     this.changes++;
   }
 
+  /** How the level has R-01 drive in its form (docs/238 § 4); undefined: as always. */
+  private get tuned() {
+    const drive = this.room.settings?.robotDrive, { mode } = this.body;
+    if (!drive) return undefined;
+    if (this.tuning?.drive !== drive || this.tuning.mode !== mode) {
+      const shares = driveShares(drive, mode), usual = ROBOT_MODES[mode].drive;
+      this.tuning = { drive, mode, shares, profile: { ...usual, climb: usual.climb * shares.climb, boost: 1 + (usual.boost - 1) * shares.boost } };
+    }
+    return this.tuning;
+  }
+  private tuning: { drive: RobotDrive; mode: RobotModeId; shares: Required<DriveShares>; profile: RobotDriveProfile } | undefined;
+
+  /** How high a jump of that power takes R-01 in this level, in its form (m). */
+  jumpRise(power = 0) {
+    return jumpHeight(power) * (this.tuned?.shares.jump ?? 1);
+  }
+
   /** R-01's size in the level: its body, eyes, arm and speed at once. */
   private resize(scale?: number) {
     this.size = robotSize(scale);
@@ -3083,6 +3101,19 @@ export class World {
   zPet(id: string) {
     return this.zPets.show(id);
   }
+  /** The robots whose modes have a speed or a way of their own, before their clips go on (docs/238 § 4). */
+  private stepModes(seconds: number) {
+    for (const { entity, tours } of this.paced) {
+      const id = routeClipId(entity.id), speed = this.traits(entity)?.speed ?? 1, clip = this.animation!.route(id);
+      this.animation!.pace(id, speed);
+      if (!clip || !tours.length) continue;
+      const loops = Math.floor(clip.head / clip.duration) * clip.duration;
+      const mode = modeNow(this.room, entity, this.signals.get(entity.modes!));
+      const next = nextTour(tours, mode, clip.head - loops, seconds * speed, entity.route!.dwell);
+      if (next !== undefined) this.animation!.stray(id, undefined, loops + next);
+    }
+  }
+
   /** What a character has of its own in the mode it is in (docs/238 § 4). */
   private traits(entity: Entity) {
     const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));
@@ -3759,7 +3790,7 @@ export class World {
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_ROOM)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_ROOM;
-    for (const goal = jumpHeight(power); height < goal - 1e-9;) {
+    for (const goal = this.jumpRise(power); height < goal - 1e-9;) {
       const next = Math.min(goal, height + 0.04);
       if (this.collides(x, z, floor + next)) break;
       height = next;
@@ -4095,7 +4126,7 @@ export class World {
       if (along >= run) continue;
       // Before the flight: a step's depth. Further only while it falls off the first step, backing
       // down (as far as half a second takes it): the drawing holds its feet on the floor until it lands.
-      if (along <= -tread && !(this.fall < 0 && along > -(this.size.radius + this.size.speed / 2))) continue;
+      if (along <= -tread && !(this.fall < 0 && along > -(this.size.radius + this.traction.top / 2))) continue;
       if (Math.abs(axis === 0 ? z - at[2] : x - at[0]) > (axis === 0 ? size[2] : size[0]) / 2) continue;
       const height = y - (at[1] - size[1] / 2);
       // Where the game holds a robot that stands there: on the tread under the leading edge of its
@@ -4210,7 +4241,7 @@ export class World {
       this.driveBoost = boosting;
       this.changes++;
     }
-    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds, eyes);
+    this.driveStep(empty ? 0 : throttle, empty ? 0 : steering, seconds, eyes, directed ? undefined : this.tuned);
     const battery = this.room.battery;
     if (battery && !empty) {
       const percent = Math.ceil(this.body.level * 100);
@@ -4471,10 +4502,11 @@ export class World {
     return true;
   }
 
-  private driveStep(throttle: number, steering: number, seconds: number, eyes = false) {
+  private driveStep(throttle: number, steering: number, seconds: number, eyes = false, tuned?: World['tuned']) {
     // The pose of the first step is the level's start (PL-21: where a « déconnexion » sends R-01 back).
     this.start ??= { position: [...this.player], heading: this.heading };
-    const profile = ROBOT_MODES[this.body.mode].drive;
+    const profile = tuned?.profile ?? ROBOT_MODES[this.body.mode].drive;
+    const top = this.traction.top = this.size.speed * (tuned?.shares.speed ?? 1);
     const surface = this.surface;
     const neutral = surface === NEUTRAL_SURFACE;
     const airborne = this.fall !== 0;
@@ -4486,10 +4518,10 @@ export class World {
     }
     if (this.driveBoost) factor *= profile.boost;
     else if (this.gripper.heavy) factor *= this.gripper.pace;
-    const { speed, turn: asked } = this.traction.advance(throttle, steering, seconds, factor, this.driveBoost ? BOOST_PULL : 1,
-      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held && !this.gripper.drag ? ARMS_AGILITY : 1) * this.spinAgility);
+    const { speed, turn: asked } = this.traction.advance(throttle, steering, seconds, factor, (this.driveBoost ? BOOST_PULL : 1) * (tuned?.shares.pull ?? 1),
+      (this.body.mode === 'humanoid' && this.arms && !this.gripper.held && !this.gripper.drag ? ARMS_AGILITY : 1) * this.spinAgility * (tuned?.shares.turn ?? 1), tuned?.shares.brake);
     // Above the normal top speed the ground no longer holds as on concrete (lot ROBOT): the robot drifts.
-    const fast = Math.abs(speed) > this.size.speed + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > this.size.speed + 1e-6);
+    const fast = Math.abs(speed) > top + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > top + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.
     // Off balance on a leaning deck (docs/195), it slides down it.
     this.traction.rub = this.traction.lost > 0 && this.deck ? 0.35 : 1;
@@ -4563,7 +4595,7 @@ export class World {
     const grounded = this.fall === 0;
     // Animations first: controllers read the signals of the previous tick, solids move, outputs follow.
     if (this.routes.length) this.steerRoutes(seconds);
-    for (const entity of this.paced) this.animation?.pace(routeClipId(entity.id), this.traits(entity)?.speed ?? 1);
+    if (this.paced.length) this.stepModes(seconds);
     if (this.turntables.length) this.stepTurntables(seconds);
     if (this.traps.length) this.steerTraps(seconds);
     if (this.animation && !this.animation.idle) this.animation.step(seconds);

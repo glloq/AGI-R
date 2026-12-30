@@ -37,10 +37,13 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 - **Données** : `entity.modes` nomme une mémoire d'étapes du niveau. Ses étapes sont les modes, sa valeur de départ le mode de départ. Aucun moteur nouveau (`src/content/character-modes.ts`).
 - **Dans Personnages** : « + Mode », puis pour chacun son nom, s'il commence ainsi, l'animation jouée en y passant, celle jouée en boucle tant qu'il y reste, et ce qu'il a en propre (`entity.modeTraits`) : degrés de liberté, vitesse (robot mobile, slime), comportement et canons (slime). Une animation peut appartenir à un mode (`clip.mode`) : la barre des modes filtre la liste.
 - **Modes tout prêts** : « Calme, puis en colère » et « Boss en trois phases » (un tir laser reçu, une phase de plus ; R-01 reçoit le tir laser). Tout se change ensuite.
-- **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
+- **Dans Construire**, « Modes » : les passages. « Devient Furieux, depuis Normal, quand… » lui-même, un autre objet, la fin d'une de ses animations, ou un certain temps. Les gestes, le trajet et les animations d'après les événements se choisissent pour tous les modes ou pour un seul, qui remplace alors le choix commun.
+- **Trajet d'un mode** (`modeTraits[mode].way`, robot mobile et slime) : celui de tous ses modes, le sien (aller et retour, ou en boucle) ou « il reste à sa place ». On choisit le mode dans Construire, puis ses points se tracent et se tirent dans la vue. Le robot finit son tour, revient à sa place, puis prend l'autre trajet ; un slime en change tout de suite. Pas pour un robot qui suit ou porte.
+- **Mode de départ** : ses animations et ses passages « après un certain temps » partent du début du niveau.
 - **Dans Orchestrer** : chaque passage, chaque animation de mode est une réaction ordinaire. Le choix commun dit lui-même dans quels modes il ne joue pas. Un passage écrit à la main y reste réglable, et Construire le signale.
 - **Renommer** suit partout où le mode est nommé. **Supprimer** retire ce que les ateliers ont écrit ; une réaction faite à la main qui l'utilise encore empêche la suppression et est nommée.
 - **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
+- **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
 - Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
 
 ## 5. Essayer dans Complexe
@@ -59,4 +62,4 @@ Un boss, dans un niveau vide : Personnages, « + », Slime, retour dans Personna
 
 ## 7. Pas encore fait
 
-Trajet propre à un mode (sa vitesse l'est déjà ; un détour autour de R-01 garde la vitesse normale), conduite de R-01 (PERS-D), diagnostic pendant un test (PERS-E).
+Diagnostic pendant un test (PERS-E). Un détour autour de R-01 garde la vitesse normale du robot, quel que soit son mode. Adhérence, dérapage et force de poussée de R-01 ne se règlent pas.

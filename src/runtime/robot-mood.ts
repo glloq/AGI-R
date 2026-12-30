@@ -115,6 +115,7 @@ export const EDGE_DROP = 0.3;
 /** Both more than a plain jump (`JUMP_HEIGHT`), which is no fall. */
 const FALL_POSE = 0.38;
 const STUNNING_FALL = 0.4;
+const beyond = (leap = 0, drop: number) => Math.max(drop, leap + 0.03);
 /** Angle between two head turns (radians, 0 to π). */
 const turned = (a: number, b: number) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
 /** B2: the robot turned this much (radians) since it started listening: its head turns again. */
@@ -157,6 +158,8 @@ export interface MoodFacts {
   readonly airborne: boolean;
   /** Feet height of the robot (m). */
   readonly height: number;
+  /** How high a plain jump takes it in this level (m); absent, as always. */
+  readonly leap?: number;
   /** The battery is empty. */
   readonly empty: boolean;
   /** T6: the robot just ran into an obstacle at more than half speed (World.bumps went up), front or rear. */
@@ -589,13 +592,13 @@ export class RobotMood {
     // Falls: neck in while falling from high enough; stunned on a hard landing.
     if (facts.airborne) {
       this.peak = Math.max(this.peak ?? facts.height, facts.height);
-      if (!settings.reduced && this.peak - facts.height > FALL_POSE && priority(this.playing?.id) <= priority('fall') && this.playing?.id !== 'fall') this.play('fall', now);
+      if (!settings.reduced && this.peak - facts.height > beyond(facts.leap, FALL_POSE) && priority(this.playing?.id) <= priority('fall') && this.playing?.id !== 'fall') this.play('fall', now);
     } else {
       if (this.peak !== undefined) {
         const drop = this.peak - facts.height;
         this.peak = undefined;
         if (this.playing?.id === 'fall') this.stop(now);
-        if (!settings.reduced && drop > STUNNING_FALL) this.play('dizzy', now);
+        if (!settings.reduced && drop > beyond(facts.leap, STUNNING_FALL)) this.play('dizzy', now);
         // T5: landed on a ledge higher than the floor it left.
         else if (!settings.reduced && this.floor !== undefined && facts.height - this.floor > LEDGE_RISE && priority(this.playing?.id) <= priority('proud')) this.play('proud', now);
       }

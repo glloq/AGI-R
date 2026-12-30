@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addClip, newClip } from '../src/content/animation/edit';
 import { firstPlay, playsOf, removeMove, playTriggers, setPlay } from '../src/content/character-plays';
 import { objectTriggers } from '../src/content/reaction-words';
-import { addMode, layModes, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode } from '../src/content/character-modes';
+import { addMode, layModes, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode, withTraits } from '../src/content/character-modes';
 import { momentChoice, setMoment } from '../src/content/clerk-moments';
 import { limitsIn } from '../src/content/mode-traits';
 import { complexeRoom } from '../src/content/maps/complexe';
@@ -169,5 +169,52 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     // By hand: another step beside it.
     const hand = { id: 'main', label: 'À la main', when: [{ on: 'clip-ends' as const, clip: 'autre' }], do: [{ do: 'play' as const, clip: shake }, { do: 'wait' as const, seconds: 1 }], rerun: 'ignore' as const };
     expect(removeMove({ ...room, reactions: [...room.reactions!, hand] }, cleaner, shake)).toEqual({ uses: ['À la main'] });
+  });
+
+  it('un mode a son propre trajet : le robot finit son tour, part de sa place sans sauter, et reprend l’autre ensuite', () => {
+    const base = setPassage(setPassage(angry(), 'chien', { from: 'Normal', to: 'Furieux', when: { after: 6 } }), 'chien', { from: 'Furieux', to: 'Normal', when: { after: 10 } });
+    const room = valid({ ...base, entities: base.entities.map(item => (item.id === 'chien' ? { ...item, companion: undefined, route: { points: [[1, 0, 0]], mode: 'cycle' as const, speed: 1, dwell: 0.5 }, modeTraits: { Furieux: { way: { points: [[0, 0, 1], [-1, 0, 1]], closed: true as const } } } } : item)) });
+    const world = new World(room), chien = dog(world.room), home = world.position(chien);
+    let last = [...home], leap = 0;
+    const walk = (seconds: number) => {
+      const seen: number[][] = [];
+      for (let t = 0; t < seconds * 30; t++) {
+        world.step(0, 0, 1 / 30);
+        const now = [...world.position(chien)];
+        leap = Math.max(leap, Math.hypot(now[0]! - last[0]!, now[2]! - last[2]!));
+        seen.push([now[0]! - home[0], now[2]! - home[2]]);
+        last = now;
+      }
+      return seen;
+    };
+    const far = (seen: number[][]) => [Math.max(...seen.map(([x]) => x!)), Math.min(...seen.map(([x]) => x!)), Math.max(...seen.map(([, z]) => z!))].map(value => Math.round(value * 10) / 10 + 0);
+    const all = walk(21);
+    // The end of its first way (there, half a turn, back, half a turn), then the other one, then the first again.
+    const parts = [all.slice(0, 7 * 30), all.slice(9 * 30, 15 * 30), all.slice(17 * 30, 21 * 30)].map(far);
+    expect(parts).toEqual([[1, 0, 0], [0, -1, 1], [1, 0, 0]]);
+    expect(leap).toBeLessThan(0.06);
+  });
+
+  it('un slime fait la ronde de son mode', () => {
+    const base = roomSchema.parse({
+      schemaVersion: complexeRoom().schemaVersion, id: 'ronde', title: 'Ronde', spawn: [0, 0, 7], links: [],
+      entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [16, 0.2, 16] },
+        { id: 's', label: 'S', solid: true, color: '#aa3333', position: [0, 0.3, -4], size: [0.6, 0.6, 0.6], slime: { temper: 'curious', sight: 2, speed: 1 } }],
+    });
+    const two = addMode(base, 's', 'Garde')!.room;
+    const room = valid({ ...two, entities: two.entities.map(item => (item.id === 's' ? withTraits(item, 'Garde', { way: { points: [[2, 0, 0]] } }) : item)) });
+    const far = (start: string) => { const world = new World(startMode(room, 's', start)); let most = 0; for (let t = 0; t < 300; t++) { world.step(0, 0, 1 / 30); most = Math.max(most, world.position(world.room.entities[1]!)[0]); } return most; };
+    expect(far('Normal')).toBeLessThan(0.1);
+    expect(far('Garde')).toBeGreaterThan(1.5);
+  });
+
+  it('le mode de départ joue ses animations dès le début du niveau, et son délai part aussitôt', () => {
+    const made = setModePlay(angry(), 'chien', 'Normal', { stay: 'gronde' });
+    const world = new World(valid(setPassage(made, 'chien', { from: 'Normal', to: 'Furieux', when: { after: 1 } }))), memory = world.room.entities[1]!.modes!;
+    const run = (seconds: number) => { for (let t = 0; t < seconds * 30; t++) world.step(0, 0, 1 / 30); };
+    run(0.5);
+    expect([world.signalValue(memory), world.animation!.status('gronde')]).toEqual([1, 'playing']);
+    run(1);
+    expect([world.signalValue(memory), world.animation!.status('gronde')]).toEqual([2, 'idle']);
   });
 });

@@ -187,3 +187,54 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
   await page.locator('[data-character-move-remove]').click();
   await expect(page.locator('[data-character-move]')).toHaveCount(0);
 });
+
+test('Personnages : un aspirateur a un trajet à lui quand il est en colère, réglé dans Construire et sur ses points dans la vue', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 80_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character="robot-aspirateur-detour"]').click();
+  await page.locator('[data-character-mode-ready]').selectOption('angry');
+  await page.locator('[data-character-mode-build]').click();
+  const sheet = page.locator('[data-object-settings]');
+  const way = sheet.locator('[data-character-mode-way]');
+  await expect(way).toBeVisible({ timeout: 15_000 });
+  await expect(way).toHaveValue('');
+  // The three points of its common way, first; then a way traced for this mode alone.
+  await way.selectOption('back');
+  await sheet.locator('[data-character-mode-trace]').click();
+  const view = (await page.locator('canvas:visible').first().boundingBox())!;
+  for (const [x, y] of [[0.45, 0.6], [0.55, 0.65]] as const) await page.mouse.click(view.x + view.width * x, view.y + view.height * y);
+  await page.locator('[data-way="finish"]').click();
+  await expect(way).toHaveValue('back');
+  // « Il reste à sa place » is a way too.
+  await way.selectOption('home');
+  await expect(sheet.locator('[data-character-mode-trace]')).toHaveCount(0);
+  await sheet.locator('[data-character-modes] [data-character-mode=""]').click();
+  await expect(way).toHaveCount(0);
+});
+
+test('Personnages : la conduite de R-01 se règle pour toutes ses formes ou pour une seule', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  await page.locator('[data-character="@robot"]').click();
+  const drive = page.locator('[data-robot-group="drive"]:visible'), speed = drive.locator('[data-robot-drive="speed"]');
+  await expect(speed).toHaveValue('1');
+  await expect(drive).toContainText('1,3 m/s');
+  await drive.locator('[data-robot-drive-style]').selectOption('lively');
+  await expect(speed).toHaveValue('1.3');
+  await expect(drive).toContainText('1,69 m/s');
+  // One form apart: it starts from the common figures, then goes its own way, and comes back.
+  await drive.locator('[data-robot-drive-form="compact"]').click();
+  await expect(speed).toHaveValue('1.3');
+  await speed.fill('0.5');
+  await expect(drive.locator('[data-robot-drive-form="compact"]')).toContainText('•');
+  await drive.locator('[data-robot-drive-form=""]').click();
+  await expect(speed).toHaveValue('1.3');
+  await drive.locator('[data-robot-drive-form="compact"]').click();
+  await expect(speed).toHaveValue('0.5');
+  await drive.locator('[data-robot-drive-reset="speed"]').click();
+  await expect(speed).toHaveValue('1.3');
+});

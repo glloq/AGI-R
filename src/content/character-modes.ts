@@ -112,10 +112,15 @@ const playSteps = (memory: string, mode: string, { enter, stay }: ModePlay): Ste
   ...(enter && stay ? [{ do: 'wait-clip' as const, clip: enter }] : []),
   ...(stay ? [{ do: 'play' as const, clip: stay }, { do: 'wait-until' as const, until: outOf(memory, [mode]) }, { do: 'stop' as const, clip: stay }] : []),
 ];
+/** « It comes to this mode »: during the level, or as it starts, when it begins in it. */
+const comes = (memory: string, step: string): Trigger[] => [{ on: 'memory-step', memory, step }, { on: 'level-starts' }];
+/** The mode such triggers name; one written before the second was there counts too. */
+function comesTo([first, second, more]: readonly Trigger[], memory: string): string | undefined {
+  return !more && first?.on === 'memory-step' && first.memory === memory && (!second || second.on === 'level-starts') ? first.step : undefined;
+}
 function entering(room: Pick<Room, 'reactions'>, memory: string, mode: string): { readonly reaction: Reaction; readonly play: ModePlay } | undefined {
   for (const reaction of room.reactions ?? []) {
-    const [when, more] = reaction.when;
-    if (more || reaction.if || when?.on !== 'memory-step' || when.memory !== memory || when.step !== mode) continue;
+    if (comesTo(reaction.when, memory) !== mode || (reaction.if && askedMode(reaction.if, memory) !== mode)) continue;
     const clips = reaction.do.flatMap(step => (step.do === 'play' ? [step.clip] : [])), stays = reaction.do.at(-1)?.do === 'stop';
     const play: ModePlay = stays ? { enter: clips.length > 1 ? clips[0] : undefined, stay: clips.at(-1) } : { enter: clips[0] };
     if (clips.length && JSON.stringify(playSteps(memory, mode, play).map(step => step.do)) === JSON.stringify(reaction.do.map(step => step.do))) return { reaction, play };
@@ -133,7 +138,7 @@ export function setModePlay(room: Room, entity: string, mode: string, play: Mode
   if (!own || !modes) return room;
   const old = entering(room, modes.memory, mode)?.reaction, all = room.reactions ?? [];
   if (!play.enter && !play.stay) return withReactions(room, all.filter(item => item !== old));
-  const next: Reaction = { ...(old ?? { id: freshId(`${entity}-mode`, roomIds(room)), label: `${own.label} : ${mode}`.slice(0, 80), when: [{ on: 'memory-step', memory: modes.memory, step: mode }], rerun: 'restart' }), do: playSteps(modes.memory, mode, play) };
+  const next: Reaction = { ...(old ?? { id: freshId(`${entity}-mode`, roomIds(room)), label: `${own.label} : ${mode}`.slice(0, 80), rerun: 'restart' }), when: comes(modes.memory, mode), if: inMode(modes.memory, mode), do: playSteps(modes.memory, mode, play) };
   const written = withReactions(room, old ? all.map(item => (item === old ? next : item)) : [...all, next]);
   // What it does as long as it stays goes round.
   return play.stay && written.animations ? { ...written, animations: { ...written.animations, clips: written.animations.clips.map(clip => (clip.id === play.stay && clip.loop === 'none' ? { ...clip, loop: 'loop' } : clip)) } } : written;
@@ -148,10 +153,10 @@ export function modePassages(room: Pick<Room, 'reactions'>, memory: string): { r
   for (const reaction of room.reactions ?? []) {
     if (![...walkSteps(reaction.do)].some(({ step }) => 'memory' in step && step.memory === memory)) continue;
     const [when, more] = reaction.when, [first, second, third] = reaction.do;
-    const from = askedMode(reaction.if, memory);
+    const from = askedMode(reaction.if, memory), after = comesTo(reaction.when, memory);
     if (when && !more && first?.do === 'set-memory' && !second && (!reaction.if || from !== undefined)) passages.push({ reaction, when, from, to: String(first.value) });
-    else if (when?.on === 'memory-step' && !more && !reaction.if && when.memory === memory && first?.do === 'wait' && second?.do === 'if' && !third && !second.else && askedMode(second.if, memory) === when.step && second.then.length === 1 && second.then[0]!.do === 'set-memory') {
-      passages.push({ reaction, when: { after: first.seconds }, from: when.step, to: String(second.then[0]!.value) });
+    else if (after !== undefined && !reaction.if && first?.do === 'wait' && second?.do === 'if' && !third && !second.else && askedMode(second.if, memory) === after && second.then.length === 1 && second.then[0]!.do === 'set-memory') {
+      passages.push({ reaction, when: { after: first.seconds }, from: after, to: String(second.then[0]!.value) });
     } else others.push(reaction);
   }
   return { passages, others };
@@ -160,7 +165,7 @@ function passageReaction(memory: string, { from, to, when }: Passage): Pick<Reac
   const pass: Step = { do: 'set-memory', memory, value: to };
   if (!('after' in when)) return { when: [when], ...(from === undefined ? {} : { if: inMode(memory, from) }), do: [pass], rerun: 'ignore' };
   // Left before its time, it does not pass; come back to, the wait starts again.
-  return { when: [{ on: 'memory-step', memory, step: from! }], do: [{ do: 'wait', seconds: when.after }, { do: 'if', if: inMode(memory, from!), then: [pass] }], rerun: 'restart' };
+  return { when: comes(memory, from!), do: [{ do: 'wait', seconds: when.after }, { do: 'if', if: inMode(memory, from!), then: [pass] }], rerun: 'restart' };
 }
 /** Writes a passage, in place of `old` when it is one; `undefined` takes it away. */
 export function setPassage(room: Room, entity: string, passage: Passage | undefined, old?: string): Room {
