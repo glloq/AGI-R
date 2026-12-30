@@ -1,6 +1,6 @@
 # MUSIQUE-6 : pistes en début de mesure, musique sur toute la partie
 
-Base : `31a9eadb` (PR 681). docs/243, ADR 0320.
+Base : `6282caa8` (PR 681). docs/243, ADR 0320.
 
 - Une piste entre et sort au début d'une mesure. « Temps par mesure » dans Sons › Musique, lu dans le MIDI.
 - « Avec les objectifs de toute la partie » : les objectifs des autres niveaux du jeu comptent.
