@@ -426,6 +426,12 @@ test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape so
   await sheet.locator('[data-character-figure="hears"]').fill('4');
   await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '10:4');
   await expect(sheet.locator('[data-character-temper]')).toHaveValue('');
+  // CLERK hears too, and may play something else than its call for silence.
+  await page.locator('[data-character="clerk"]').click();
+  await list.locator('[data-character-behaviour="@nature"]').click();
+  await sheet.locator('[data-character-temper]').selectOption('guard');
+  await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '3:5');
+  await page.locator('[data-character="boss"]').click();
   // A movement of the last phase: a sound on a step, then a copy for the other slime.
   await list.locator('.char-modes button', { hasText: 'Phase 3' }).click();
   await list.locator('[data-character-built="rests"]').click();

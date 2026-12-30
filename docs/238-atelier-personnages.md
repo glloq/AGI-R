@@ -109,7 +109,7 @@ Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des c
 
 - **Modèle** (`content/character-tempers.ts`) : peureux, joueur, gardien, ou agressif pour un slime. Un choix règle la vue, l'allure et les réactions du robot chien, du Z-PET, de CLERK ou d'un slime. Ce sont les réglages ordinaires, tous modifiables ensuite.
 - **Ce qu'il voit et entend** (`character-editor/senses.ts`) : un plan vu de dessus, avec la portée de sa vue, celle de son ouïe et ce qui cache R-01.
-- **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer.
+- **Ouïe** (`entity.hears`, 1 à 15 m) : R-01 fait du bruit à pleine vitesse, en tombant et en se cognant. Le robot chien et le Z-PET le remarquent ; un slime va voir, même derrière un mur, sans pouvoir tirer. CLERK, dérangé dans son travail, tape sur le comptoir et réclame le silence (moment « entend R-01 faire du bruit »).
 - **Se souvient de R-01** (humeurs toutes prêtes) : neutre, méfiant, ami. Un tir ou un autre mauvais coup rend méfiant ; une aide pardonne, une autre en fait un ami. C'est gardé jusqu'à la fin du niveau et dans la sauvegarde.
 - **D'un niveau à l'autre** (SOUVENIR-1, `memory.carry`) : case « Il garde son humeur au niveau suivant » dans une humeur du personnage, éteinte au départ. Cochez-la dans chaque niveau où il revient, avec le même nom : l'humeur du même nom y revient. Une humeur que l'autre niveau n'a pas est ignorée. Vaut pour toute mémoire dans Orchestrer (« retrouvée dans les autres niveaux »). Gardé sur la machine du joueur ; recommencer un niveau ne l'efface pas.
 - **Son d'une étape** : un son du niveau, ou la voix du Z-PET (événement `voice` d'une animation).
@@ -138,7 +138,3 @@ Aspirateur, drone, AGV, AGV porte-palette et camion autonome n'avaient que leurs
 - **Leurs fins ont une pose** : vaincu, en panne, endormi, posée avec l'humeur comme pour les autres (§ 7).
 - **Ils remarquent R-01** : « Réagit à R-01 », à quelle distance, et s'ils l'attendent sur leur trajet. Ce qu'ils jouent quand il approche ou s'en va est une réaction du niveau, choisie dans « Animations selon ce qu'il fait ». C'est le même champ que le chien (`entity.companion`), sans regard, sans gestes du chien ni chute.
 - **Une copie faite dans Meshs** garde tout cela : son trajet, ses quatre articulations, et ses roues ou ses hélices qui tournent quand il avance (`rendering/kit/copy-travel.ts`). « Ouvrir dans Meshs », puis « Publier », la met à la place du robot, même quand il a un trajet. Avant ROBOTS-6, une copie posée sur un trajet glissait sans se tourner : elle fait maintenant face à sa route.
-
-## 11. Pas encore fait
-
-Le guichet (CLERK) n'entend rien : il ne reçoit que qui se présente devant lui.

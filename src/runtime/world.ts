@@ -3090,7 +3090,7 @@ export class World {
   readonly clerkCues: { readonly entity: string; readonly event: keyof typeof CLERK_SOUNDS }[] = [];
   private clerkHost(): ClerkHost {
     return {
-      player: this.player, out: this.out,
+      player: this.player, out: this.out, hears: this.hears,
       input: (id, port) => this.inputValue(id, port),
       signal: id => this.signals.get(id),
       event: (entity, event) => {
