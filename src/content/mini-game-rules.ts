@@ -14,6 +14,8 @@ export interface MiniGameRule {
 }
 
 export const MINI_GAME_RULES: Readonly<Record<MiniGameId, MiniGameRule>> = {
+  interlock: { rule: 'Recouvrir toute l’empreinte : tourner les plaques sur leurs axes fixes, sans chevauchement.',
+    hint: 'Clic (ou toucher) sur une plaque : tourner. Clic droit : sens inverse. Flèches : choisir un axe, Espace : tourner. R : sens, U : annuler, T : plan, H : indice. Dégager les plaques qui bloquent.', done: 'Réussi : panneau mécanique reconstitué.' },
   'black-box': { rule: 'Sonder les entrées et identifier la règle qui donne toujours la sortie Q.',
     hint: 'A à E changent les bits. Entrée sonde. ↑ ↓ sélectionnent une règle, Espace valide. ET exige deux 1, OU au moins un, XOR un seul.', done: 'Règle identifiée.' },
   'fault-finder': { rule: 'Trouver le premier module dont la sortie diffère du signal attendu.',
