@@ -41,7 +41,7 @@ function readModule(file: string, code: string, ours: boolean): Module {
     else if (ts.isShorthandPropertyAssignment(node)) reads.add(node.name.text);
     const parts: readonly ts.Node[] = !ours ? []
       : ts.isClassLike(node) && !node.heritageClauses?.length ? node.members.filter(method)
-        : ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression) && returned(node) ? node.expression.properties.filter(inert) : [];
+        : ts.isReturnStatement(node) && node.expression && ts.isObjectLiteralExpression(node.expression) && returned(node) ? node.expression.properties.filter(property => !ts.isAccessor(property) && inert(property)) : [];
     const candidates = new Set(parts);
     const walk = (child: ts.Node) => {
       const name = candidates.has(child) ? named((child as ts.MethodDeclaration).name) : undefined;
