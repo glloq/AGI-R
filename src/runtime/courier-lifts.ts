@@ -1,4 +1,5 @@
 import type { Entity } from '../content/room';
+import type { SlopeLine } from '../content/slope-line';
 import type { MeshRegistry } from './mesh-registry';
 import { STEP_HEIGHT, surfaceUnder } from './terrain';
 
@@ -22,8 +23,8 @@ interface View { readonly layers: MeshRegistry; readonly lifts: CourierLifts; lo
 
 /** The body that rides: `ids`: itself and what it carries. */
 export interface Rider { readonly ids: readonly string[]; readonly half: number; readonly tall: number }
-/** One ride: the lift, the stops it takes it from and to (over the bottom), where it waits for it, and where it gets off. */
-export interface Hop { readonly lift: string; readonly from: number; readonly to: number; readonly spot: Point; readonly out: Point }
+/** One ride: the lift, the stops it takes it from and to (over the bottom), where it waits for it, and where it gets off; or a `slope` it rolls along. */
+export interface Hop { readonly slope?: true; readonly lift: string; readonly from: number; readonly to: number; readonly spot: Point; readonly out: Point }
 
 /** Floors this near are the same one (m). */
 const SAME = 0.1;
@@ -31,8 +32,10 @@ const SAME = 0.1;
 export const OVERHANG = 0.15;
 /** How far from the platform it may wait (m): right beside it, else behind the landing's door. */
 const GAPS = [0.1, 0.3, 0.5, 0.7];
-/** Lifts one after the other, at most. */
-const CHAIN = 3;
+/** Lifts and slopes one after the other, at most; parts of floors looked over for one way. */
+const CHAIN = 8, LOOKS = 12;
+/** A lift or a slope this far (m) is past what one look tells. */
+const FAR = 14.5;
 const SIDES = [[0, 1], [1, 0], [0, -1], [-1, 0]] as const;
 
 /** The floor of a lift at one of its stops. */
@@ -91,42 +94,74 @@ export function landings(view: View, rider: Rider, lift: Entity, stop: number): 
   });
 }
 
-/**
- * The first ride of the shortest chain of lifts from (x, z), on the floor `feet`, to a floor that is `wanted`:
- * `way`: whether there is a way between two points of a floor; `end`: whether the target is reached from there.
- * With `guess`, a ride to the right floor will do when none is seen to lead all the way.
- */
-export function planRide(view: View, rider: Rider, from: Vec3, wanted: (feet: number) => boolean, way: (a: Point, b: Point, feet: number) => boolean, end: (a: Point, feet: number) => boolean, guess: boolean): Hop | undefined {
-  let near: Hop | undefined;
-  const spots = new Map<string, Point[]>();
-  const sides = (lift: Entity, stop: number) => {
-    const key = `${lift.id} ${stop}`;
-    if (!spots.has(key)) spots.set(key, landings(view, rider, lift, stop));
-    return spots.get(key)!;
-  };
-  const search = (at: Point, feet: number, left: number, first: Hop | undefined, used: readonly string[]): Hop | undefined => {
-    for (const lift of view.lifts.all) {
-      if (used.includes(lift.id)) continue;
-      const stops = view.lifts.points(lift), here = stops.find(stop => Math.abs(levelAt(view, lift, stop) - feet) < SAME);
-      if (here === undefined) continue;
-      const others = stops.filter(stop => stop !== here && (left > 1 || wanted(levelAt(view, lift, stop))));
-      if (!others.some(stop => sides(lift, stop).length)) continue;
-      const spot = [...sides(lift, here)].sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1])).find(place => way(at, place, feet));
-      if (!spot) continue;
-      for (const stop of others) for (const out of sides(lift, stop)) {
-        const hop = first ?? { lift: lift.id, from: here, to: stop, spot, out }, level = levelAt(view, lift, stop);
-        if (wanted(level) ? left === 1 && end(out, level) : false) return hop;
-        if (left === 1) { if (guess) near ??= hop; continue; }
-        if (wanted(level)) continue;
-        const found = search(out, level, left - 1, hop, [...used, lift.id]);
-        if (found) return found;
-      }
+/** Beyond the foot and the top of a slope, clear of it: where it starts to climb, and where it is up. */
+interface Lane { readonly low: Point; readonly high: Point }
+/** The ways up a slope for this body: along its middle, else along one side; none when it does not fit. */
+export function lanes(view: Pick<View, 'layers' | 'locate'>, rider: Rider, line: SlopeLine): Lane[] {
+  const { half, tall, ids } = rider, spare = line.half - half, lean = half * (line.high - line.low) / line.run;
+  if (spare < -0.02) return [];
+  const own = (body: Entity) => ids.includes(body.id);
+  const point = (along: number, side: number): Point => { const far = line.start + line.rise * along; return line.axis ? [line.middle + side, far] : [far, line.middle + side]; };
+  const end = (top: boolean, side: number) => GAPS.map(gap => point(top ? line.run + half + gap : -half - gap, side)).find(([x, z]) => {
+    const feet = top ? line.high : line.low, floor = floorUnder(view, ids, x, z, feet);
+    return floor !== undefined && Math.abs(floor - feet) < SAME && boxFree(view, [x, half], [z, half], feet + STEP_HEIGHT, feet + tall, own);
+  });
+  return (spare > 0.15 ? [0, spare, -spare] : [0]).flatMap((side): Lane[] => {
+    const low = end(false, side), high = low && end(true, side);
+    if (!high) return [];
+    for (let along = 0; along <= line.run; along += Math.max(0.1, half)) {
+      const [x, z] = point(along, side), feet = line.low + (line.high - line.low) * along / line.run;
+      if (!boxFree(view, [x, half], [z, half], feet + lean + STEP_HEIGHT, feet + lean + tall, own)) return [];
     }
-    return undefined;
-  };
-  for (let rides = 1; rides <= CHAIN; rides++) {
-    const found = search([from[0], from[2]], from[1], rides, undefined, []);
-    if (found || (rides >= view.lifts.all.length && near)) return found ?? near;
+    return [{ low, high }];
+  });
+}
+
+/** What the search of the ways asks: everything reached from a point of a floor, then whether a place is among it. */
+export interface Ground { from(at: Point, feet: number): void; reaches(at: Point): boolean }
+
+/**
+ * The first ride of the shortest chain of lifts and slopes from (x, z), on the floor `feet`, to a floor that is
+ * `wanted` and where `end` is reached. With `guess`, a ride to the right floor will do when none is seen to lead all
+ * the way; « here »: no ride is needed. One look over a part of a floor tells every ride that leaves from it: none is looked over twice.
+ */
+export function planRide(view: View, rider: Rider, from: Vec3, wanted: (feet: number) => boolean, ground: Ground, end: () => boolean, guess: boolean, lines: readonly SlopeLine[] = []): Hop | 'here' | undefined {
+  let near: Hop | undefined;
+  // Asked for again at the other end of the ride.
+  const sides = new Map<string, Point[]>();
+  const beside = (lift: Entity, stop: number) => { const key = `${lift.id} ${stop}`, known = sides.get(key) ?? landings(view, rider, lift, stop); sides.set(key, known); return known; };
+  const queue: { at: Point; feet: number; first?: Hop; rides: number }[] = [{ at: [from[0], from[2]], feet: from[1], rides: 0 }];
+  const used = new Set<string>(), seen: (readonly [Point, number])[] = [];
+  const nearest = (at: Point, spots: readonly Point[]) => [...spots].sort((a, b) => Math.hypot(a[0] - at[0], a[1] - at[1]) - Math.hypot(b[0] - at[0], b[1] - at[1]));
+  let looks = 0;
+  for (const { at, feet, first, rides } of queue) {
+    if (seen.some(([spot, level]) => Math.abs(level - feet) < SAME && Math.hypot(spot[0] - at[0], spot[1] - at[1]) < 0.01)) continue;
+    if (++looks > LOOKS) break;
+    ground.from(at, feet);
+    if (wanted(feet)) { if (end()) return first ?? 'here'; near ??= first; }
+    const beyond = (x: number, z: number) => Math.max(Math.abs(x - at[0]), Math.abs(z - at[1])) > FAR;
+    if (rides >= CHAIN) continue;
+    /** The first of `spots` it comes to; the others are the same part of this floor. */
+    const reach = (spots: readonly Point[]) => { const met = nearest(at, spots).filter(spot => ground.reaches(spot)); seen.push(...met.map(spot => [spot, feet] as const)); return met[0]; };
+    for (const lift of view.lifts.all) {
+      const stops = view.lifts.points(lift), here = stops.find(stop => Math.abs(levelAt(view, lift, stop) - feet) < SAME);
+      if (here === undefined || beyond(lift.position[0], lift.position[2]) || used.has(`${lift.id} ${here}`)) continue;
+      const spot = reach(beside(lift, here));
+      if (!spot) continue;
+      used.add(`${lift.id} ${here}`);
+      for (const stop of stops) if (stop !== here) for (const out of beside(lift, stop)) queue.push({ at: out, feet: levelAt(view, lift, stop), first: first ?? { lift: lift.id, from: here, to: stop, spot, out }, rides: rides + 1 });
+    }
+    for (const line of lines) for (const top of [false, true]) {
+      if (Math.abs((top ? line.high : line.low) - feet) >= SAME || used.has(line.id)) continue;
+      const foot = line.start + (top ? line.rise * line.run : 0);
+      if (line.axis ? beyond(line.middle, foot) : beyond(foot, line.middle)) continue;
+      const ways = lanes(view, rider, line), spot = reach(ways.map(lane => (top ? lane.high : lane.low)));
+      const lane = spot && ways.find(way => (top ? way.high : way.low) === spot);
+      if (!lane) continue;
+      used.add(line.id);
+      const out = top ? lane.low : lane.high, level = top ? line.low : line.high;
+      queue.push({ at: out, feet: level, first: first ?? { lift: line.id, from: feet, to: level, spot, out, slope: true }, rides: rides + 1 });
+    }
   }
-  return near;
+  return guess ? near : undefined;
 }

@@ -49,7 +49,7 @@ describe('robot qui suit R-01', () => {
     expect(away(walled)).toBeLessThan(1.7);
   });
   it('sans chemin, le dit, et suit de nouveau quand la voie est libre', () => {
-    const world = make([robot({ start: 'follow', speed: 1 }), box('mur', [0, 1, 0], [0.2, 2, 6])], [2, 0, 0], journal);
+    const world = make([robot({ start: 'follow', speed: 1 }), box('mur', [0, 1, 0], [0.2, 2, 6]), box('ouest', [-6.1, 1, 0], [0.2, 2, 6.4])], [2, 0, 0], journal);
     run(world, 6);
     expect([count(world, 'loses'), count(world, 'joins')]).toEqual([1, 0]);
     world.player[0] = -2.5; world.player[2] = 1;
