@@ -151,7 +151,7 @@ import type { LampBeam } from './lamp-beam';
 import type { LaserShow } from './laser-show';
 import type { ThrowAim } from './throw-aim';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
-import { inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
+import { decorInk, inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
 import { SuspensionRig } from './suspension-rig';
 import { NEUTRAL_MOOD, type MoodPose } from '../runtime/robot-mood';
 
@@ -525,13 +525,12 @@ export class View {
     this.staticMeshes = this.kit.buildStatic(shell, grid, sight && { of: (entity, patch) => (patch ? sight.faceZone(entity, patch) : sight.zoneOf(entity)), join: areas => sight.join(areas) },
       // The pictures of its posters load when their room is first in sight (lot OPTIM-6).
       sight && ((entity, start) => this.postersLater.push({ rooms: sight.zonesOf(entity.position, entity.size), start })));
-    this.outlines.shell(this.staticMeshes);
     for (const mesh of this.staticMeshes) parentOf((mesh.userData[STATIC_ZONE] as number | undefined) ?? -1).add(mesh);
     const groups: { key: string; batches: T.Mesh[]; parent: T.Object3D }[] = [];
     for (const zone of new Set(zones.values())) {
       const parent = parentOf(zone);
       const near = new Map([...boxes].filter(([key]) => zones.get(key) === zone));
-      inkClasses(near).forEach((keys, index) => groups.push({ key: `decor:${index}`, batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid), parent }));
+      inkClasses(near).forEach((keys, index) => groups.push({ key: decorInk(zone, index), batches: this.kit.buildStatic(keys.flatMap(key => members.get(key)!), grid), parent }));
       for (const [key, list] of turned) if (zones.get(key) === zone) groups.push({ key, batches: this.kit.buildStatic(list, grid), parent });
     }
     for (const { batches, parent } of groups) {

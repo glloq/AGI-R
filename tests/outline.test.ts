@@ -6,6 +6,7 @@ import { KitLibrary, TURNING_PART } from '../src/rendering/kit/scene';
 
 // The controls of « Actionneurs » are drawn by a decor lot (lot ACT-2): the game loads it with the room.
 beforeAll(loadAllKitAssets);
+import { decorInk } from '../src/rendering/ink-classes';
 import { NO_OUTLINE, OUTLINE_NORMAL, OUTLINE_WHOLE, OUTLINE_WIDTH, Outlines, outlinedEntity, outlineNormals, unionHull } from '../src/rendering/outline';
 
 const hullsOf = (mesh: Mesh) => mesh.children.filter(child => child.userData.agirOutlineHull) as Mesh[];
@@ -222,18 +223,13 @@ test('un levier (lot ACT-2) : sa poignée tourne seule et porte sa propre coque 
   kit.dispose();
 });
 
-test('a wall wipes the number of the prop it hides: the line of a prop in front of it is whole (TRAIT-1)', () => {
+test('the merged decor of two rooms never shares a number: a prop behind a wall cuts no line in front of it (TRAIT-1)', () => {
   const outlines = new Outlines();
-  const wall = new Mesh(new BoxGeometry(), new MeshStandardMaterial());
-  wall.userData[NO_OUTLINE] = true;
-  const film = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ transparent: true }));
-  const sticker = new Mesh(new PlaneGeometry(), new MeshStandardMaterial({ polygonOffset: true }));
-  const none = wall.onBeforeRender;
-  outlines.shell([wall, film, sticker]);
-  const draw = (mesh: Mesh) => mesh.onBeforeRender(...([undefined, undefined, undefined, mesh.geometry, mesh.material] as unknown as Parameters<Mesh['onBeforeRender']>));
-  draw(wall);
-  const material = wall.material as MeshStandardMaterial;
-  expect([material.stencilWrite, material.stencilRef, material.stencilZPass]).toEqual([true, 0, ReplaceStencilOp]);
-  // What lies on an object leaves the number of that object.
-  expect([film.onBeforeRender, sticker.onBeforeRender]).toEqual([none, none]);
+  const crate = () => new Mesh(new BoxGeometry(), new MeshStandardMaterial());
+  const number = (hull: Mesh) => {
+    hull.onBeforeRender(...([undefined, undefined, undefined, hull.geometry, hull.material] as unknown as Parameters<Mesh['onBeforeRender']>));
+    return (hull.material as MeshBasicMaterial).stencilRef;
+  };
+  const [here, next] = outlines.decor(new Group(), [0, 1].map(zone => ({ key: decorInk(zone, 0), batches: [crate()] })));
+  expect(number(here!)).not.toBe(number(next!));
 });

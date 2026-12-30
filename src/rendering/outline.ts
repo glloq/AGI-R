@@ -457,21 +457,6 @@ export class Outlines {
   }
 
   /**
-   * The walls and floors write « nobody » (0) in the stencil: a prop of the next room, drawn before the wall that hides
-   * it, would leave its number there, and a prop of the same class in front of that wall would lose a bit of its line.
-   * Not what lies on a surface (transparent, or brought nearer): under it, the number of its object stays.
-   */
-  shell(meshes: readonly Mesh[]) {
-    for (const mesh of meshes) {
-      const { material } = mesh;
-      if (Array.isArray(material) || material.transparent || material.polygonOffset || !material.depthWrite || mesh.onBeforeRender !== OBJECT3D_HOOK) continue;
-      mesh.userData[INK_ID] = 0;
-      mesh.onBeforeRender = markInk;
-      mesh.onAfterRender = unmarkInk;
-    }
-  }
-
-  /**
    * Runs `work` with the hulls of `object` taken off. Compiling a mesh under another set of
    * lights (shader warm-up) walks its children: the hull's unlit material would be linked again
    * for each set, programs with the same source that no picture uses.
