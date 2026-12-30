@@ -21,12 +21,12 @@ Outils › Pièces, choisir une pièce, partie « Meubler » de l'inspecteur.
 
 ## Code
 
-`src/content/furnish-room.ts` (calcul pur : même niveau et même graine, même résultat), `src/content/furnish-themes.ts` (les thèmes, des données seulement), `src/apps/furnish-fields.ts`. Tests : `tests/furnish-room.test.ts`, `tests/e2e/construire-meubler.spec.ts`. Le jeu n'en charge rien.
+`src/content/furnish-room.ts` (calcul pur : même niveau et même graine, même résultat), `src/content/furnish-themes.ts` (les thèmes, des données seulement), `src/apps/furnish-fields.ts`, `src/apps/furnish-marks.ts` (empreintes des meubles posés, gardées par le navigateur). Tests : `tests/furnish-room.test.ts`, `tests/e2e/construire-meubler.spec.ts`. Le jeu n'en charge rien.
 
 Ajouter un thème : une entrée de `FURNISH_THEMES`, avec ses groupes de meubles, leur nombre selon la surface et ses palettes.
 
 ## Limites
 
-- Les tirages sont connus le temps de la visite. Après rechargement du Lab, les meubles restent, mais « Retirer ces meubles » ne les reconnaît plus.
+- Les tirages sont retenus par le navigateur : un rechargement du Lab les reconnaît, un niveau ouvert sur un autre ordinateur non. Les meubles y restent, à retirer à la main.
 - Les murs intérieurs et murets sont contournés ; aucun meuble ne s'y adosse.
 - Un niveau sans plan de pièces doit d'abord recevoir ses pièces (outil Pièces).

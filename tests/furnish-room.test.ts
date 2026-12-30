@@ -1,4 +1,5 @@
 // Meubler une pièce par thème (docs/241) : règles de placement, tirages tous différents, ce que l'auteur a touché reste.
+import { forgetMarks, keepMarks, keptMarks } from '../src/apps/furnish-marks';
 import { describe, expect, it } from 'vitest';
 import { collisionBodies } from '../src/content/collision-bodies';
 import { FURNISH_THEMES, PASSAGE, drawnGroups, furnishRoom, untouched } from '../src/content/furnish-room';
@@ -91,6 +92,26 @@ describe('meubler une pièce en bureau', () => {
     const kept = made.room.entities.filter(item => item.assembly === cabinet.assembly).map(item => item.id);
     expect([...made.added].filter(item => !untouched(moved, drawn).has(item)).sort()).toEqual(kept.sort());
     expect(untouched(made.room, drawn, ids => ids.has(cabinet.id)).has(cabinet.id)).toBe(false);
+  });
+
+  it('reconnaît ses meubles après un rechargement du Lab, sans confondre deux niveaux', () => {
+    const { room, id } = level(8, 6);
+    const made = draw(room, id, 5);
+    const store = new Map<string, string>();
+    const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
+    forgetMarks();
+    keepMarks(id, drawnGroups(made.room, made.added), storage);
+    forgetMarks();
+    // The file read again: other field order, other object identities.
+    const flip = (value: unknown): unknown => (Array.isArray(value) ? value.map(flip) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, flip(item)])) : value);
+    const again = flip(JSON.parse(JSON.stringify(made.room))) as Room;
+    expect(untouched(again, keptMarks(id, storage))).toEqual(new Set(made.added));
+    expect(untouched(draw(room, id, 6).room, keptMarks(id, storage)).size).toBe(0);
+    expect(store.get('agi-r-meubler')!.length).toBeLessThan(2000);
+    store.set('agi-r-meubler', '{abîmé');
+    forgetMarks();
+    expect(keptMarks(id, storage).size).toBe(0);
+    forgetMarks();
   });
 
   it('meuble une pièce déjà occupée sans rien toucher de ce qui s’y trouve', () => {

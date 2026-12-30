@@ -341,19 +341,39 @@ const groupsOf = (entities: readonly Entity[]) => {
   return groups;
 };
 
-/** What a draw left, to know later what the author has not touched. */
+/** The same text whatever the order of the fields: a level reopened may write them in another one. */
+const canonical = (value: unknown): string => (Array.isArray(value) ? `[${value.map(canonical).join()}]`
+  : value && typeof value === 'object' ? `{${Object.entries(value).filter(([, item]) => item !== undefined).sort(([a], [b]) => (a < b ? -1 : 1)).map(([key, item]) => `${key}:${canonical(item)}`).join()}}`
+    : JSON.stringify(value) ?? '');
+
+/** A short mark of a piece of furniture with what is on it, exactly as it stands (53 bits, cyrb53). */
+function markOf(group: readonly Entity[]): string {
+  const text = canonical([...group].sort((a, b) => (a.id < b.id ? -1 : 1)));
+  let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+  for (let k = 0; k < text.length; k++) {
+    const code = text.charCodeAt(k);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(36);
+}
+
+/** The marks of what a draw left, to know later what the author has not touched. */
 export const drawnGroups = (room: Pick<Room, 'entities'>, added: readonly string[]): string[] => {
   const mine = new Set(added);
-  return [...groupsOf(room.entities.filter(entity => mine.has(entity.id))).values()].map(group => JSON.stringify(group));
+  return [...groupsOf(room.entities.filter(entity => mine.has(entity.id))).values()].map(markOf);
 };
 
 /** The objects of earlier draws still as they were drawn: another draw takes their place. The rest is the author's. */
 export function untouched(room: Pick<Room, 'entities'>, drawn: ReadonlySet<string>, used: (ids: ReadonlySet<string>) => boolean = () => false): Set<string> {
   const ids = new Set<string>();
+  if (!drawn.size) return ids;
   const carrying = new Map<string, string[]>();
   for (const entity of room.entities) if (entity.parent) carrying.set(entity.parent, [...carrying.get(entity.parent) ?? [], entity.id]);
   for (const group of groupsOf(room.entities).values()) {
-    if (!drawn.has(JSON.stringify(group))) continue;
+    if (!drawn.has(markOf(group))) continue;
     const mine = new Set(group.map(entity => entity.id));
     // Something of the author's stands on it, or the logic uses it: it stays.
     if (group.some(entity => (carrying.get(entity.id) ?? []).some(id => !mine.has(id))) || used(mine)) continue;
