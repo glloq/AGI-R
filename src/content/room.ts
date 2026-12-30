@@ -150,8 +150,9 @@ const mechanisms = z.discriminatedUnion('type', [
    * The way out of a level. `walk` (SORTIE-1, docs/183): taken by driving onto it, without E, a floor
    * hatch at the end of a duct for instance. `note` and `answer`: what the end-of-level table says
    * before its counters, a line then a word in large (the solution the next level asks for).
+   * `mark` (CHOIX-30, greg 2026-12-30): a point « Fin du niveau » shows a green target on its floor in play.
    */
-  z.strictObject({ type: z.literal('exit'), locked: flag(false), walk: z.optional(z.literal(true)), note: z.optional(text(1, EXIT_NOTE)), answer: z.optional(text(1, EXIT_ANSWER)) }),
+  z.strictObject({ type: z.literal('exit'), locked: flag(false), walk: z.optional(z.literal(true)), note: z.optional(text(1, EXIT_NOTE)), answer: z.optional(text(1, EXIT_ANSWER)), mark: z.optional(z.literal(true)) }),
   z.strictObject({
     type: z.literal('door'), travel: position,
     /**

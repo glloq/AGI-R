@@ -16,18 +16,24 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await page.locator('[data-tree-item="chien"]').first().click();
   const shot = async (name: string) => { if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/${name}.png` }); };
 
-  // Placed before this lot, it does not mind R-01: one box, then its gestures.
-  const sheet = page.locator('[data-companion]');
-  await expect(sheet).toHaveAttribute('data-companion', 'off');
+  // Placed before this lot, it does not mind R-01. That is set in one place, Personnages (CHOIX-30).
+  const line = page.locator('[data-companion-line]');
+  await expect(line).toHaveAttribute('data-companion-line', 'off');
+  await expect(page.locator('[data-object-settings] [data-companion]')).toHaveCount(0);
+  await line.locator('[data-companion-open]').click();
+  const sheet = page.locator('[data-companion]:visible');
+  await expect(sheet).toHaveAttribute('data-companion', 'off', { timeout: 30_000 });
   await sheet.locator('[data-companion-set="on"]').check();
   await expect(sheet).toHaveAttribute('data-companion', 'on');
-  const arrives = page.locator('[data-puppet-gestures="companion"] [data-puppet-moment="arrives"]');
+  // Its gestures follow in Construire.
+  await page.locator(hooks.atelier.construire).click();
+  await expect(line).toHaveAttribute('data-companion-line', 'on');
+  const arrives = page.locator('[data-puppet-gestures="companion"]:visible [data-puppet-moment="arrives"]');
   await arrives.selectOption('g:sit');
   await expect(arrives).toHaveValue('g:sit');
-  await expect(sheet.locator('[data-companion-set="on"]')).toBeDisabled();
   await shot('chien-fiche');
 
-  await page.locator('[data-puppet-gestures="companion"] [data-puppet-animate="arrives"]').click();
+  await page.locator('[data-puppet-gestures="companion"]:visible [data-puppet-animate="arrives"]').click();
   await expect(page.locator('[data-characters-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 30_000 });
   const joints = page.locator('[data-anim-joints="chien"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(21);

@@ -64,7 +64,7 @@ const startsOn = (label: string) => ({ kind: 'toggle', label }) as const;
 
 export const mechanismFields: MechanismFields = {
   switch: { initial: custom('Interrupteur') },
-  exit: { locked: custom('Fin du niveau'), walk: custom('Fin du niveau'), note: custom('Fin du niveau'), answer: custom('Fin du niveau') },
+  exit: { locked: custom('Fin du niveau'), walk: custom('Fin du niveau'), note: custom('Fin du niveau'), answer: custom('Fin du niveau'), mark: custom('Fin du niveau') },
   door: { travel: custom('Porte'), swing: custom('Porte'), seconds: seconds('Durée du mouvement (dessin)', 0, 10) },
   slider: {
     travel: { kind: 'travel', label: 'Ouverture' },

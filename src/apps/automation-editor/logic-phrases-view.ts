@@ -97,7 +97,7 @@ export function mountPhrases(root: HTMLElement, host: PhrasesHost) {
     const does = el('span', { class: 'phrase-do' }, el('i', { text: '→ ' }));
     phrase.does.forEach((text, index) => does.append(index ? ', puis ' : '', ...named(text)));
     if (phrase.more) does.append(` … et ${phrase.more} autre${phrase.more > 1 ? 's' : ''}`);
-    row.replaceChildren(el('small', { class: 'phrase-name', text: name }),
+    row.replaceChildren(phrase.unnamed ? '' : el('small', { class: 'phrase-name', text: name }),
       el('span', { class: 'phrase-when' }, el('i', { text: phrase.lead + ' ' }), ...named(phrase.when),
         phrase.only ? el('span', { class: 'phrase-only' }, el('i', { text: ', seulement si ' }), ...named(phrase.only)) : undefined),
       does,

@@ -41,6 +41,15 @@ describe('SORTIE-1 : sortie prise en roulant dessus', () => {
 });
 
 describe('FIN-1 : point « Fin du niveau »', () => {
+  it('CHOIX-30 : son repère au sol est un choix gardé dans le niveau, qui ne change ni son passage ni son signal', () => {
+    const level = room({ walk: true, mark: true });
+    expect(level.entities[1]!.mechanism).toMatchObject({ mark: true });
+    const world = new World(level);
+    expect(unseenVolume(level.entities[1]!)).toBe(true);
+    expect(drive(world)).toBe(1);
+    // Unlocked and wired to nothing, it never says yes: the objectives do not offer it.
+    expect(world.active('sortie')).toBe(false);
+  });
   it('posé depuis le Lab, il n’est jamais dessiné en jeu et finit le niveau au passage de R-01', () => {
     const point = createPiece(room({}), 'exit', 0, -2);
     expect(point).toMatchObject({ label: 'Fin du niveau', solid: false, mechanism: { type: 'exit', walk: true } });
