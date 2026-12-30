@@ -23,7 +23,7 @@ Champ facultatif `music` d'un haut-parleur (`src/content/music.ts`), sans monté
 - Sur « PC ancien » et en Éco, les instruments sont fabriqués plus légers (moins d'échantillons, 16 kHz).
 
 ## Lab
-- Atelier Sons, « Ajouter » → **Musique de fond (.mid)** pose un haut-parleur avec « La ronde de nuit ».
+- Atelier Sons, « Ajouter » → **Musique de fond** pose un haut-parleur avec « La ronde de nuit ».
 - Bloc **Musique** de tout haut-parleur : fichier `.mid`, écoute, style, lecture, puis par piste l'instrument, le volume et la coupure ; tempo et écho.
 - **Violoncelle** : disponible dans le choix d’instrument par piste. Une piste General MIDI programme 43 (octet de programme 42 : numérotation à partir de zéro) garde ce timbre au premier import, même si les autres pistes suivent le style. Resélectionner ensuite un style remplace les instruments, comme pour les autres pistes. Le coup d’archet initial et la tenue bouclée partagent le même échantillon ZzFX ; pas de banque à télécharger.
 - **Clarinette basse** et **Piano préparé** se choisissent par piste après l'import. General MIDI n'a pas de programme dédié à ces variantes : aucune réaffectation automatique, et le **Piano électrique** existant est conservé. Comme pour les autres timbres, choisir un style ensuite peut remplacer ces réglages.

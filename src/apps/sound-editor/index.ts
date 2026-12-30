@@ -75,6 +75,8 @@ const CLICK_SLACK = 5;
 interface SoundEditorHost {
   /** The line of another atelier that plays or starts a sound (docs/140, LIENS-10). */
   openLogic?(target: LogicOpen): void;
+  /** The objectives a music may follow, in the settings of the level (NOUVEL-AUTEUR). */
+  openObjectives?(): void;
   readonly host: HTMLElement;
   readonly editor: {
     readonly document: Room | undefined;
@@ -155,7 +157,7 @@ function floorOf(room: Room, entity: Entity) {
   return 0;
 }
 
-export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
+export function mountSoundEditor({ host, editor, openLogic, openObjectives }: SoundEditorHost) {
   const dock = host.querySelector<HTMLElement>('[data-sound-dock]')!;
   const toggle = host.querySelector<HTMLButtonElement>('[data-sounds-mode]')!;
   // The Lab's own side panels hold the atelier's sides (lot SO-U1): their splitters, their edge
@@ -1316,7 +1318,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
     addPoint('Haut-parleur de ZIA (annonce)', 'zia', 'Un haut-parleur qui lit une annonce et sa mélodie, sur son entrée ou à l’interaction'),
     addPoint('Son continu (boucle)', 'continuous', 'Un son de décor répété dès le démarrage du niveau ; la cadence se règle ensuite dans ses réglages'),
     addPoint('Point sonore (bruit de fond)', 'continuous', 'Un point invisible qui souffle ou ronronne sans arrêt (ventilation, machine, eau, vent, bourdon), entendu dans sa portée', true),
-    addPoint('Musique de fond (.mid)', 'continuous', 'Un haut-parleur qui joue une musique à quatre pistes en boucle : la musique prête, à remplacer par un fichier MIDI', false, true),
+    addPoint('Musique de fond', 'continuous', 'Un haut-parleur qui joue une musique à quatre pistes en boucle : une musique prête, à changer pour une autre de la liste ou pour un fichier MIDI', false, true),
     addPoint('Haut-parleur d’ambiance', 'ambience', 'Un son de décor joué une fois : au démarrage, à l’entrée d’une zone ou sur commande'),
     glyphButton('Point d’écoute', 'robot', () => { closePops(); setPlacement(true, undefined, false, true); }));
   // SONS-2 (notes 67 and 68): « Ajouter » and « Diagnostic » are tools of the bar, as in Construire.
@@ -1635,7 +1637,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
         if (latest) editor.commit({ ...latest, entities: latest.entities.map(item => item.id === entity.id ? entity : item) });
       };
       // One block per usage: when the sound plays, which sound it is, hear it, edit it.
-      eventActions.replaceChildren(...(active ? [el('h3', {}, cues.length > 1 ? 'Sons de la source' : 'Son de la source')] : []),
+      eventActions.replaceChildren(...(active && cues.length ? [el('h3', {}, cues.length > 1 ? 'Sons de la source' : 'Son de la source')] : []),
         ...(active ? cues : []).map(cue => {
           const source = active!;
           const effective = resolveCue(cue, source.soundCues?.[cue]);
@@ -1668,7 +1670,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
       eventActions.hidden = robot || !!other;
       if (!active) eventActions.textContent = 'Choisissez une source sur le plan ou dans l’arbre, ou un objet sur le plan, pour régler ses sons.';
       // A conveyor or a machine with no sound on its signal (SONS-CACHES): it only hums while it runs.
-      else if (!cues.length) eventActions.append(el('h3', {}, 'Son de la source'), el('p', { className: 'sound-source-type' },
+      else if (!cues.length && !(active.mechanism?.type === 'speaker' && active.mechanism.music)) eventActions.append(el('h3', {}, 'Son de la source'), el('p', { className: 'sound-source-type' },
         active.mechanism?.type === 'conveyor' ? 'Aucun son de manœuvre : le tapis fait son bruit tant qu’il défile (bruit de fond ci-dessous, son de machine pour le remplacer).'
           : 'Aucun son de manœuvre : seulement son bruit en marche, réglé ci-dessous.'));
       inspector.replaceChildren();
@@ -1879,7 +1881,7 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
           const light = !!audioProfileOf(designProfileOf(room.settings)).lightMusic;
           const trying = musicTried?.id === active.id && !musicTried.tune;
           tunes.refresh();
-          inspector.append(el('h4', {}, 'Musique'), musicPanel(mechanism.music, light, music => setMusic(active.id, music), {
+          const tunePanel = musicPanel(mechanism.music, light, music => setMusic(active.id, music), {
             playing: trying,
             toggle: music => {
               if (trying) { stop.click(); return; }
@@ -1894,8 +1896,12 @@ export function mountSoundEditor({ host, editor, openLogic }: SoundEditorHost) {
               if (trying) tryMusic(room, active, music); else { tuneAsked++; startMusic(room, active, music); }
               draw();
             },
+            ...(openObjectives ? { openObjectives } : {}),
             follow: music => { if (musicTried?.id === active.id && !musicTried.tune) tryMusic(room, active, music); },
-          }, keyed, tunes.element, progressOf(room)));
+          }, keyed, tunes.element, progressOf(room));
+          // A speaker that has a music is there for it: first, as the noise of a sound point (NOUVEL-AUTEUR).
+          if (mechanism.music) eventActions.prepend(el('h3', {}, 'Musique'), tunePanel);
+          else inspector.append(el('h4', {}, 'Musique'), tunePanel);
           if (!mechanism.music) inspector.append(el('h4', {}, 'Mélodie'), composer);
           inspector.append(field('Altitude (m)', height));
           if (active.soundPurpose !== 'ambience') {
