@@ -38,6 +38,8 @@ test('CLERK : un geste choisi dans sa fiche, puis changé articulation par artic
   await shot('clerk-animer-tete');
 
   // Another ready-made gesture after it: the animation grows.
+  // The instants to the hundredth are in the timeline, folded until it is asked for.
+  await page.locator('[data-anim-steps-fine]').click();
   const time = page.locator('[data-anim-goto]');
   await time.fill('2');
   await time.press('Enter');

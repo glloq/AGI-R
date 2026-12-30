@@ -39,6 +39,8 @@ test('quadrupède : un geste choisi dans sa fiche, puis changé articulation par
   await expect.poll(async () => (await canvas.screenshot()).equals(before)).toBe(false);
   await shot('chien-animer-tete');
 
+  // The instants to the hundredth are in the timeline, folded until it is asked for.
+  await page.locator('[data-anim-steps-fine]').click();
   const time = page.locator('[data-anim-goto]');
   await time.fill('4');
   await time.press('Enter');
