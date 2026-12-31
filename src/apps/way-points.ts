@@ -13,7 +13,9 @@ import { pointArrows, type ArrowHost } from './point-arrows';
  */
 
 export type Offset = [number, number, number];
-export interface WayShown { readonly id: string; readonly base: Vec3; readonly points: readonly Offset[]; readonly flat: boolean }
+export interface WayShown { readonly id: string; readonly base: Vec3; readonly points: readonly Offset[]; readonly flat: boolean;
+  /** How much higher than drawn a robot is at each point: the slopes it takes on its way (docs/217). */
+  readonly raised?: readonly number[] }
 
 export interface WayPointsHost extends ArrowHost {
   grid(): number;
@@ -33,15 +35,17 @@ const REACH = [20, 10, 20] as const;
 export function mountWayPoints(host: WayPointsHost) {
   let shown: WayShown | undefined;
   let chosen: number | undefined;
-  let drag: { id: string; index: number; added: boolean; from: Offset; points: readonly Offset[]; start: readonly Offset[]; lock?: Axis | undefined; lifted?: boolean; moved: boolean } | undefined;
+  let drag: { id: string; index: number; added: boolean; from: Offset; raise: number; points: readonly Offset[]; start: readonly Offset[]; lock?: Axis | undefined; lifted?: boolean; moved: boolean } | undefined;
   /** Arrows shown by this editor: put away once, not over those of the selection. */
   let held = false;
   let arrows = pointArrows(host);
   let flatArrows = false;
 
-  const at = (offset: readonly number[]): Vec3 => [0, 1, 2].map(axis => shown!.base[axis]! + offset[axis]!) as unknown as Vec3;
+  const at = (offset: readonly number[], raise = 0): Vec3 => [0, 1, 2].map(axis => shown!.base[axis]! + offset[axis]! + (axis === 1 ? raise : 0)) as unknown as Vec3;
+  const raiseOf = (index: number) => shown?.raised?.[index] ?? 0;
+  const plusRaise = (index: number) => { const before = index ? raiseOf(index - 1) : 0; return before + (raiseOf(index) - before) * PLUS_AT; };
   const clamp = (offset: readonly number[]) => offset.map((value, axis) => Math.round(Math.max(-REACH[axis]!, Math.min(REACH[axis]!, value)) * 1000) / 1000) as Offset;
-  const place = () => (shown && chosen !== undefined && shown.points[chosen] ? at(shown.points[chosen]!) : undefined);
+  const place = () => (shown && chosen !== undefined && shown.points[chosen] ? at(shown.points[chosen]!, raiseOf(chosen)) : undefined);
 
   function middles(): Offset[] {
     if (!shown || drag || shown.points.length >= ROUTE_POINTS) return [];
@@ -53,7 +57,7 @@ export function mountWayPoints(host: WayPointsHost) {
   function draw() {
     if (!shown) return;
     const plus = middles();
-    host.dots(shown.points.map(at), plus.map(at), chosen, grab);
+    host.dots(shown.points.map((point, index) => at(point, raiseOf(index))), plus.map((point, index) => at(point, plusRaise(index))), chosen, grab);
     const centre = place();
     if (centre) arrows.show(centre, drag?.lock ?? (drag?.lifted ? 1 : undefined));
     else if (held) arrows.show(undefined);
@@ -64,7 +68,7 @@ export function mountWayPoints(host: WayPointsHost) {
     if (!shown) return;
     const from = added ? middles()[index]! : shown.points[index]!;
     const points = added ? [...shown.points.slice(0, index), from, ...shown.points.slice(index)] : shown.points;
-    drag = { id: shown.id, index, added, from, points, start: shown.points, moved: false };
+    drag = { id: shown.id, index, added, from, raise: added ? plusRaise(index) : raiseOf(index), points, start: shown.points, moved: false };
     chosen = index;
     window.addEventListener('pointermove', move);
     window.addEventListener('pointerup', release);
@@ -79,18 +83,18 @@ export function mountWayPoints(host: WayPointsHost) {
 
   function target(event: PointerEvent): Offset | undefined {
     if (!drag || !shown) return undefined;
-    const { from, lock } = drag;
-    const along = (axis: Axis, value: number | undefined) => (value === undefined ? undefined : clamp(from.map((old, k) => (k === axis ? value - shown!.base[k]! : old))));
+    const { from, lock, raise } = drag;
+    const along = (axis: Axis, value: number | undefined) => (value === undefined ? undefined : clamp(from.map((old, k) => (k === axis ? value - at([0, 0, 0], raise)[k]! : old))));
     const step = Math.max(0.05, host.grid());
     if (arrows.dragging) {
       const pulled = arrows.pull(event.clientX, event.clientY, step);
       return pulled && along(pulled.axis, pulled.value);
     }
     const { origin, direction } = host.ray(event.clientX, event.clientY) as { origin: Vec3; direction: Vec3 };
-    const start = at(from);
+    const start = at(from, raise);
     drag.lifted = event.shiftKey && lock === undefined && !shown.flat;
     // Read off the grid of the room, then put on the grid of its offsets.
-    const snapped = (value: number, axis: Axis) => shown!.base[axis]! + Math.round((value - shown!.base[axis]!) / step) * step;
+    const snapped = (value: number, axis: Axis) => { const base = at([0, 0, 0], raise)[axis]!; return base + Math.round((value - base) / step) * step; };
     if (lock !== undefined || drag.lifted) {
       const axis = lock ?? 1;
       const value = alongAxis(origin, direction, start, axis, 0);

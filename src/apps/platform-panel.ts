@@ -418,7 +418,7 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     return { ...current, points: [...current.points, next] };
   });
   box.append(el('p', { className: 'hint' }, robot
-    ? 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer. Il s’arrête devant R-01 ou une caisse.'
+    ? `Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer. Il s’arrête devant R-01 ou une caisse.${mobileRobot(entity)?.flies ? '' : ' Une rampe ou un escalier sur son chemin : il le monte, puis roule à l’étage.'}`
     : 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer.'), add);
   figures.append(el('p', { className: 'hint' }, 'En mètres depuis sa place : x gauche-droite, haut, z avant-arrière. Vitesse et attente vides : celles du trajet.'), list);
 

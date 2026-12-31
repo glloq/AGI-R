@@ -32,13 +32,20 @@ describe('robot porteur, en mots', () => {
   });
   it('dit ce qu’il fait de lui-même : rien de caché', () => {
     const said = builtinBehaviours(room.entities, id => id).find(item => item.entity === robot)!;
-    expect(said.sentences.join('\n')).toMatch(/va chercher « porteur-caisse », à 0,8 m\/s, et la dépose sur « Plaque du robot porteur \(étage de ZIA\) »[\s\S]*recule quand R-01 vient sur lui[\s\S]*prend « Plateforme du robot porteur » pour changer d’étage[\s\S]*Au début : reste à sa place/);
+    expect(said.sentences.join('\n')).toMatch(/va chercher « porteur-caisse », à 0,8 m\/s, et la dépose sur « Plaque du robot porteur \(étage de ZIA\) »[\s\S]*recule quand R-01 vient sur lui[\s\S]*prend « Plateforme du robot porteur » ou les rampes et les escaliers pour changer d’étage[\s\S]*Au début : reste à sa place/);
     expect([said.follows, said.serves]).toEqual([[crate], [plate]]);
     expect(staticEntity(own)).toBe(false);
   });
   it('dit comment il change d’étage (docs/232)', () => {
     const lift = room.entities.find(entity => entity.id === CARRIER_TEST.lift)!;
     expect(storeyWords(own, [own])).toMatch(/n’a pas d’ascenseur/);
+    const ramp = { ...own, id: 'rampe', label: 'Rampe', model: undefined, courier: undefined, shape: 'ramp', slope: '+x', size: [7, 2, 1] } as unknown as typeof own;
+    expect(storeyWords(own, [own, ramp])).toBe('prend « Rampe » pour changer d’étage');
+    expect(storeyWords(own, [own, lift, ramp])).toMatch(/^prend « .* » ou « Rampe » pour/);
+    expect(storeyWords(own, [own, { ...ramp, size: [7, 2, 0.4] }])).toMatch(/trop étroits/);
+    const steps = { ...ramp, shape: 'stairs', riser: 0.17 } as typeof own;
+    expect(storeyWords(own, [own, steps])).toMatch(/robot chien monte/);
+    expect(storeyWords({ ...own, model: 'quadruped' }, [own, steps])).toMatch(/^prend « Rampe »/);
     expect(storeyWords(own, [own, { ...lift, size: [0.5, 0.06, 0.5] }])).toMatch(/est trop petit pour lui/);
     expect(storeyWords({ ...own, model: 'drone' }, [own])).toMatch(/en volant/);
   });

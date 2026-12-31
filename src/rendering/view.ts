@@ -1392,7 +1392,12 @@ export class View {
       if (!this.still && mechanism?.type === 'push-block') {
         // Its authored angle is in the model's own turn as well as in the block's.
         const base = (object.userData.agiBaseYaw ??= object.rotation.y - (entity.angle ?? 0) * Math.PI / 180) as number;
-        const yaw = base + world.blockAngle(entity);
+        const yaw = base + world.blockAngle(entity), lean = world.blockLean(entity);
+        if (lean || object.userData.agiLean) {
+          // On a robot that climbs: along the slope, as the robot under it.
+          object.rotation.set(-Math.atan(lean?.[1] ?? 0), yaw, Math.atan(lean?.[0] ?? 0), lean?.[0] ? 'ZYX' : 'XYZ');
+          object.userData.agiLean = lean !== undefined;
+        }
         if (object.rotation.y !== yaw) {
           object.rotation.y = yaw;
           if (castsShadow(entity)) this.pushedShadows.slid();
@@ -1961,7 +1966,7 @@ export class View {
     const engine = this.still ? this.previewEngine : world.animation;
     if (!engine && !this.boundEngine) return;
     if (this.bindingDirty || engine !== this.boundEngine) {
-      this.binder.bind(engine, this.dynamic, this.still);
+      this.binder.bind(engine, this.dynamic, this.still, world.room.entities.filter(entity => entity.slope));
       this.boundEngine = engine;
       this.bindingDirty = false;
       this.changes++;

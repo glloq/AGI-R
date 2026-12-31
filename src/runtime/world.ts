@@ -796,7 +796,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
-    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle').map(entity => ({ entity, tours: robotTours(entity) }));
+    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle').map(entity => ({ entity, tours: robotTours(entity, this.room.entities) }));
     this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
@@ -2320,6 +2320,9 @@ export class World {
   blockAngle(entity: Entity) {
     return this.gripper.out(entity) ? this.gripper.angle(entity.id, this.heading) : this.blocks.angle(entity);
   }
+
+  /** How a crate leans with the robot that takes it up a slope (docs/217). */
+  blockLean(entity: Entity) { return this.couriers?.leans(entity.id); }
 
   /** Whether some decor goes along with what R-01 moves, and with which thing one does (PORTER-1). */
   get carriesDecor() {

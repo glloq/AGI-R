@@ -61,7 +61,7 @@ export class Detours {
     this.paths = new SlimePaths(host.layers, host.holes, entity => host.locate(entity));
     for (const entity of entities) {
       const robot = mobileRobot(entity), route = entity.route;
-      if (robot && route?.around) this.actors.push({ entity, clip: routeClipId(entity.id), robot, around: route.around, speed: route.speed, rests: robotRests(entity), still: 0, points: undefined, head: 0, turn: 0, back: false });
+      if (robot && route?.around) this.actors.push({ entity, clip: routeClipId(entity.id), robot, around: route.around, speed: route.speed, rests: robotRests(entity, entities), still: 0, points: undefined, head: 0, turn: 0, back: false });
     }
   }
 

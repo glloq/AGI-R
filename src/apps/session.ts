@@ -820,7 +820,7 @@ export function startSession(
       host.append(jumpLayer);
     }
     jumpLayer.replaceChildren();
-    jumpLabels = links.map(link => {
+    jumpLabels = links.filter(link => link.label).map(link => {
       const element = document.createElement('span');
       element.className = 'jump-label';
       element.dataset.jumpLabel = link.to;
