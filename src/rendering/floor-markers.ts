@@ -76,8 +76,8 @@ const TEAL_UV: readonly [number, number] = [0.5, 1 - 24 / 64];
 const GREEN_UV: readonly [number, number] = [28.5 / 32, 1 - 24 / 64];
 /** The sign of a hole (rows 32 to 63). */
 const SIGN_V: readonly [number, number] = [0, 0.5];
-/** Name of a hole's mesh that ends with its sign (`userData.signFrom`: the index where the sign starts). */
-export const PIT_SIGN = 'pit-sign';
+/** Name of a hole's mesh that ends with its sign, looked for by `view.ts` (`userData.signFrom`: the index where the sign starts). */
+const PIT_SIGN = 'pit-sign';
 
 /** The shared material, kept while a mark uses it (a view disposes its marks with the level). */
 let shared: { material: T.MeshBasicMaterial; texture: T.Texture; users: number } | undefined;
