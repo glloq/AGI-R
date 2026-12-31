@@ -7,7 +7,8 @@ Demande de greg : un laser reçu fait baisser la charge, au lieu de faire perdre
 - Fiche du slime : curseur « Batterie perdue par tir reçu », 0 à 100 % (`slime.damage`, optionnel, sans montée de schéma).
   À 100 %, on retrouve la mort en un coup.
 - En jeu : l'icône de batterie clignote en rouge et dit ce qui vient d'être perdu (« −25 % ») une seconde et demie.
-- Où essayer : carte Personnages, arène du boss (25 % par tir, batterie ajoutée à la carte). Complexe est près de son
+- Où essayer : carte Personnages, arène du boss (25 % par tir, batterie ajoutée à la carte). Ses canons sont fermés en
+  phase 1 : un tir de R-01 (X) les ouvre. Joué dans un navigateur : 100, 75, 50, 25, 0 %, puis l’écran de fin. Complexe est près de son
   plafond d'objets, son slime déjà validé n'y revient pas.
 - Un niveau sans batterie : un tir « Ultra hard core » y sonne seulement. Avant, il faisait perdre.
 
