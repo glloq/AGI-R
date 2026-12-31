@@ -180,6 +180,7 @@ test('Lab : « + Table Grafcet » sur la fiche d’une perceuse, son cycle à é
   ] };
   await openTestRoom(page, room, { edit: true });
   await selectEntity(page, 'perceuse');
+  await page.locator('[data-fittings="perceuse"] > summary').click();
   const add = page.locator('[data-add-table]');
   await add.click();
   await expect(add).toHaveAttribute('aria-pressed', 'true');
