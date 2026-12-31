@@ -1,4 +1,5 @@
 import type { LevelLogic, LogicLine, LogicOpen } from './level-logic';
+import { sentenceName } from './reaction-names';
 import type { Room } from './room';
 import { walkSteps, type Step } from './reactions';
 import { conditionText, reactionWarnings, stepText, triggerText } from './reaction-words';
@@ -7,6 +8,8 @@ import { conditionText, reactionWarnings, stepText, triggerText } from './reacti
 export interface LogicPhrase {
   readonly key: string;
   readonly line: LogicLine;
+  /** Its name only says this sentence again: nobody wrote it (CHOIX-30). */
+  readonly unnamed?: boolean | undefined;
   /** « Quand » (an instant) or « Tant que » (a state that lasts). */
   readonly lead: 'Quand' | 'Tant que';
   readonly when: string;
@@ -49,7 +52,7 @@ export function logicPhrase(room: Room, line: LogicLine, warnings: readonly stri
   const reaction = line.system === 'reaction' ? room.reactions?.find(item => item.id === line.key) : undefined;
   if (!reaction) return undefined;
   return {
-    key, line, lead: 'Quand',
+    key, line, unnamed: reaction.label === sentenceName(room, reaction), lead: 'Quand',
     when: reaction.when.map(trigger => triggerText(room, trigger)).join(', ou quand ') || CALLED,
     only: reaction.if && conditionText(room, reaction.if),
     does: reaction.do.slice(0, SAID).map(step => stepText(room, step)),

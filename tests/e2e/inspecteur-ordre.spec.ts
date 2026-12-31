@@ -69,6 +69,14 @@ test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {
   await selectEntity(page, 'plan-wall-1');
   await selectEntity(page, 'accueil-chaise-1');
   await expect(physics).not.toHaveAttribute('open', '');
+  // Opened and another object chosen at once, before the browser says the fold moved: still kept.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('[data-mesh-config] > summary')!.click();
+    document.querySelector<HTMLElement>('[data-tree-item="plan-wall-1"] > .scene-tree-row')!.click();
+  });
+  await expect(physics).not.toHaveAttribute('open', '');
+  await selectEntity(page, 'accueil-chaise-2');
+  await expect(physics).toHaveAttribute('open', '');
 });
 
 test('Orchestrer : à droite, seulement ce que fait l’objet, ses liens réglés une fois', async ({ page }) => {

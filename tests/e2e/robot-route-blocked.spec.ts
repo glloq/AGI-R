@@ -13,6 +13,7 @@ test('Animer : « Aller à » à travers une caisse — trait rouge, remarque, �
   await switchMode(page);
   await page.locator('[data-animate-mode]').click();
   await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-left-tab="animations"]').click();
   await page.locator('[data-anim-new-usage="robot"]').click();
   await expect(page.locator('[data-anim-tab="robot"]')).toHaveAttribute('aria-selected', 'true');
   await page.locator('[data-anim-time]').fill('1');

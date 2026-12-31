@@ -5,6 +5,8 @@ import type { AnimationEngine } from '../../runtime/animation/engine';
 import type { AnimationValue } from '../../content/animation/properties';
 import { hexColor } from '../../content/animation/easing';
 import { SLIME_TRAVELS, type SlimeJoint } from '../../content/slime-joints';
+import { mobileRobot } from '../../content/mobile-robots';
+import { leanOn, slopeLine, type SlopeLine } from '../../content/slope-line';
 import { followsParent } from '../../content/animation/validate';
 import type { ModelRig } from '../imported-model';
 import type { KitRig } from '../kit/rigs';
@@ -69,6 +71,8 @@ interface Bound {
   lightColor?: PropertyGroup;
   lightOn?: PropertyGroup;
   flow?: PropertyGroup;
+  /** The slopes a mobile robot leans on (docs/217). */
+  slopes?: readonly SlopeLine[];
   readonly parts: PropertyGroup[];
   /** Delta of this entity around its pivot, and the same after its ancestors' deltas. */
   readonly local: T.Matrix4;
@@ -90,6 +94,7 @@ const same = (a: AnimationValue | undefined, b: AnimationValue) => {
 };
 
 const RADIANS = Math.PI / 180;
+const UP = new T.Vector3(0, 1, 0);
 
 export class AnimationBinder {
   private engine: AnimationEngine | undefined;
@@ -102,6 +107,8 @@ export class AnimationBinder {
   private readonly scaling = new T.Vector3();
   private readonly matrix = new T.Matrix4();
   private readonly pivot = new T.Vector3();
+  private readonly up = new T.Vector3();
+  private readonly tilt = new T.Quaternion();
   private readonly color = new T.Color();
   /** Set by the readers below when a value differs from the one written last. */
   private dirty = false;
@@ -127,7 +134,7 @@ export class AnimationBinder {
    * simulation owns in play (solids that move, lights switched) are shown from the engine too,
    * since no world steps them while a clip is scrubbed.
    */
-  bind(engine: AnimationEngine | undefined, items: readonly AnimatedItem[], preview = false) {
+  bind(engine: AnimationEngine | undefined, items: readonly AnimatedItem[], preview = false, slopes: readonly Entity[] = []) {
     this.release();
     this.engine = engine;
     this.preview = preview;
@@ -143,6 +150,8 @@ export class AnimationBinder {
           item, entity: item.entity, parent: undefined, object: undefined, baseQuaternion: new T.Quaternion(), baseScale: new T.Vector3(1, 1, 1),
           parts: [], local: new T.Matrix4(), world: new T.Matrix4(), transformed: false, moved: false, copies: new Map(), made: [], meshes: [], last: new Map(),
         };
+        const robot = slopes.length ? mobileRobot(item.entity) : undefined;
+        if (robot && !robot.flies) bound.slopes = slopes.flatMap(slope => slopeLine(slope, robot.legs) ?? []);
         bounds.set(id, bound);
       }
       return bound;
@@ -364,6 +373,7 @@ export class AnimationBinder {
     this.scaling.set(scale?.[0] ?? 1, scale?.[1] ?? 1, scale?.[2] ?? 1);
     this.position.copy(this.pivot);
     if (offset) this.position.set(this.position.x + offset[0]!, this.position.y + offset[1]!, this.position.z + offset[2]!);
+    if (bound.slopes?.length && offset) this.lean(bound.entity, bound.slopes, ex + offset[0]!, ey + offset[1]!, ez + offset[2]!);
     bound.local.compose(this.position, this.quaternion, this.scaling);
     bound.local.multiply(this.matrix.makeTranslation(-this.pivot.x, -this.pivot.y, -this.pivot.z));
     if (parent?.transformed) bound.world.multiplyMatrices(parent.world, bound.local);
@@ -382,6 +392,16 @@ export class AnimationBinder {
     const place = bound.item.place ?? (bound.item.place = [0, 0, 0]);
     place[0] = this.position.x; place[1] = this.position.y; place[2] = this.position.z;
     return true;
+  }
+
+  /** A robot on a ramp lies along it, about its wheels. */
+  private lean({ size }: Entity, slopes: readonly SlopeLine[], x: number, y: number, z: number) {
+    const lean = leanOn(slopes, x, z, y - size[1] / 2, Math.max(size[0], size[2]) * 0.4);
+    if (!lean) return;
+    const long = Math.hypot(lean[0], 1, lean[1]), up = this.up.set(-lean[0] / long, 1 / long, -lean[1] / long);
+    this.quaternion.premultiply(this.tilt.setFromUnitVectors(UP, up));
+    this.position.addScaledVector(up, size[1] / 2);
+    this.position.y -= size[1] / 2;
   }
 
   private copyOf(bound: Bound, material: T.Material): MaterialCopy | undefined {

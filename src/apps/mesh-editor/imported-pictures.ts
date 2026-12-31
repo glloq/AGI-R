@@ -74,9 +74,15 @@ export const pictureKeeper: PictureKeeper = {
   async has(texture) {
     return !!await readTexture(texture);
   },
-  async restore(texture, bytes, label) {
+  async restore(texture, bytes, label, relief = false) {
     const source = await decode(blobOf(bytes));
     const upright = redrawn(source, context => { context.translate(0, source.height); context.scale(1, -1); context.drawImage(source, 0, 0); });
+    if (relief) {
+      const context = upright.getContext('2d', { willReadFrequently: true })!;
+      const image = context.getImageData(0, 0, upright.width, upright.height);
+      for (let i = 1; i < image.data.length; i += 4) image.data[i] = 255 - image.data[i]!;
+      context.putImageData(image, 0, 0);
+    }
     await storeTexture(await pngOf(upright), label, texture);
   },
 };

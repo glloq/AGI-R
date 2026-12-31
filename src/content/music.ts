@@ -19,6 +19,8 @@ export const musicSchema = z.strictObject({
   tempo: z.number().check(z.gte(20), z.lte(300)),
   /** Length of the piece, in beats. */
   beats: z.number().check(z.gte(1), z.lte(MAX_MUSIC_BEATS)),
+  /** Beats of one measure, 4 by default: a track enters and leaves at the start of one (MUSIQUE-6). */
+  bar: z.optional(z.number().check(z.gte(0.5), z.lte(16))),
   /** Plays round and round while the speaker's input is on (always without a link); absent: once at each announcement. */
   loop: z.optional(z.literal(true)),
   /** Share of the common echo, 1 by default. */
@@ -28,6 +30,8 @@ export const musicSchema = z.strictObject({
    * number of objectives achieved. Read only when a track enters or leaves on the way.
    */
   follow: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/))),
+  /** Without a counter: the objectives achieved in the other levels of the game count too (MUSIQUE-6). */
+  whole: z.optional(z.literal(true)),
   tracks: z.array(z.strictObject({
     name: z.optional(z.string().check(z.minLength(1), z.maxLength(40))),
     instrument: z.enum(MUSIC_INSTRUMENTS),

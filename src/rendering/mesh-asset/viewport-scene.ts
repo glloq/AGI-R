@@ -277,7 +277,7 @@ export class AssetViewportScene {
         // Lit, so that the shape reads under the squares.
         case 'checker': return new MeshLambertMaterial({ map: this.checker ??= checkerTexture(), side: material.doubleSided ? DoubleSide : FrontSide });
         case 'normals': return this.normalMaterial;
-        default: return materialFor(material, material.picture ? this.pictures?.(material) : undefined, this.grains);
+        default: return materialFor(material, this.pictures, this.grains);
       }
     });
     this.materialSource = asset.materials;

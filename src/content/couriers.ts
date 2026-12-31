@@ -1,4 +1,5 @@
 import { mobileRobot } from './mobile-robots';
+import { slopeLine } from './slope-line';
 import type { Entity } from './room';
 
 /**
@@ -63,14 +64,19 @@ export function carryPlaces(robot: string, load: string | undefined, entities: r
     ...entities.filter(item => item.id !== robot && item.id !== load && !item.structure && !item.id.startsWith('plan-')).sort((a, b) => rank(a) - rank(b))
       .map(item => [item.id, placeWords(load, item.id, entities)] as const)];
 }
-/** How it goes to another floor (docs/232), in the author's words: the lifts wide enough for it and its crate, or in the air. */
+/** How it goes to another floor (docs/232), in the author's words: the lifts, ramps and stairs wide enough for it and its crate, or in the air. */
 export function storeyWords(robot: Entity, entities: readonly Entity[]): string {
   if (mobileRobot(robot)?.flies) return 'change d’étage en volant, là où rien n’est au-dessus de lui';
   const load = entities.find(item => item.id === robot.courier?.load), side = Math.max(robot.size[0], robot.size[2], load?.size[0] ?? 0, load?.size[2] ?? 0) - 0.04;
   const lifts = entities.filter(item => item.mechanism?.type === 'elevator' && item.solid), wide = lifts.filter(item => Math.min(item.size[0], item.size[2]) >= side);
-  if (!lifts.length) return 'reste à son étage : le niveau n’a pas d’ascenseur';
-  if (!wide.length) return `reste à son étage : ${lifts.length > 1 ? 'les ascenseurs sont trop petits' : `${quoted(lifts[0])} est trop petit`} pour lui`;
-  return `prend ${wide.length > 2 ? 'les ascenseurs' : wide.map(quoted).join(' ou ')} pour changer d’étage`;
+  const slopes = entities.filter(item => item.slope && !item.mechanism && (item.shape === 'ramp' || item.shape === 'stairs'));
+  const legs = mobileRobot(robot)?.legs, fit = slopes.filter(item => { const line = slopeLine(item, legs); return line && 2 * line.half >= side; });
+  const few = (items: readonly Entity[], many: string) => (items.length > 2 ? [many] : items.map(quoted));
+  const ways = [...few(wide, 'les ascenseurs'), ...few(fit, 'les rampes et les escaliers')];
+  if (ways.length) return `prend ${ways.join(' ou ')} pour changer d’étage`;
+  if (slopes.length) return `reste à son étage : ${lifts.length ? 'ascenseurs, ' : ''}rampes et escaliers sont trop étroits, trop raides ou à marches trop hautes pour lui${legs ? '' : ' (le robot chien monte les marches humaines)'}`;
+  if (!lifts.length) return 'reste à son étage : le niveau n’a pas d’ascenseur, de rampe ni d’escalier';
+  return `reste à son étage : ${lifts.length > 1 ? 'les ascenseurs sont trop petits' : `${quoted(lifts[0])} est trop petit`} pour lui`;
 }
 /** What it was told to do in its sheet, in a word. */
 export const courierWords = (courier: Courier, entities: readonly Entity[]) => (courier.start === 'follow' ? 'Suit R-01'

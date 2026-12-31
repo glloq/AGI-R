@@ -104,6 +104,8 @@ export type WorldOptions = {
   readonly acquired?: Set<CapabilityId>;
   /** Variables of scope « game » of the terminals, shared by every room of the visit (docs/47). */
   readonly globals?: GameVariables;
+  /** Objectives achieved in the other rooms of the visit (MUSIQUE-6). */
+  readonly elsewhere?: (room: string) => number;
 };
 
 /** Where the robot is going to use a terminal (docs/47 § 4.1): transient, never saved. */
@@ -170,6 +172,8 @@ const NO_HANDS = {
 
 /** Gap left between R-01 and the block it pushes by contact, so that the next tick starts free (m). */
 const CONTACT_GAP = 1e-6;
+/** Upright part of the normal of a leaning solid under which its tracks let go: 40 degrees (docs/224). */
+const TOO_STEEP = 0.766;
 /** Speed at which R-01 slides out of a block its hull ended up in (m/s): faster than it drives. */
 const PART_SPEED = 1.5;
 
@@ -429,6 +433,7 @@ export class World {
   /** Sounds asked between ticks (a terminal answering at once), played with the next tick's. */
   private readonly pendingCues: (typeof animationCues)[number][] = [];
   private objectiveCheck: SandboxCheck | undefined;
+  private readonly elsewhere: WorldOptions['elsewhere'];
   private readonly commands = new CommandBus<{ type: 'interact'; entity: string }>();
   private readonly outputs = new Map<string, Signal>();
   private readonly graph: SignalGraph;
@@ -706,6 +711,7 @@ export class World {
       this.inputs.set(link.to, ports);
     }
     this.globals = options.globals ?? new Map();
+    this.elsewhere = options.elsewhere;
     this.acquired = options.acquired ?? new Set();
     this.jacket = this.room.settings?.trainee === true;
     this.capabilities = new RobotCapabilities({
@@ -790,7 +796,7 @@ export class World {
     }) : NO_PROJECTOR;
     this.stats = new PlayStats(new Set(recordedStats(this.room.stats)));
     this.routes = this.room.entities.filter(entity => entity.route !== undefined && entity.route.mode !== 'cycle');
-    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle').map(entity => ({ entity, tours: robotTours(entity) }));
+    this.paced = this.room.entities.filter(entity => entity.modeTraits && entity.route?.mode === 'cycle').map(entity => ({ entity, tours: robotTours(entity, this.room.entities) }));
     this.turntables = this.room.entities.filter(entity => entity.spin);
     this.traps = this.room.entities.filter(entity => entity.trap !== undefined);
     this.springs = this.room.entities.filter(entity => entity.spring !== undefined);
@@ -2315,6 +2321,9 @@ export class World {
     return this.gripper.out(entity) ? this.gripper.angle(entity.id, this.heading) : this.blocks.angle(entity);
   }
 
+  /** How a crate leans with the robot that takes it up a slope (docs/217). */
+  blockLean(entity: Entity) { return this.couriers?.leans(entity.id); }
+
   /** Whether some decor goes along with what R-01 moves, and with which thing one does (PORTER-1). */
   get carriesDecor() {
     return this.riders.size > 0;
@@ -2616,6 +2625,8 @@ export class World {
   /** The same, for a box an animation turns, at its exact angle. */
   private meetsTurned(box: TurnedBox, barred: boolean, x: number, z: number, floor: number) {
     const { radius } = this.size;
+    // Its leaning face is ground, as a ramp: no wall as long as the next step gets on it.
+    if (box.lean && !barred && box.top(x, z) <= floor + STEP_HEIGHT + 1e-9) return false;
     const low = floor + (barred ? 0 : STEP_HEIGHT), high = floor + this.body.height;
     return box.meets(x, (low + high) / 2, z, radius, (high - low) / 2, radius);
   }
@@ -3279,7 +3290,7 @@ export class World {
       output: entity => this.outputs.get(entity),
       commit: updates => this.commitOutputs(updates),
       blocked: (id, offset, turn) => {
-        if (this.pivoting?.moves(id)) return this.turnTo(id, offset, turn, pushables);
+        if (this.pivoting?.moves(id)) return this.turnTo(id, offset, turn, true);
         const bodies = this.animatedBodies.get(id);
         const current = this.animation?.offsets.get(id);
         if (!bodies || !current) return true;
@@ -3374,36 +3385,48 @@ export class World {
   }
 
   /**
-   * Turns a solid, and what it carries, to where its clips want it (docs/224). With `pushables`, only
-   * tries: true when R-01 or one of those blocks is in the way. R-01 standing on it goes along.
+   * Turns a solid, and what it carries, to where its clips want it (docs/224). R-01 standing on it goes
+   * along, lying on it when it leans; crates too, and those in its way are pushed (ADR 0319). With
+   * `trying`, all is put back: true when R-01, or a crate that cannot go, is in the way.
    */
-  private turnTo(id: string, offset: Readonly<Position>, turn: SolidTurn | undefined, pushables?: readonly Entity[]): boolean {
-    const turning = this.pivoting!, engine = this.animation!;
-    const boxes = turning.boxes(id);
-    const riding = this.fall === 0 && boxes.some(box => box.cells.some(cell => this.ridesOn(cell)));
-    // A try needs the boxes alone, unless R-01 rides them: its new place is asked of all bodies.
-    const whole = !pushables || riding;
+  private turnTo(id: string, offset: Readonly<Position>, turn: SolidTurn | undefined, trying = false): boolean {
+    const turning = this.pivoting!, engine = this.animation!, { blocks } = this;
+    const boxes = turning.boxes(id), [px, py, pz] = this.player;
+    const under = this.contact.entity && turnedOf(this.contact.entity);
+    const riding = this.fall === 0 && boxes.some(box => box.lean ? box === under && Math.abs(box.top(px, pz) - py) < 0.02 : box.cells.some(cell => this.ridesOn(cell)));
+    // What R-01 holds is not free to go; what it drags goes when R-01 does.
+    const crates = this.pushables.length ? this.pushables.filter(block => !this.gripper.out(block) && (riding || this.gripper.drag?.entity !== block)) : this.pushables;
+    const riders = crates.length ? turning.riders(id, blocks, crates, this.locate) : [];
+    // A try needs the boxes alone, unless something rides them: its new place is asked of all bodies.
+    let whole = !trying || riding || riders.length > 0;
     turning.set(id, offset, turn?.angles ?? ORIGIN, turn?.pivot, whole);
-    const [px, py, pz] = this.player;
-    // Leaning, it slides under R-01, which stands on it as on any ground.
     const carried = riding ? turning.carry(id, this.player) : undefined;
     // The robot action « tourne avec ce qui le porte » (`carried`) turns it already: not twice.
-    const follows = carried?.turn !== undefined && !this.spin;
+    const follows = carried !== undefined && !this.spin;
     if (follows) [this.player[0], this.player[2]] = [carried.to[0], carried.to[2]];
-    if (carried?.turn !== undefined && carried.to[1] > py) this.player[1] = carried.to[1];
-    if (!pushables) {
+    if (carried && carried.to[1] > py) this.player[1] = carried.to[1];
+    const [x, y, z] = this.player;
+    const meets = (block: Entity) => blocks.pieces(block).some(piece => {
+      const at = this.position(piece), [w, h, d] = piece.size;
+      return boxes.some(box => box.meets(at[0], at[1], at[2], w / 2, h / 2, d / 2, blocks.angle(block)));
+    });
+    let hit = false, pushed = false;
+    if (riders.length || this.pushables.some(meets)) {
+      if (!whole) turning.cover(id);
+      whole = true;
+      pushed = turning.sweep(id, riders, blocks, crates, this.locate);
+      hit = !pushed || this.pushables.some(block => meets(block) || blocks.pieces(block).some(piece => this.hits(piece, x, z, y)));
+    }
+    if (!trying) {
       if (follows) {
-        this.heading = Math.atan2(Math.sin(this.heading + carried.turn!), Math.cos(this.heading + carried.turn!));
+        this.heading = Math.atan2(Math.sin(this.heading + carried.turn), Math.cos(this.heading + carried.turn));
         this.moving = true;
       }
+      if (pushed) this.commitOutputs(blocks.signals(), true);
       return false;
     }
-    const [x, y, z] = this.player;
-    const hit = (carried?.turn !== undefined ? this.collides(x, z) : boxes.some(box => !box.cells.some(cell => this.within.has(cell)) && this.meetsTurned(box, this.barred !== undefined && box.cells.some(cell => this.barred!.has(cell)), x, z, y))) ||
-      pushables.some(block => {
-        const at = this.position(block), [w, h, d] = block.size;
-        return boxes.some(box => box.meets(at[0], at[1], at[2], w / 2, h / 2, d / 2, this.blocks.angle(block)));
-      });
+    hit ||= riding ? this.collides(x, z) : boxes.some(box => !box.cells.some(cell => this.within.has(cell)) && this.meetsTurned(box, this.barred !== undefined && box.cells.some(cell => this.barred!.has(cell)), x, z, y));
+    if (pushed) blocks.revert();
     this.player[0] = px; this.player[1] = py; this.player[2] = pz;
     const now = engine.turns.get(id);
     turning.set(id, engine.offset(id), now?.angles ?? ORIGIN, now?.pivot, whole);
@@ -3579,9 +3602,13 @@ export class World {
   musicOn(id: string) { return this.speakers.musicOn(id, this.inputValue(id, 'in')); }
 
   /** How far the player is for a music that follows (MUSIQUE-5, docs/243): its counter, else the objectives achieved. */
-  musicStage({ follow }: { readonly follow?: string | undefined }) {
-    return follow === undefined ? this.objectiveCheck?.proven.length ?? 0 : Number(this.reactions?.memory(follow) ?? 0);
+  musicStage({ follow, whole }: { readonly follow?: string | undefined; readonly whole?: true | undefined }) {
+    if (follow !== undefined) return Number(this.reactions?.memory(follow) ?? 0);
+    return this.objectivesProven + (whole ? this.elsewhere?.(this.room.id) ?? 0 : 0);
   }
+
+  /** Objectives of this level achieved so far. */
+  get objectivesProven() { return this.objectiveCheck?.proven.length ?? 0; }
 
   /** Announcements being made by speakers, the latest first (the session shows the subtitle). */
   announcements() {
@@ -3880,6 +3907,8 @@ export class World {
     let along = 0;
     if (this.fall === 0 && floor - ground > STEP_HEIGHT) {
       for (const ramp of [before, this.contact.entity]) {
+        const face = ramp && turnedOf(ramp);
+        if (face?.lean) along = Math.max(along, Math.hypot(this.player[0] - fromX, this.player[2] - fromZ) * Math.hypot(face.normal[0]!, face.normal[2]!) / face.normal[1]!);
         if (ramp?.shape !== 'ramp' || !ramp.slope) continue;
         along = Math.max(along, Math.hypot(this.player[0] - fromX, this.player[2] - fromZ) * ramp.size[1] / ramp.size[ramp.slope[1] === 'x' ? 0 : 2]);
       }
@@ -3922,9 +3951,15 @@ export class World {
     return this.fall === 0 && support?.jacks ? support : undefined;
   }
 
-  /** Ground normal of the deck on jacks R-01 stands on: the view lays its picture along it. */
+  /** The box R-01 stands on that an animation makes lean (docs/224). */
+  private get tilted(): TurnedBox | undefined {
+    const box = this.fall === 0 && this.pivoting && this.contact.entity ? turnedOf(this.contact.entity) : undefined;
+    return box?.lean ? box : undefined;
+  }
+
+  /** Ground normal of the deck on jacks, or of the leaning solid, R-01 stands on: the view lays its picture along it. */
   get deckNormal(): readonly [number, number, number] | undefined {
-    return this.deck && this.normal;
+    return (this.deck || this.tilted) && this.normal;
   }
 
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
@@ -3947,6 +3982,9 @@ export class World {
       if (this.surface === NEUTRAL_SURFACE && !support!.physics) this.surface = PHYSICS_MATERIALS.metal;
       this.sloped = deck.gx !== 0 || deck.gz !== 0;
       deckNormal(deck, this.normal);
+    } else if (this.tilted) {
+      for (let axis = 0; axis < 3; axis++) this.normal[axis] = this.tilted.normal[axis]!;
+      this.sloped = true;
     } else if (support?.shape === 'curve' && this.fall === 0) {
       // Level at both ends, leaning in between.
       curveNormal(support, this.where(support), this.player[0], this.player[2], this.normal);
@@ -3988,7 +4026,7 @@ export class World {
     const cx = this.player[0] + vx * profile.lead;
     const cz = this.player[2] + vz * profile.lead;
     const at = this.where(support);
-    let held = Math.abs(cx - at[0]) <= support.size[0] / 2 && Math.abs(cz - at[2]) <= support.size[2] / 2;
+    let held = Math.abs(cx - at[0]) <= support.size[0] / 2 && Math.abs(cz - at[2]) <= support.size[2] / 2 || this.tilted?.over(cx, cz) === true;
     if (!held) {
       // Past the edge of its support: another body may carry on at the same height.
       this.groundQueries++;
@@ -4127,7 +4165,7 @@ export class World {
   /** Ground under the front and rear of each track (the visual suspension follows it). */
   trackSamples() {
     // Kept while nothing visible changed (ADR 0132): a robot at rest costs no ground query per frame.
-    if (this.deck) {
+    if (this.deck || this.tilted) {
       // Its picture lies along the deck (`deckNormal`): both tracks flat on it.
       const flat = { front: this.player[1], rear: this.player[1] };
       return { left: flat, right: flat };
@@ -4165,8 +4203,9 @@ export class World {
    */
   groundPitch() {
     // Asked at every image by the moods: a room without ramp nor stairs has no slope to look for.
-    if (this.fall !== 0 || this.layers.slopes.length === 0) return 0;
-    const normal = this.groundNormal;
+    const face = this.tilted;
+    if (this.fall !== 0 || (this.layers.slopes.length === 0 && !face)) return 0;
+    const normal = face ? this.normal : this.groundNormal;
     return Math.atan2(normal[0] * Math.sin(this.heading) + normal[2] * Math.cos(this.heading), normal[1]);
   }
 
@@ -4366,7 +4405,7 @@ export class World {
    */
   get headTilt() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
-    if (folded && this.deck) return this.groundPitch();
+    if (folded && (this.deck || this.tilted)) return this.groundPitch();
     if (!folded || !this.layers.slopes.length) return 0;
     const [front, rear] = [ahead * this.size.scale, this.size.radius];
     const [floor, share] = this.headGround;
@@ -4592,7 +4631,9 @@ export class World {
     const fast = Math.abs(speed) > top + 1e-6 || (this.traction.sliding && Math.hypot(this.traction.velocityX, this.traction.velocityZ) > top + 1e-6);
     // Whirling after a loss of control, the tracks do not bite again before the end.
     // Off balance on a leaning deck (docs/195), it slides down it.
-    this.traction.rub = this.traction.lost > 0 && this.deck ? 0.35 : 1;
+    // Neither do they on a solid that an animation leans too much (docs/224).
+    const steep = this.tilted !== undefined && this.normal[1] < TOO_STEEP;
+    this.traction.rub = steep || (this.traction.lost > 0 && this.deck) ? 0.35 : 1;
     this.traction.hold = this.traction.rub < 1 ? this.traction.rub : fast || (this.traction.lost > 0 && profile.gait === 'tracks') ? profile.drift : 1;
     // A dragged block swings round R-01 no faster than it is pushed (MAINS-5).
     const drag = this.gripper.drag;
@@ -4622,7 +4663,7 @@ export class World {
     const z = this.player[2];
     // On level concrete, tracks and ground agree: the robot goes where its tracks point, as before
     // ADR 0132. Elsewhere (a slippery floor, a slope it cannot hold, the air) the ground decides.
-    if ((bare && !airborne && !this.traction.sliding && !fast) ||
+    if ((bare && !airborne && !this.traction.sliding && !fast && !steep) ||
         !this.traction.slide(fx, fz, -Math.sin(middle - turn), -Math.cos(middle - turn), seconds, surface, profile, bare, airborne, this.sloped ? this.normal[0] : 0, this.sloped ? this.normal[1] : 1, this.sloped ? this.normal[2] : 0)) {
       this.step(fx * sign, fz * sign, seconds, false, Math.abs(speed));
     } else {

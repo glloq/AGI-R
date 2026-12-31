@@ -45,8 +45,8 @@ Champ facultatif `courier` d'un objet ; déclencheur et action `courier` des ré
 
 ## Limites
 
-- Il ne prend ni rampe ni marches ; il change d'étage par l'ascenseur, ou en volant pour un drone ([docs/232](232-robots-qui-changent-d-etage.md)).
-- Il cherche dans un carré de 6,4 m autour de lui. Au-delà, il suit la trace de R-01 ; une caisse ou un endroit plus loin doit être rapproché, ou desservi par un trajet.
+- Il change d'étage par l'ascenseur, une rampe ou un escalier assez larges ([docs/217](217-robots-qui-contournent.md)), ou en volant pour un drone ([docs/232](232-robots-qui-changent-d-etage.md)).
+- Il cherche jusqu'à 12,8 m autour de lui. Au-delà, il suit la trace de R-01 ; une caisse ou un endroit plus loin doit être rapproché, ou desservi par un trajet.
 - Il ne passe que si sa boîte et sa caisse passent (0,6 m pour l'AGV). Sa boîte de collision ne tourne pas.
 - Il ne prend pas une caisse qui en porte une autre, ni une caisse à plus de 1 m au-dessus de lui.
 - Un drone garde sa caisse au-dessus de sa place : il ne se pose et ne reprend un trajet qui part du sol qu'une fois la caisse déposée.

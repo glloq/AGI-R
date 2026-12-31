@@ -4,7 +4,7 @@ import { styled, type MusicStyle } from './music-styles';
 
 /** A whole MIDI file read in the Lab (MUSIQUE-1, docs/136): its parts, of which a music keeps four. */
 export interface MidiPart { readonly name: string; readonly channel: number; readonly program: number; readonly notes: MusicNote[] }
-export interface MidiFile { readonly tempo: number; readonly beats: number; readonly parts: readonly MidiPart[] }
+export interface MidiFile { readonly tempo: number; readonly beats: number; /** Beats of a measure, when the file says one for the whole piece. */ readonly bar?: number; readonly parts: readonly MidiPart[] }
 
 /** Instrument for a General MIDI program (families of 8). */
 const FAMILIES: readonly MusicInstrument[] = ['piano', 'cloche', 'orgue', 'piano', 'basse', 'cordes', 'cordes', 'meneur', 'meneur', 'flute', 'meneur', 'nappe', 'nappe', 'marimba', 'marimba', 'piano'];
@@ -26,6 +26,7 @@ export function readMidi(bytes: Uint8Array): MidiFile {
   interface Raw { track: number; name: string; tick: number; order: number; status: number; a: number; b: number }
   const events: Raw[] = [];
   const tempos: { tick: number; micros: number }[] = [];
+  const bars = new Set<number>();
   let at = 8 + view.getUint32(4);
   for (let track = 0; at + 8 <= bytes.length; track++) {
     const end = Math.min(bytes.length, at + 8 + view.getUint32(at + 4));
@@ -51,6 +52,7 @@ export function readMidi(bytes: Uint8Array): MidiFile {
         const type = bytes[pos++]!;
         const size = vlq();
         if (type === 0x51 && size === 3) tempos.push({ tick, micros: bytes[pos]! << 16 | bytes[pos + 1]! << 8 | bytes[pos + 2]! });
+        if (type === 0x58 && size === 4 && bytes[pos]) bars.add(bytes[pos]! * 4 / 2 ** bytes[pos + 1]!);
         if (type === 3) name.value ||= words(bytes.subarray(pos, pos + size)).slice(0, 40).replace(/[^\x20-\x7e\xa0-\xff]/g, '').trim();
         pos += size;
       } else if (byte >= 0xf0) {
@@ -116,7 +118,10 @@ export function readMidi(bytes: Uint8Array): MidiFile {
   for (const key of [...open.keys()]) close(key, last);
   if (!parts.size) throw new Error('Aucune note dans ce MIDI.');
   const beats = Math.max(...[...parts.values()].flatMap(part => part.notes.map(note => note.at + note.length)));
-  return { tempo: Math.round(60e6 / base * 100) / 100, beats: Math.max(1, Math.ceil(beats / 4 - 0.02) * 4), parts: [...parts].sort(([a], [b]) => parseInt(a) - parseInt(b)).map(([, part]) => part) };
+  const [only] = bars;
+  const bar = bars.size === 1 && only! >= 0.5 && only! <= 16 ? only! : undefined;
+  const whole = bar ?? 4;
+  return { tempo: Math.round(60e6 / base * 100) / 100, beats: Math.max(1, Math.ceil(beats / whole - 0.02) * whole), ...(bar ? { bar } : {}), parts: [...parts].sort(([a], [b]) => parseInt(a) - parseInt(b)).map(([, part]) => part) };
 }
 
 /** The parts to keep first: the drums, then the ones with the most notes, in the file's order. */
@@ -135,7 +140,7 @@ export function musicOf(file: MidiFile, kept: readonly number[] = busiest(file),
     if (notes.length > MAX_TRACK_TEXT) throw new Error(`La piste « ${part.name || index + 1} » a trop de notes (${part.notes.length}).`);
     return { name: (part.name || `Piste ${index + 1}`).slice(0, 40), instrument: instrumentOf(part), notes };
   });
-  const music = styled({ ...(title ? { title: title.slice(0, 80) } : {}), tempo, beats: file.beats, loop: true, tracks }, style);
+  const music = styled({ ...(title ? { title: title.slice(0, 80) } : {}), tempo, beats: file.beats, ...(file.bar && file.bar !== 4 ? { bar: file.bar } : {}), loop: true, tracks }, style);
   // A dedicated General MIDI instrument is more specific than the generic style.
   return { ...music, tracks: music.tracks.map((track, i) => tracks[i]!.instrument === 'violoncelle'
     ? { ...track, instrument: 'violoncelle', gain: 0.9 } : track) };

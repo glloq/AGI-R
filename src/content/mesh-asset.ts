@@ -122,6 +122,14 @@ export const assetMaterialSchema = z.strictObject({
       cutout: z.optional(z.literal(true)) }),
     z.strictObject({ kind: z.literal('text'), text: text(1, 120), ink: rgb, density: z.optional(z.enum(['light', 'normal', 'fine'])) }),
   ])),
+  /**
+   * Relief (docs/225): an image of the texture store whose colours say how the surface leans
+   * (normal map, green up as in Blender), laid by the same UVs. `strength`: 1 as drawn, 0 flat.
+   */
+  relief: z.optional(z.strictObject({
+    texture: z.string().check(z.regex(TEXTURE_ID)), strength: z._default(num(0, 4), 1),
+    density: z.optional(z.enum(['light', 'normal', 'fine'])), repeat: z.optional(z.enum(['tile', 'mirror'])),
+  })),
 });
 export type AssetMaterial = z.infer<typeof assetMaterialSchema>;
 
@@ -215,6 +223,29 @@ export const assetClipSchema = z.strictObject({
 });
 export type AssetClip = z.infer<typeof assetClipSchema>;
 
+/**
+ * Skeleton of an asset opened from a rigged GLB (docs/225, ADR 0321). The shape is edited freely, so
+ * nothing here names its points: `rig` is a small GLB (base64) holding the bones, their animations
+ * and the original surface with its weights; publishing gives each point of the edited shape the
+ * weights of the original surface under it. `node`: the group whose space the rig lives in.
+ */
+export const SKIN_RIG_CHARS = 6_000_000;
+export const assetSkinSchema = z.strictObject({
+  node: nodeId,
+  bones: int(1, MODEL_LIMITS.bones),
+  rig: text(1, SKIN_RIG_CHARS),
+  /** The rig's animations and what plays each, as for an imported model's clips. */
+  clips: z.array(z.strictObject({
+    id: z.string().check(z.regex(/^[a-z][a-z0-9-]{0,31}$/)),
+    name: text(1, 80),
+    seconds: num(0, MODEL_LIMITS.clipSeconds),
+    input: z._default(z.enum(['in', 'value', 'loop']), 'in'),
+    positions: z.optional(positionsSchema),
+  })).check(z.maxLength(ASSET_CLIP_LIMIT)),
+});
+export type AssetSkin = z.infer<typeof assetSkinSchema>;
+export type AssetSkinClip = AssetSkin['clips'][number];
+
 const meshAssetShape = z.strictObject({
   format: z.literal(MESH_ASSET_FORMAT),
   version: z.literal(MESH_ASSET_VERSION),
@@ -242,6 +273,7 @@ const meshAssetShape = z.strictObject({
     /** What comes out of it (docs/175); an object placed from it starts with them. */
     particles: z.optional(particlesSchema),
   }), { role: 'decor', solid: true, axis: 'x', parts: [], clips: [] }),
+  skin: z.optional(assetSkinSchema),
   published: z._default(z.array(z.strictObject({
     model: z.string().check(z.regex(MODEL_ID)),
     revision: int(1, 1_000_000),
@@ -307,6 +339,14 @@ const refineAsset = (asset: MeshAssetShape, context: Issues) => {
       if (key.shares.length !== clip.parts.length) context.addIssue({ code: 'custom', path: [...path, 'keys', k], message: `Une clé du clip « ${clip.id} » donne une part par pièce.` });
     });
   });
+  if (asset.skin) {
+    if (asset.nodes[ids.get(asset.skin.node) ?? -1]?.kind !== 'group') context.addIssue({ code: 'custom', path: ['skin', 'node'], message: 'Le squelette vit dans un groupe de l’asset.' });
+    if (asset.skin.clips.length + asset.config.clips.length > ASSET_CLIP_LIMIT) context.addIssue({ code: 'custom', path: ['skin', 'clips'], message: `Au plus ${ASSET_CLIP_LIMIT} clips par asset, animations du squelette comprises.` });
+    for (const clip of asset.skin.clips) {
+      if (clipIds.has(clip.id) || partIds.has(clip.id)) context.addIssue({ code: 'custom', path: ['skin', 'clips'], message: `L’animation « ${clip.id} » porte le nom d’une pièce ou d’un autre clip.` });
+      clipIds.add(clip.id);
+    }
+  }
   // Parent chains end (no cycle).
   for (const node of asset.nodes) {
     const seen = new Set<string>([node.id]);

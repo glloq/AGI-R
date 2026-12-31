@@ -1,7 +1,6 @@
 import type { LogicOpen } from '../../content/level-logic';
 import type { ZPetGesture } from '../../content/z-pet';
 import type { AnimationCue } from '../../content/animation/cues';
-import { gesturePose } from '../../runtime/robot-gesture';
 import { modelOf, stepPictures } from './step-pictures';
 import { gestureBar, stepsBar } from './steps';
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
@@ -14,6 +13,7 @@ import { designProfileOf } from '../../content/resources/profile';
 import { soundEnabled } from '../layout';
 import { SoundPlayer } from '../../audio/sound-player';
 import './animation-editor.css';
+import type { RobotModeId } from '../../content/robot-modes';
 import { gestureDuration, type RobotGesture } from '../../content/animation/gesture';
 import { updateGesture } from '../../content/animation/gesture-edit';
 import type { MoodId } from '../../runtime/robot-mood';
@@ -237,7 +237,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     fine: () => fine, sound: cue => bench.sound(cue),
     picture: (gesture, at) => {
       const { player, heading, size } = lab.session().world;
-      return pictures({ key: '@robot', at: [player[0], player[1] + 0.24, player[2]], size: [0.4, 0.5 * size.scale, 0.4], yaw: heading + Math.PI }, [gesture.keys, at], () => lab.session().edit.robotPose(gesturePose(gesture, at)));
+      const shape = robotPane.gestures.shapeOf(gesture), tall = shape === 'humanoid' ? 1.15 : 0.5;
+      return pictures({ key: `@robot ${shape}`, at: [player[0], player[1] + tall * 0.48, player[2]], size: [0.4, tall * size.scale, 0.4], yaw: heading + Math.PI }, [gesture.keys, at], () => robotPane.gestures.picture(gesture, at));
     },
     setFine: open => { fine = open; applyLayout(); render(); },
   });
@@ -656,7 +657,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const start = visit && visit.subject === undefined ? robotObject(current) ?? entityOf(robotObjectId(current)) : undefined;
     if (start && prefs.view === 'robot') {
       // « Personnages »: R-01 where the view draws it, seen from its front.
-      const placed = frame(boundsOf([{ position: start.position, size: [0.45, 0.5, 0.45] }])!, false, stage.clientWidth / Math.max(1, stage.clientHeight));
+      // Standing, there is room over its head for its arms (docs/245).
+      const stands = session.world.body.mode === 'humanoid', [x, y, z] = start.position;
+      const placed = frame(boundsOf([{ position: [x, y + (stands ? 0.2 : 0), z], size: [0.45, stands ? 0.95 : 0.5, 0.45] }])!, false, stage.clientWidth / Math.max(1, stage.clientHeight));
       session.edit.focus(placed.focus);
       session.orbit = { yaw: session.orbit.yaw, pitch: 0.35, distance: placed.distance * 0.75, tilt: 0 };
       return;
@@ -1257,10 +1260,19 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     ready: () => on && preview !== undefined && !preview.running && !live && !demoing && !waiting(),
     back: () => { if (clip()) preview?.seek(clipId!, time, prefs.mode); },
   });
+  /** The view of R-01 follows its height, when what is shown puts it in another shape. */
+  function reframed(show: () => void) {
+    const before = lab.session().world.body.mode;
+    show();
+    if (robotVisit() && lab.session().world.body.mode !== before) applyView();
+  }
   const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
   function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
 
-  function openClip(id: string | undefined) {
+  /** The mode opened on the behaviours for an object to choose (CHOIX-30): an animation chosen instead shows its timeline. */
+  let awaiting = false;
+  function openClip(id: string | undefined, stay = false) {
+    if (awaiting && !stay && id !== undefined) { awaiting = false; prefs.tab = 'timeline'; }
     if (findClip(room()?.animations, id)) robotPane.gestures.open(undefined);
     setLive(false);
     if (preview?.running) preview.pause();
@@ -1885,6 +1897,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function showTab(tab: Tab) {
     // Its stop button leaves with the pane: so does the run.
     if (tab !== 'cycle') setLive(false);
+    awaiting = false;
     prefs.tab = tab;
     if (dockFolded()) setCollapsed(false);
     savePrefs();
@@ -2060,10 +2073,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         if (front) session.orbit = { ...session.orbit, yaw: frontYaw(front) + 0.6 };
       }
       // … or on the cycles, when machines or vehicles already move by themselves (LOGIQUE-1).
+      const chosen = selected().length > 0;
       if (!as && !opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
+      // CHOIX-30: opened for the first time with no object chosen: what is offered is for the object to choose.
+      else if (!as && !chosen && clipId === undefined) { prefs.tab = 'behaviours'; awaiting = true; }
       shownRoom = undefined;
       wasEditing = undefined;
-      if (!as) leftTab.click();
+      // CHOIX-30: an animation starts from an object: the list of objects first, the animations beside it.
+      if (!as) (chosen ? leftTab : host.querySelector<HTMLButtonElement>('[data-left-tab="tree"]') ?? leftTab).click();
       // Very narrow window: the library folds so the view keeps some width. Its edge button
       // brings it back; the user's own choice of panels is not rewritten.
       foldedLibrary = !as && window.innerWidth < 1100 && !shell.hasAttribute('data-hide-left');
@@ -2074,14 +2091,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       fitTimeline();
       if (as) return tell(clip() || as.subject === undefined ? '' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
       tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
-        : 'Mode « Animer » : à gauche, créez une animation par usage (+) ; ou sélectionnez un objet et choisissez un comportement.');
+        : chosen ? 'Mode « Animer » : choisissez un comportement pour cet objet, ou créez une animation à gauche (+).'
+          : 'Mode « Animer » : choisissez l’objet à animer, à gauche ou dans la vue. « Comportements » montre ce qu’il peut faire. R-01, une caméra : onglet « Animations ».');
       return;
     }
     if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
     foldedLibrary = false;
     robotPane.rest();
     cancelRecording();
-    on = false;
+    on = awaiting = false;
     forgetLive();
     clearInterval(poll);
     poll = 0;
@@ -2162,12 +2180,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     gestures: {
       open(id: string | undefined, key?: number) {
         if (!on) return;
-        robotPane.gestures.open(id, key);
-        if (clip()) openClip(undefined); else { applyLayout(); render(); }
+        reframed(() => { robotPane.gestures.open(id, key); if (clip()) openClip(undefined); else { applyLayout(); render(); } });
       },
       get at() { return robotPane.gestures.at; },
       demo: (gesture: RobotGesture) => { if (on) robotPane.gestures.demo(gesture); },
-      react: (mood: MoodId) => { if (on) robotPane.gestures.react(mood); },
+      react: (mood: MoodId) => { if (on) reframed(() => robotPane.gestures.react(mood)); },
+      stand: (shape: RobotModeId | undefined) => { if (on) reframed(() => robotPane.gestures.stand(shape)); },
       pose: (gesture: RobotGesture, key: number) => { if (on) robotPane.gestures.pose(gesture, key); },
       /** Told after each drawing of the panel: the key shown may have changed. */
       watch: (told: (() => void) | undefined) => { watched = told; },
@@ -2201,6 +2219,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (id.startsWith('~c')) { openCycle(id.slice(2)); return; }
       if (id.startsWith('~p')) {
         routeOpen = id.slice(2);
+        leftTab.click();
         render();
         return;
       }

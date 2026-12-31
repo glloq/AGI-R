@@ -17,6 +17,7 @@ test('Animer : le volet Robot et son trajet résistent à 120 actions au hasard'
   await switchMode(page);
   await page.locator('[data-animate-mode]').click();
   await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-left-tab="animations"]').click();
   await page.locator('[data-anim-new-usage="robot"]').click();
   await expect(page.locator('[data-anim-tab="robot"]')).toHaveAttribute('aria-selected', 'true');
   const pane = page.locator('[data-anim-pane="robot"]');

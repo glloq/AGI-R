@@ -41,7 +41,7 @@ import { addDetent, facingChoices, makeTravel, mechanismFields, mechanismHints, 
 import type { mountSandboxEditor } from './sandbox-editor';
 import { offeredCapabilityIds, capabilityLabels, type CapabilityId } from '../content/level-settings';
 import { clerkExitsSection, puppetGesturesSection } from './clerk-panel';
-import { companionSection } from './companion-panel';
+import { companionLine } from './companion-panel';
 import { el, field } from './dom';
 import { AMBIENCE_LABELS, isAmbiencePoint } from '../content/pieces';
 import { MAX_SOUND_REACH, MIN_SOUND_REACH } from '../content/sound-cues';
@@ -1563,10 +1563,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       input.onchange = () => withMechanism<typeof mechanism>(entity, { [key]: input.value.trim() || undefined });
       return field(label, input);
     };
+    const mark = checkbox('Visible en jeu (une cible verte au sol)', mechanism.mark === true, on => { withMechanism<typeof mechanism>(entity, { mark: on || undefined }); void render(true); });
+    mark.dataset.exitMark = '';
     return el('section', {}, el('h3', {}, 'Fin du niveau'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
+      ...(isLevelEnd(entity) ? [mark] : []),
       words('note', 'Phrase à la fin du niveau', EXIT_NOTE), words('answer', 'Mot en grand (la solution pour la suite)', EXIT_ANSWER),
-      el('p', { className: 'hint' }, isLevelEnd(entity) ? 'Point invisible en jeu : l’écran de fin s’affiche quand R-01 passe dessus. Agrandissez-le pour barrer tout un passage.'
+      el('p', { className: 'hint' }, isLevelEnd(entity) ? `${mechanism.mark ? 'Une cible verte se voit au sol' : 'Point invisible en jeu'} : l’écran de fin s’affiche quand R-01 passe dessus. Agrandissez-le pour barrer tout un passage.`
         : `Sortie d’un ancien niveau, visible en jeu : ${mechanism.walk ? 'R-01 qui roule dessus' : 'à côté d’elle, E (« Sortir »)'} termine le niveau.`),
       ...(isLevelEnd(entity) ? [] : [toPoint]));
   }
@@ -2281,7 +2284,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);
-      const minds = companionSection(entity, room, change => { editRoom(change); void render(true); });
+      const minds = companionLine(entity, actions.openLogic && (() => actions.openLogic!({ at: 'character', entity: entity.id, part: 'nature' })));
       if (minds) body.append(minds);
       const mode = characterOf(entity) && pickedMode(room, entity);
       if (characterOf(entity)) body.append(sectionFold('modes', modesSection(entity, room, { edit: change => { editRoom(change); void render(true); }, redraw: () => void render(true), openLogic: actions.openLogic })));

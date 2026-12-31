@@ -1,5 +1,7 @@
 import type { AnimationClip } from './animation/schema';
 import { mobileRobot, placedHeading, type MobileRobot } from './mobile-robots';
+import type { Entity } from './room';
+import { rolls, type SlopeLine, slopeLine } from './slope-line';
 
 /**
  * Moving platforms (v93, lot P-2, docs/73): the `route` of a solid prop is played by the one
@@ -57,9 +59,9 @@ const round = (value: number) => Math.round(value * 1000) / 1000;
  * `dwell` at each end; a closed circuit waits `dwell` at its place and loops. Commanded (`signal`,
  * `auto`), it has no wait: the world plays it towards its end or back (`AnimationEngine.follow`).
  */
-export function routeClip(entity: string, route: Route, traveller?: Traveller): AnimationClip {
+export function routeClip(entity: string, route: Route, traveller?: Traveller, around: Around = []): AnimationClip {
   const robot = traveller && mobileRobot(traveller);
-  if (robot) return robotClip(entity, route, robot, placedHeading(traveller), modeWays(traveller, route)).clip;
+  if (robot) return robotClip(entity, route, robot, placedHeading(traveller), modeWays(traveller, route), groundOf(traveller, robot, around)).clip;
   const stops = routeStops(route);
   const commanded = route.mode !== 'cycle';
   const pingPong = !commanded && !route.closed;
@@ -101,6 +103,19 @@ const greenLights = (gates: readonly { t: number; signal: string }[]): Animation
 /** Time a robot takes to reach its speed, and to stop (s). */
 const RAMP = 0.5;
 
+/** The objects of the room, whose slopes its robots take. */
+export type Around = readonly unknown[];
+/** Where its wheels stand as placed, and the slopes they may take; one that flies has none. */
+interface Ground { readonly at: readonly [number, number, number]; readonly lines: readonly SlopeLine[] }
+export function groundOf(traveller: Traveller, robot: MobileRobot, around: Around): Ground | undefined {
+  const { position, size } = traveller;
+  if (robot.flies || !position || !size) return undefined;
+  const lines = (around as readonly Entity[]).flatMap(entity => (entity.slope ? slopeLine(entity, robot.legs) ?? [] : []));
+  return lines.length ? { at: [position[0]!, position[1]! - size[1]! / 2, position[2]!], lines } : undefined;
+}
+/** The slopes met from one point of a route to the next, both from its place: where along it, how high over its place. */
+export const climbs = ({ at, lines }: Ground, from: readonly number[], to: readonly number[]) =>
+  rolls(lines, [at[0] + from[0]!, at[2] + from[2]!], [at[0] + to[0]!, at[2] + to[2]!], at[1] + from[1]!).map(([part, height]) => [part, height - at[1]] as const);
 /**
  * The clip of a mobile robot on its route (lot ROBOTS-1, docs/133): at each point it stops, turns
  * on the spot towards the next one, then speeds up, cruises and slows down. Going by itself, it
@@ -108,7 +123,7 @@ const RAMP = 0.5;
  * it in reverse). Commanded, it backs up to its place: the world plays the clip backwards. Its
  * heading is a rotation of its picture, from the way it was placed; its collision box never turns.
  */
-function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number, ways: readonly ModeWay[]): { clip: AnimationClip; rests: (readonly [number, number])[]; tours: Tour[] } {
+function robotClip(entity: string, route: Route, robot: MobileRobot, placed: number, ways: readonly ModeWay[], ground?: Ground): { clip: AnimationClip; rests: (readonly [number, number])[]; tours: Tour[] } {
   const tours: Tour[] = [];
   const rests: (readonly [number, number])[] = [];
   const commanded = route.mode !== 'cycle';
@@ -156,10 +171,17 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
   /** Once round, from its place back to it, facing as it started: the loop closes without a jump, and so does the passage to another way. */
   const tour = (legs: ReturnType<typeof legsOf>, mode?: string) => {
     const from = round(time);
+    /** The point drawn before: with slopes, it may be lower than where it is. */
+    let drawn: readonly number[] = at;
     cue('play', route.play);
     if (!commanded) hold(legs.length ? route.dwell : Math.max(1, route.dwell));
-    legs.forEach((leg, index) => {
+    legs.forEach((planned, index) => {
       const from = at;
+      const met = ground ? climbs(ground, from, planned.to) : [];
+      // Back at its place, it is at its height: the loop closes.
+      const home = !commanded && index === legs.length - 1;
+      const leg = !ground || home ? planned : { ...planned, to: [planned.to[0], round(met.at(-1)?.[1] ?? from[1]! + planned.to[1] - drawn[1]!), planned.to[2]] as [number, number, number] };
+      drawn = planned.to;
       const length = Math.hypot(...leg.to.map((value, axis) => value - from[axis]!) as [number, number, number]);
       if (length < 1e-6) return;
       if (still) cue('play', route.move);
@@ -167,9 +189,12 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
       // A cubic ease leaves at 3 d / t: over a third of speed × time, it meets the cruise without a jolt.
       const share = Math.min(1 / 3, leg.speed * RAMP / 3 / length);
       const ramp = 3 * share * length / leg.speed;
-      const point = (part: number) => leg.to.map((value, axis) => from[axis]! + (value - from[axis]!) * part);
+      const knots: (readonly [number, number])[] = met.length ? [[0, from[1]!], ...met, [1, leg.to[1]]] : [];
+      const high = (part: number) => { const next = Math.max(1, knots.findIndex(knot => knot[0] >= part)), [a, low] = knots[next - 1]!, [b, top] = knots[next]!; return b - a < 1e-9 ? top : low + (top - low) * (part - a) / (b - a); };
+      const point = (part: number) => leg.to.map((value, axis) => (axis === 1 && knots.length ? high(part) : from[axis]! + (value - from[axis]!) * part));
       move(ramp, point(share), 'ease-in');
-      move((1 - 2 * share) * length / leg.speed, point(1 - share));
+      let gone = share;
+      for (const [part] of [...met.filter(([part]) => part > share + 1e-4 && part < 1 - share - 1e-4), [1 - share] as const]) { move((part - gone) * length / leg.speed, point(part)); gone = part; }
       move(ramp, leg.to, 'ease-out');
       at = leg.to;
       const arrival = time;
@@ -205,14 +230,14 @@ function robotClip(entity: string, route: Route, robot: MobileRobot, placed: num
   } };
 }
 /** When a mobile robot stands at a point of its route (it waits there, or the route ends): it never skips one. */
-export function robotRests(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }): readonly (readonly [number, number])[] {
+export function robotRests(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }, around: Around = []): readonly (readonly [number, number])[] {
   const robot = mobileRobot(entity);
-  return robot && entity.route ? robotClip(entity.id, entity.route, robot, placedHeading(entity), modeWays(entity, entity.route)).rests : [];
+  return robot && entity.route ? robotClip(entity.id, entity.route, robot, placedHeading(entity), modeWays(entity, entity.route), groundOf(entity, robot, around)).rests : [];
 }
 /** The ways chained in the clip of a robot whose modes have their own (docs/238 § 4), the common one first; none: nothing to choose. */
-export function robotTours(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }): readonly Tour[] {
+export function robotTours(entity: Traveller & { readonly id: string; readonly route?: Route | undefined }, around: Around = []): readonly Tour[] {
   const robot = mobileRobot(entity), ways = entity.route && modeWays(entity, entity.route);
-  return robot && ways?.length ? robotClip(entity.id, entity.route!, robot, placedHeading(entity), ways).tours : [];
+  return robot && ways?.length ? robotClip(entity.id, entity.route!, robot, placedHeading(entity), ways, groundOf(entity, robot, around)).tours : [];
 }
 /** Where a clip that chains several ways goes on, once its robot is at its place: undefined while it goes on by itself. */
 export function nextTour(tours: readonly Tour[], mode: string | undefined, at: number, step: number, dwell: number): number | undefined {
@@ -226,7 +251,7 @@ export function nextTour(tours: readonly Tour[], mode: string | undefined, at: n
 }
 
 /** What of an object says how it goes along its route: a mobile robot of the kit, else a platform. */
-type Traveller = Parameters<typeof mobileRobot>[0] & { readonly courier?: unknown; readonly modeTraits?: Readonly<Record<string, { readonly way?: Omit<ModeWay, 'mode'> | undefined }>> | undefined };
+export type Traveller = Parameters<typeof mobileRobot>[0] & { readonly position?: readonly number[] | undefined; readonly size?: readonly number[] | undefined; readonly courier?: unknown; readonly modeTraits?: Readonly<Record<string, { readonly way?: Omit<ModeWay, 'mode'> | undefined }>> | undefined };
 interface ModeWay { readonly mode: string; readonly points: Route['points']; readonly closed?: true | undefined }
 /** One way in the clip of a robot: the mode it is for (undefined: all the others), when it starts and ends. */
 export interface Tour { readonly mode: string | undefined; readonly from: number; readonly to: number }
@@ -347,5 +372,5 @@ export function carriedByRoutes(entities: readonly Carried[]): Map<string, strin
 
 /** The clips of every route, trap and turntable of the room. */
 export function routeClips(room: RouteRoom): AnimationClip[] {
-  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : entity.spin ? [spinClip(entity.id, entity.spin)] : entity.courier ? [placeClip(entity.id)] : []);
+  return room.entities.flatMap(entity => entity.route ? [routeClip(entity.id, entity.route, entity, room.entities)] : entity.trap ? [trapClip(entity.id, entity.trap.kind)] : entity.spin ? [spinClip(entity.id, entity.spin)] : entity.courier ? [placeClip(entity.id)] : []);
 }

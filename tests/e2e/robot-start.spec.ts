@@ -15,6 +15,7 @@ test('Animer : départ supposé réglé (X, Z, cap, centre de la vue, devant l�
   await switchMode(page);
   await page.locator('[data-animate-mode]').click();
   await expect(page.locator('[data-anim-dock]')).toBeVisible({ timeout: 20_000 });
+  await page.locator('[data-left-tab="animations"]').click();
   await page.locator('[data-anim-new-usage="robot"]').click();
   await expect(page.locator('[data-anim-tab="robot"]')).toHaveAttribute('aria-selected', 'true');
   const start = page.locator('[data-anim-robot-start]');

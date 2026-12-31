@@ -1,4 +1,6 @@
 import type { AnimationCue } from '../content/animation/cues';
+import type * as Standing from './standing-moods';
+import type { StandingArms } from './standing-moods';
 import type { ARM_CHANNELS, LEG_CHANNELS } from '../content/animation/gesture';
 
 /** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v53). */
@@ -39,6 +41,8 @@ export interface MoodPose {
    */
   readonly arms?: Limbs<typeof ARM_CHANNELS[number]>;
   readonly legs?: Limbs<typeof LEG_CHANNELS[number]>;
+  /** docs/245: the lean of the hull (rad) on its two legs, where `pitch` and `roll` are the tank's. Absent: upright. */
+  readonly standing?: { readonly pitch: number; readonly roll: number };
 }
 
 export type Limbs<Channel extends string> = Readonly<Record<Channel, number>>;
@@ -59,7 +63,9 @@ export type Reaction = 'yes' | 'answer' | 'victory' | 'no' | 'wrong' | 'surprise
   'discouraged' | 'bump' | 'proud' | 'boot' | 'relief';
 
 export type MoodId = Reaction | 'glance' | 'look-player' | 'sigh' | 'tap' | 'doze' | 'drowsy' | 'fall-asleep' | 'sleep' |
-  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief' | 'lift' | 'perched' | 'fear' | 'listen';
+  'breathe' | 'wake' | 'vertigo' | 'edge' | 'fall' | 'dizzy' | 'shutdown' | 'off' | 'gesture' | 'discouraged' | 'bump' | 'strain' | 'proud' | 'boot' | 'relief' | 'lift' | 'perched' | 'fear' | 'listen' |
+  /** Standing only (docs/245). */
+  'stretch' | 'hands' | 'scratch' | 'squats' | 'legs';
 
 /** An author's gesture (docs/36 § 12): its pose at a time from its start, and its length. */
 export interface GesturePlay {
@@ -77,7 +83,7 @@ export interface GesturePlay {
 export const MOOD_DURATIONS: Readonly<Partial<Record<MoodId, number>>> = {
   yes: 0.5, answer: 0.8, victory: 1.8, no: 0.6, wrong: 1.0, surprise: 0.6, ghost: 1.2, grabbed: 0.4, discouraged: 1.8, bump: 0.4, proud: 0.5, reach: 0.6, boot: 1.0, relief: 0.8, notice: 1.2, curious: 1.0, perched: 2, fear: 1.2, dark: 1.2,
   glance: 2, 'look-player': 1.6, sigh: 1.5, tap: 1.2, doze: 4, 'fall-asleep': 1.5, breathe: 3, wake: 0.4,
-  vertigo: 2, dizzy: 1, shutdown: 1.5,
+  vertigo: 2, dizzy: 1, shutdown: 1.5, stretch: 3.2, hands: 3, scratch: 2.3, squats: 2.4, legs: 2.5,
 };
 
 /** What each animation turns into once it is over (absent: back to neutral). */
@@ -89,7 +95,7 @@ const AFTER: Partial<Record<MoodId, MoodId>> = {
 const HELD = new Set<MoodId>(['drowsy', 'sleep', 'edge', 'fall', 'off', 'lift']);
 
 /** Moods of the waiting ladder: any input of the player ends them at once. */
-const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge', 'perched']);
+const IDLE = new Set<MoodId>(['glance', 'look-player', 'sigh', 'tap', 'doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe', 'vertigo', 'edge', 'perched', 'stretch', 'hands', 'scratch', 'squats', 'legs']);
 
 /** The robot was asleep or dozing: an input wakes it with a start. */
 const SLEEPY = new Set<MoodId>(['doze', 'drowsy', 'fall-asleep', 'sleep', 'breathe']);
@@ -176,6 +182,8 @@ export interface MoodFacts {
   readonly low?: boolean;
   /** T8: on a steep slope, climbing (1) or going down (-1) (see STEEP_SLOPE). */
   readonly incline?: -1 | 0 | 1;
+  /** docs/245: R-01 is on its two legs, and what its arms may do; undefined: a tank. */
+  readonly standing?: StandingArms;
 }
 
 interface Playing {
@@ -187,6 +195,8 @@ interface Playing {
   readonly towards?: number;
   /** `gesture`: the author's gesture being played; on another mood, the gesture played in its place. */
   readonly gesture?: GesturePlay;
+  /** Standing, how long it lasts when that is not the tank's time (s). */
+  readonly seconds?: number | undefined;
 }
 
 const clamp01 = (value: number) => Math.max(0, Math.min(1, value));
@@ -436,6 +446,7 @@ export function mix(a: MoodPose, b: MoodPose, k: number): MoodPose {
   const arms = mixLimbs(a.arms, b.arms, k), legs = mixLimbs(a.legs, b.legs, k);
   return {
     ...(arms && { arms }), ...(legs && { legs }),
+    ...((a.standing ?? b.standing) && { standing: { pitch: at(a.standing?.pitch ?? 0, b.standing?.pitch ?? 0), roll: at(a.standing?.roll ?? 0, b.standing?.roll ?? 0) } }),
     lift: at(a.lift, b.lift), pitch: at(a.pitch, b.pitch), roll: at(a.roll, b.roll), shift: at(a.shift, b.shift),
     tracks: [
       { lift: at(a.tracks[0].lift, b.tracks[0].lift), pitch: at(a.tracks[0].pitch, b.tracks[0].pitch) },
@@ -482,6 +493,10 @@ export class RobotMood {
   private discouraging = false;
   /** The gesture of the level played in place of a reaction (docs/238 § 4); none: its own. */
   own?: (id: MoodId) => GesturePlay | undefined;
+  /** What it does on its two legs (docs/245), in a level where it may stand. */
+  legs?: typeof Standing | undefined;
+  private standing: StandingArms | undefined;
+  private fidget: MoodId | undefined;
 
   constructor(public settings: MoodSettings, now = 0, seed = 1) {
     this.lastInput = now;
@@ -584,6 +599,11 @@ export class RobotMood {
       this.from = { pose: this.at(now), start: now };
       this.inclined = incline;
     }
+    // docs/245: up on its legs or down again, arms out or away, the body goes on from the pose shown.
+    if (facts.standing !== this.standing) {
+      if (this.playing) this.from = { pose: this.at(now), start: now };
+      this.standing = facts.standing;
+    }
     // Settings changed to reduced: drop what is no longer allowed.
     if (this.playing && settings.reduced && !ESSENTIAL.has(this.playing.id)) this.stop(now);
     // Battery empty: the robot switches off and stays so; recharged (restart): it wakes up.
@@ -639,6 +659,7 @@ export class RobotMood {
   private at(now: number): MoodPose {
     const playing = this.playing;
     let target = playing ? moodPose(playing, now - playing.start, this.headYaw) : NEUTRAL_MOOD;
+    if (playing && !playing.gesture && this.standing && this.legs) target = this.legs.standingPose(target, playing.id, now - playing.start, playing.side, playing.towards, this.standing);
     // N1: a low battery lowers the head and the neck under every mood (added, held: no frame of its own).
     if (this.low) target = { ...target, neck: target.neck + LOW_NECK, headPitch: target.headPitch + LOW_HEAD, eyes: Math.max(target.eyes, LOW_EYES) };
     // T8: on a steep slope, the head low climbing, up going down (added under every mood, held).
@@ -658,7 +679,7 @@ export class RobotMood {
 
   private play(id: MoodId, now: number, towards?: number) {
     this.from = { pose: this.at(now), start: now };
-    this.playing = { id, start: now, side: this.random() < 0.5 ? -1 : 1, towards, gesture: this.own?.(id) };
+    this.playing = { id, start: now, side: this.random() < 0.5 ? -1 : 1, towards, gesture: this.own?.(id), seconds: this.standing && this.legs?.standingSeconds(id) };
   }
 
   private stop(now: number) {
@@ -670,7 +691,7 @@ export class RobotMood {
   private finish(now: number) {
     const playing = this.playing;
     if (!playing) return;
-    const duration = playing.gesture?.seconds ?? MOOD_DURATIONS[playing.id];
+    const duration = playing.gesture?.seconds ?? (MOOD_DURATIONS[playing.id] && (playing.seconds ?? MOOD_DURATIONS[playing.id]));
     if (duration === undefined || now - playing.start < duration) return;
     if (this.discouraging && FAILURES.has(playing.id)) {
       // The failure shown, the discouragement follows it (blended: it starts from the hung head).
@@ -681,7 +702,7 @@ export class RobotMood {
     const next = AFTER[playing.id];
     if (next) {
       // A held pose continues the animation exactly: no blend needed.
-      this.playing = { ...playing, id: next, start: now };
+      this.playing = { ...playing, id: next, start: now, seconds: undefined };
     } else {
       // An author's gesture may end away from rest (an arm still up): the robot comes back from there.
       const last = playing.gesture ? this.at(now) : undefined;
@@ -746,8 +767,17 @@ export class RobotMood {
     if (idle >= 1.5 * delay && !this.lookedAtPlayer) {
       this.lookedAtPlayer = true;
       this.play('look-player', start);
-    } else this.play(idle >= 2 * delay ? (this.random() < 0.5 ? 'sigh' : 'tap') : 'glance', start);
+    } else this.play(idle >= (this.standing && this.legs ? 1.25 : 2) * delay ? this.pastime() : 'glance', start);
     this.nextEpisode = start + 8 + this.random() * 7;
+  }
+
+  /** What it does to pass the time: standing, one of seven (and sooner), never the same twice in a row. */
+  private pastime(): MoodId {
+    const draw = this.random();
+    if (!this.standing || !this.legs) return draw < 0.5 ? 'sigh' : 'tap';
+    const { any, arms } = this.legs.FIDGETS;
+    const list = [...any, ...(this.standing === 'none' ? [] : arms)].filter(id => id !== this.fidget);
+    return this.fidget = list[Math.floor(draw * list.length)]!;
   }
 
   /** Small local random sequence (xorshift): variations only, never the game. */

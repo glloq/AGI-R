@@ -15,6 +15,8 @@ export interface Walker {
   readonly drop: number;
   /** How far past the edge of what carries it its middle may go (m); absent: its half width. */
   readonly hold?: number | undefined;
+  /** It leaves the slopes to its owner (ROBOTS-7): above the ground, they carry it only where they are at its feet. */
+  readonly wheels?: true | undefined;
   /** Something else in the way that is no body of the room: R-01 (x, z, half width, half depth). */
   readonly avoid?: readonly [number, number, number, number] | undefined;
 }
@@ -28,11 +30,10 @@ export interface FoundPath {
   readonly gain: number;
 }
 
-/** Cells of 20 cm over 6.4 m on each side: a room, and the way round what stands in it. */
+/** Cells of 20 cm over 6.4 m on each side: a room, and the way round what stands in it. `WIDE`: twice as far, for a robot sent there. */
 const CELL = 0.2;
 const REACH = 32;
-const SIDE = 2 * REACH + 1;
-const COUNT = SIDE * SIDE;
+export const WIDE = 64;
 /** An end this near the target counts as reached: R-01 is wider than that. */
 const NEAR = 0.5;
 const EDGE = 1e-3;
@@ -44,11 +45,12 @@ const EDGE = 1e-3;
  * to its steering: a search never leaves the level of its feet. One owner reuses the arrays.
  */
 export class SlimePaths {
-  private readonly shut = new Uint8Array(COUNT);
-  private readonly held = new Uint8Array(COUNT);
-  private readonly cost = new Float32Array(COUNT);
-  private readonly from = new Int32Array(COUNT);
-  private readonly rank = new Float32Array(COUNT);
+  private readonly side: number;
+  private readonly shut: Uint8Array;
+  private readonly held: Uint8Array;
+  private readonly cost: Float32Array;
+  private readonly from: Int32Array;
+  private readonly rank: Float32Array;
   private readonly heap: number[] = [];
   /** Boxes a straight line must not cross: x0, x1, z0, z1. */
   private readonly walls: number[] = [];
@@ -56,13 +58,36 @@ export class SlimePaths {
   private z0 = 0;
   private ledges = false;
 
-  constructor(private readonly layers: MeshRegistry, private readonly holes: readonly Entity[], private readonly locate: (entity: Entity) => Position) {}
+  constructor(private readonly layers: MeshRegistry, private readonly holes: readonly Entity[], private readonly locate: (entity: Entity) => Position, private readonly reach = REACH) {
+    const count = (this.side = 2 * reach + 1) ** 2;
+    this.shut = new Uint8Array(count);
+    this.held = new Uint8Array(count);
+    this.cost = new Float32Array(count);
+    this.from = new Int32Array(count);
+    this.rank = new Float32Array(count);
+  }
+
+  private begin(walker: Walker) {
+    this.x0 = walker.x - this.reach * CELL;
+    this.z0 = walker.z - this.reach * CELL;
+    this.read(walker);
+    return this.reach * this.side + this.reach;
+  }
+
+  /** Every place it can go to on its level, for `reaches` to tell. */
+  flood(walker: Walker) { this.search(this.begin(walker), undefined, 0); }
+  /** Whether the last flood came to (x, z), or `loose`, near enough. */
+  reaches(x: number, z: number, loose = false): boolean {
+    const { side, cost } = this, column = Math.round((x - this.x0) / CELL), row = Math.round((z - this.z0) / CELL), wide = loose ? 2 : 0;
+    for (let cz = Math.max(0, row - wide); cz <= Math.min(side - 1, row + wide); cz++) for (let cx = Math.max(0, column - wide); cx <= Math.min(side - 1, column + wide); cx++) {
+      const cell = cz * side + cx;
+      if (cost[cell]! < Infinity && (!loose || Math.hypot(this.xOf(cell) - x, this.zOf(cell) - z) <= NEAR)) return true;
+    }
+    return false;
+  }
 
   find(walker: Walker, x: number, z: number): FoundPath | undefined {
-    this.x0 = walker.x - REACH * CELL;
-    this.z0 = walker.z - REACH * CELL;
-    this.read(walker);
-    const start = REACH * SIDE + REACH;
+    const start = this.begin(walker);
     const end = this.search(start, x, z);
     const gap = (cell: number) => Math.hypot(this.xOf(cell) - x, this.zOf(cell) - z);
     const gain = gap(start) - gap(end);
@@ -82,11 +107,12 @@ export class SlimePaths {
     return { points, full, gain };
   }
 
-  private xOf(cell: number) { return this.x0 + (cell % SIDE) * CELL; }
-  private zOf(cell: number) { return this.z0 + Math.floor(cell / SIDE) * CELL; }
+  private xOf(cell: number) { return this.x0 + (cell % this.side) * CELL; }
+  private zOf(cell: number) { return this.z0 + Math.floor(cell / this.side) * CELL; }
 
   /** Marks the cells whose centre lies strictly inside a box. */
   private mark(into: Uint8Array, x: number, z: number, width: number, depth: number) {
+    const SIDE = this.side;
     const a = Math.max(0, Math.ceil((x - width - this.x0) / CELL + 1e-6)), b = Math.min(SIDE - 1, Math.floor((x + width - this.x0) / CELL - 1e-6));
     const c = Math.max(0, Math.ceil((z - depth - this.z0) / CELL + 1e-6)), d = Math.min(SIDE - 1, Math.floor((z + depth - this.z0) / CELL - 1e-6));
     if (a > b) return;
@@ -100,11 +126,11 @@ export class SlimePaths {
   }
 
   private read(walker: Walker) {
-    const { layers, locate, shut, held } = this;
+    const { layers, locate, shut, held, side: SIDE } = this;
     const { feet, half } = walker;
     shut.fill(0);
     this.walls.length = 0;
-    const far = REACH * CELL;
+    const far = this.reach * CELL;
     for (const body of layers.robot) {
       // Another slime moves on: waiting for it leaves R-01 a way out of a corner.
       if (body.id === walker.id || body.slime) continue;
@@ -134,7 +160,22 @@ export class SlimePaths {
     for (const body of layers.ground) {
       if (body.id === walker.id) continue;
       const at = locate(body), top = at[1] + body.size[1] / 2;
+      if (isSlope(body) && walker.wheels) {
+        // Where its surface is a step from its feet, and nowhere else.
+        this.slope(body, at, walker);
+        continue;
+      }
       if (isSlope(body) || (top >= feet - walker.drop && top <= feet + STEP_HEIGHT + 1e-9)) this.mark(held, at[0], at[2], past + body.size[0] / 2, past + body.size[2] / 2);
+    }
+  }
+
+  private slope(body: Entity, at: Position, { feet, drop }: Walker) {
+    const { side, held } = this, one = [body], here = () => at;
+    const a = Math.max(0, Math.ceil((at[0] - body.size[0] / 2 - this.x0) / CELL)), b = Math.min(side - 1, Math.floor((at[0] + body.size[0] / 2 - this.x0) / CELL));
+    const c = Math.max(0, Math.ceil((at[2] - body.size[2] / 2 - this.z0) / CELL)), d = Math.min(side - 1, Math.floor((at[2] + body.size[2] / 2 - this.z0) / CELL));
+    for (let row = c; row <= d; row++) for (let column = a; column <= b; column++) {
+      const top = rampTop(one, here, this.x0 + column * CELL, this.z0 + row * CELL, 0);
+      if (top >= feet - drop && top <= feet + STEP_HEIGHT + 1e-9) held[row * side + column] = 1;
     }
   }
 
@@ -142,12 +183,14 @@ export class SlimePaths {
     return this.shut[cell] === 0 && (!this.ledges || this.held[cell] === 1);
   }
 
-  /** The cell of the target, or the reachable one nearest to it. */
-  private search(start: number, x: number, z: number) {
-    const { cost, from, rank, heap } = this;
+  /** The cell of the target, or the reachable one nearest to it; without a target, all of them are gone to. */
+  private search(start: number, x: number | undefined, z: number) {
+    const { cost, from, rank, heap, side: SIDE } = this, all = x === undefined;
+    x ??= this.x0;
     const column = Math.max(0, Math.min(SIDE - 1, Math.round((x - this.x0) / CELL))), row = Math.max(0, Math.min(SIDE - 1, Math.round((z - this.z0) / CELL)));
-    const goal = row * SIDE + column;
+    const goal = all ? -1 : row * SIDE + column;
     const guess = (cell: number) => {
+      if (all) return 0;
       const a = Math.abs(cell % SIDE - column), b = Math.abs(Math.floor(cell / SIDE) - row);
       return Math.max(a, b) + (Math.SQRT2 - 1) * Math.min(a, b);
     };
@@ -210,6 +253,7 @@ export class SlimePaths {
 
   /** Whether the straight line between two cells crosses nothing and stays on its ground. */
   private straight(a: number, b: number) {
+    const SIDE = this.side;
     const ax = this.xOf(a), az = this.zOf(a), dx = this.xOf(b) - ax, dz = this.zOf(b) - az;
     const { walls } = this;
     for (let i = 0; i < walls.length; i += 4) {

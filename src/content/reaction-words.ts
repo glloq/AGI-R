@@ -273,6 +273,13 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'model' | 'mechanism'
 /** The value of a trigger among its object's choices (`objectTriggers`). */
 export const triggerChoice = (trigger: Trigger) => (trigger.on === 'shot' ? (trigger.how ? `shot-${trigger.how}` : 'shot') : trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'courier' ? `courier-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
+/** How an objective says a yes and a no of what it watches: « est ouverte », « est fermée » (CHOIX-30). */
+export const goalWords = (entity: Pick<Entity, 'mechanism'> | undefined): readonly [yes: string, no: string] => {
+  if (!entity) return ['est à oui', 'est à non'];
+  const [, , yes, no] = wordsOf(entity);
+  return [yes, no];
+};
+
 /** The choice of `objectTerms` a state read on objects is. */
 export const termChoice = (term: Extract<Term, { entity: string }>) => ('is' in term ? (term.is ? 'yes' : 'no') : term.compare);
 

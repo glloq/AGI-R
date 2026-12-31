@@ -1,5 +1,6 @@
 import { campaignManifestSchema, type CampaignManifest } from './campaign-manifest';
 import { arrivalsOf, gameLevel } from './game-export';
+import { withoutAuthorSource } from './model-source';
 import { gamePackageSchema, packGame, GAME_PACKAGE_FORMAT } from './game-package';
 import { levelFile } from './level-container';
 import { openLevel } from './level-loader';
@@ -133,7 +134,7 @@ export async function compileDraft(
       if (prepared.reduced) reduced.push(`${prepared.label} ${prepared.reduced.from.join('×')} → ${prepared.reduced.to.join('×')}`);
       images.push({ id: prepared.id, label: prepared.label, bytes: prepared.bytes });
     }
-    const file = levelFile(compiled.room, images, level.models, options.shipped);
+    const file = levelFile(compiled.room, images, level.models.map(model => ({ ...model, bytes: withoutAuthorSource(model.bytes) })), options.shipped);
     const bytes = file.content instanceof Uint8Array ? file.content : undefined;
     levels.push({ room: compiled.room, ...(bytes ? { file: { name: `${compiled.room.id}.agir`, bytes } } : {}) });
     report.push({ id: compiled.room.id, file: '', before: compiled.bytes.before, after: bytes?.byteLength ?? 0, reduced, missing: file.missing.length + file.missingModels.length, sealed: compiled.reach.rooms.map(room => room.label) });

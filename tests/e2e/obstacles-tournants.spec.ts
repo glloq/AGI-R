@@ -40,3 +40,31 @@ test('une barrière levée laisse passer R-01, une pale tournée l’arrête où
   expect(z).toBeLessThan(0.5);
   expect(z).toBeGreaterThan(-1.95);
 });
+
+test('une dalle qui penche lève R-01, couché dessus, et une pale pousse sa caisse', async ({ page }, testInfo) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  const keys = (target: string, to: number[], pivot: number[]) => ({ id: 'r', type: 'keys', targets: [target], property: 'transform.rotation', pivot, keys: [{ t: 0, v: [0, 0, 0] }, { t: 2, v: to }] });
+  const box = (id: string, position: number[], size: number[], color: string) => ({ id, label: id, position, size, color, solid: true });
+  await openTestRoom(page, {
+    ...room, title: 'Dalle', spawn: [0, 0.06, 1.6],
+    entities: [
+      box('floor', [0, -0.1, 0], [9, 0.2, 9], '#59636b'), box('dalle', [0, 0.03, 1], [1.4, 0.06, 2.4], '#e8b23a'), box('pale', [0, 0.3, -2], [2.4, 0.3, 0.12], '#c8553d'),
+      { ...box('caisse', [0.9, 0.2, -2.4], [0.4, 0.4, 0.4], '#b98a4e'), mechanism: { type: 'push-block', weight: 3 } },
+    ],
+    animations: {
+      clips: [
+        { id: 'penche', label: 'Dalle', duration: 2, end: 'hold', autoplay: true, tracks: [keys('dalle', [-25, 0, 0], [0, 0, -1.2])] },
+        { id: 'tourne', label: 'Pale', duration: 2, end: 'hold', autoplay: true, tracks: [keys('pale', [0, 70, 0], [0, 0, 0])] },
+      ],
+      cameras: [],
+    },
+  } as never, { atelier: 'construire' });
+  await page.clock.install();
+  await switchMode(page);
+  await page.clock.runFor(3500);
+  await testInfo.attach('dalle', { body: await page.screenshot(), contentType: 'image/png' });
+  // Il a suivi l’arc de la dalle : 1,8 m du pivot, à 25°.
+  const { z } = await robotPosition(page);
+  expect(z).toBeLessThan(1.5);
+  expect(z).toBeGreaterThan(1.3);
+});

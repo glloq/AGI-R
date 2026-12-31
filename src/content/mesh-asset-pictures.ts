@@ -55,7 +55,7 @@ export function pictureExtents(asset: MeshAsset, resolve?: AssetResolver) {
     const { positions } = item.mesh;
     for (const face of item.mesh.faces) {
       const material = item.materials[face.material];
-      if (!material?.picture || !face.uvs) continue;
+      if (!material || !(material.picture || material.relief) || !face.uvs) continue;
       let list = spans.get(material);
       if (!list) spans.set(material, list = []);
       for (let i = 1; i + 1 < face.verts.length; i++) {
@@ -113,13 +113,17 @@ export function pictureSize(extent: { u: number; v: number } | undefined, densit
 /** The pictures of an asset, sized for the game: one entry per picture material. */
 export function pictureNeeds(asset: MeshAsset, resolve?: AssetResolver) {
   const needs = new Map<AssetMaterial, { width: number; height: number }>();
-  for (const [material, extent] of pictureExtents(asset, resolve)) needs.set(material, pictureSize(extent, material.picture?.density));
+  for (const [material, extent] of pictureExtents(asset, resolve)) if (material.picture) needs.set(material, pictureSize(extent, material.picture?.density));
   return needs;
 }
 
 /** A stable key of what a picture draws (same key, same pixels). */
 export const pictureKey = (material: AssetMaterial, size: { width: number; height: number }) =>
   `${JSON.stringify(material.picture)}|${material.color}|${size.width}x${size.height}`;
+
+/** The same for its relief, whose strength is not in the image. */
+export const reliefKey = (relief: NonNullable<AssetMaterial['relief']>, size: { width: number; height: number }) =>
+  `relief|${relief.texture}|${relief.repeat ?? ''}|${size.width}x${size.height}`;
 
 /**
  * Lines and font size of a text panel: the largest size (in pixels) at which the text, wrapped on

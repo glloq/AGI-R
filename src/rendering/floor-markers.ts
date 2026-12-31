@@ -38,6 +38,8 @@ function markerTexture(): T.CanvasTexture {
   g.fillRect(0, 16, 32, 16);
   g.fillStyle = '#35c9b0';
   g.fillRect(8, 20, 16, 8);
+  g.fillStyle = '#4be08a';
+  g.fillRect(24, 20, 8, 8);
   // The sign of a hole that cuts the link (PLATEFORMES-1, note 40): signal arcs struck out in red.
   g.fillStyle = '#000000';
   g.fillRect(0, 32, 32, 32);
@@ -71,6 +73,7 @@ const STRIPES_V: readonly [number, number] = [1 - 15.5 / 64, 1];
 /** Pixels read by a hole's floor (black) and a checkpoint's ring (teal). */
 const BLACK_UV: readonly [number, number] = [0.5, 1 - 30.5 / 64];
 const TEAL_UV: readonly [number, number] = [0.5, 1 - 24 / 64];
+const GREEN_UV: readonly [number, number] = [28.5 / 32, 1 - 24 / 64];
 /** The sign of a hole (rows 32 to 63). */
 const SIGN_V: readonly [number, number] = [0, 0.5];
 /** Name of a hole's mesh that ends with its sign (`userData.signFrom`: the index where the sign starts). */
@@ -202,14 +205,19 @@ export function pitMarker(entity: Entity, editable: boolean): FloorMarker {
   return { object: group, resources };
 }
 
-/** A checkpoint: a teal ring on the floor, as wide as the smaller side of its box. */
+/**
+ * A checkpoint: a teal ring on the floor, as wide as the smaller side of its box. The end of the
+ * level, when its author marks it (CHOIX-30): a green one with its middle filled, as a target.
+ */
 export function checkpointMarker(entity: Entity, editable: boolean): FloorMarker {
   const [w, h, d] = entity.size;
   const outer = Math.min(w, d) / 2;
-  const ring = new T.RingGeometry(outer * 0.78, outer, 32);
+  const end = entity.mechanism?.type === 'exit';
+  const circle = new T.RingGeometry(outer * 0.78, outer, 32);
+  const ring = end ? joined(circle, new T.CircleGeometry(outer * 0.42, 24)) : circle;
   ring.rotateX(-Math.PI / 2);
   ring.translate(0, -h / 2 + 0.003, 0);
-  painted(ring, TEAL_UV);
+  painted(ring, end ? GREEN_UV : TEAL_UV);
   const { material, release } = markerMaterial();
   const resources: { dispose(): void }[] = [ring, release];
   const group = new T.Group();

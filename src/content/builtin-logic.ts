@@ -4,6 +4,8 @@ import { JACK_MOTION_LABELS } from './jacks';
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
 import { COURIER_GAP, placeWords, storeyWords } from './couriers';
 import { mobileRobot } from './mobile-robots';
+import { rollingStops } from './rolling-stops';
+import { routeStops } from './route-clips';
 import { PARTICLE_LOOKS, particlesOf, particleWhen } from './particle-looks';
 import type { ParticleJet } from './particles';
 import type { Room } from './room';
@@ -110,6 +112,7 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
         route.legs?.forEach((leg, index) => { if (leg.play) sentences.push(`Au point ${index + 1} : joue ${clipName(leg.play)}`); });
       }
       route.legs?.forEach((leg, index) => { if (leg.on) sentences.push(`Au point ${index + 1} : repart quand ${quoted(leg.on)} est actif`); });
+      if (mobileRobot(entity) && rollingStops(entity, routeStops(route), entities, route.closed).some(part => part.length > 1)) sentences.push('Quand une rampe ou un escalier est sur son trajet : le monte ou le descend');
       if (loads.has(entity.id)) sentences.push('Quand un autre véhicule de la même ligne est devant lui : s’arrête derrière');
     }
     const { courier } = entity;

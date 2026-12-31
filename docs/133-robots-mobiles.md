@@ -56,7 +56,7 @@ jouent sur la carte de test `complexe-valides`. Depuis docs/201, un robot chien 
 
 ## 5. Limites, suites possibles
 
-- La boîte de collision ne tourne pas ; un robot ne s'incline pas sur une rampe.
+- La boîte de collision ne tourne pas. Sur une rampe, le robot penche, sa boîte non ([docs/217](217-robots-qui-contournent.md)).
 - Dans un passage étroit, un robot arrêté devant R-01 bloque le chemin tant que R-01 ne recule pas : ne pas
   faire passer un trajet dans le seul accès à une porte.
 - Un robot suit ses points. Depuis ROBOTS-2 ([docs/217](217-robots-qui-contournent.md)), il peut contourner ce qui le barre.

@@ -312,8 +312,10 @@ export function mountLabEditing(lab: LabEditingHost) {
           lines.scrollIntoView({ block: 'start' });
           break;
         }
-      } else if (target.at === 'character') await (await charactersMode())?.open(target.entity, target.clip);
-      else if (target.at === 'animation') {
+      } else if (target.at === 'character') {
+        await (await charactersMode())?.open(target.entity, target.clip);
+        if (target.part) host.querySelector<HTMLButtonElement>(`[data-character-behaviour="@${target.part}"]`)?.click();
+      } else if (target.at === 'animation') {
         const mode = await animationMode();
         if (!mode) return;
         await mode.setOn(true);

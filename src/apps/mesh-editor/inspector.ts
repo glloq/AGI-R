@@ -1,7 +1,7 @@
 import type { ParticleJet } from '../../content/particles';
 import { particlesSheet } from '../particles-panel';
 import { defaultGrain, grainLabels, grainLevelLabels, grainLevels, grainPatterns, type GrainLevel, type GrainPattern } from '../../content/material-grain';
-import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart, subtree } from '../../content/mesh-asset';
+import { ASSET_CLIP_LIMIT, ASSET_PART_LIMIT, assetFamilies, industrialPalette, type AssetClip, type AssetFamily, type AssetMaterial, type AssetNode, type AssetPart, type AssetSkin, type AssetSkinClip, subtree } from '../../content/mesh-asset';
 import { clipDuration, clipPoints, modelledShare, partAmount, partOfNode, pivotPresets, type PivotPreset } from '../../content/mesh-asset-parts';
 import { nodesBounds } from '../../content/mesh-asset-edit';
 import { eased, MODEL_LIMITS, modelRoleLabels, modelRoles, type ModelRole } from '../../content/model-manifest';
@@ -516,7 +516,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
   function materialsBox() {
     const { asset } = model;
     // Panels (lot MR-6): measured once per drawing of the box, only when the asset has one.
-    pictures = asset.materials.some(material => material.picture) ? pictureCost(asset, model.resolve) : undefined;
+    pictures = asset.materials.some(material => material.picture || material.relief) ? pictureCost(asset, model.resolve) : undefined;
     extents = pictures ? pictureExtents(asset, model.resolve) : new Map();
     const chosen = model.selection.faces.length;
     const rows = asset.materials.map((material: AssetMaterial, index) => {
@@ -564,13 +564,14 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
         ] : []));
       const uses = model.materialUses(index);
       const details = h('details', { className: 'mesh-material' },
-        h('summary', {}, dot(material.color), `${material.label}${material.emissive !== undefined ? ' ✦' : ''}${material.picture ? (material.picture.kind === 'text' ? ' ✎' : ' ▣') : ''} · ${uses} face(s)`),
+        h('summary', {}, dot(material.color), `${material.label}${material.emissive !== undefined ? ' ✦' : ''}${material.picture ? (material.picture.kind === 'text' ? ' ✎' : ' ▣') : ''}${material.relief ? ' ◩' : ''} · ${uses} face(s)`),
         h('div', { className: 'mesh-row' }, label, color),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Finition' }), finish),
         h('span', { className: 'mesh-note', textContent: 'Styles industriels (couleur et finition) :' }),
         styles,
         pictureBlock(material, index),
-        ...(!material.picture && material.emissive === undefined ? [grainFields] : []),
+        reliefBlock(material, index),
+        ...(!material.picture && !material.relief && material.emissive === undefined ? [grainFields] : []),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Lumineuse' }), check(material.emissive !== undefined, on => model.updateMaterial(index, { emissive: on ? material.color : undefined }), 'Zone lumineuse en jeu (voyant, écran, néon) : sa couleur éclaire, l’intensité suit l’état du voyant')),
         h('label', { className: 'mesh-field' }, h('span', { textContent: 'Deux faces' }), check(!!material.doubleSided, on => model.updateMaterial(index, { doubleSided: on ? true : undefined }), 'Visible des deux côtés (plaque fine, grillage) : coûte plus au rendu')),
         h('details', { className: 'mesh-fine' }, h('summary', { textContent: 'Réglages fins' }),
@@ -648,6 +649,38 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
       button('Retirer', () => model.setPicture(index, undefined), 'La zone redevient une couleur unie', { meshPanelRemove: String(index) }));
     block.dataset.meshPanel = String(index);
     return block;
+  }
+
+  /** Relief of a zone (docs/225): how strong, how sharp in the game, laid like the zone's image. */
+  function reliefBlock(material: AssetMaterial, index: number) {
+    const { relief } = material;
+    if (!relief) {
+      return h('div', { className: 'mesh-row' }, h('span', { className: 'mesh-note', textContent: 'Relief :' }),
+        button('Image de relief…', () => void chooseRelief(index), 'Une image de relief (normal map, vert vers le haut comme dans Blender) creuse la surface sans ajouter de triangles', { meshZoneRelief: String(index) }));
+    }
+    const density = h('select');
+    density.setAttribute('aria-label', 'Netteté du relief en jeu');
+    for (const [id, item] of Object.entries(pictureDensities)) density.append(h('option', { value: id, textContent: `${item.label} (${item.perMetre} px/m)` }));
+    density.value = relief.density ?? DEFAULT_DENSITY;
+    density.onchange = () => model.setRelief(index, { ...relief, density: density.value as PictureDensity });
+    const size = pictureSize(extents.get(material), relief.density, sourceSize(relief.texture));
+    const block = h('div', { className: 'mesh-panel-box' }, h('strong', { textContent: 'Relief' }),
+      numberField('Force', relief.strength, value => model.setRelief(index, { ...relief, strength: Math.min(4, Math.max(0, value)) }), { step: 0.1, min: 0, max: 4 }),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Netteté en jeu' }), density),
+      h('label', { className: 'mesh-field' }, h('span', { textContent: 'Motif répété' }), check(!!relief.repeat, on => model.setRelief(index, { ...relief, repeat: on ? 'tile' : undefined }), 'Le relief recommence là où les UV dépassent ses bords')),
+      h('span', { className: 'mesh-note', textContent: `En jeu : ${size.width} × ${size.height} px, ${formatBytes(pictureBytes(size))} en mémoire.` }),
+      h('div', { className: 'mesh-row' }, button('Changer…', () => void chooseRelief(index), 'Choisir une autre image de relief'),
+        button('Retirer', () => model.setRelief(index, undefined), 'La zone redevient lisse', { meshReliefRemove: String(index) })));
+    block.dataset.meshRelief = String(index);
+    return block;
+  }
+
+  async function chooseRelief(index: number) {
+    const { pickImage } = await import('./picture-picker');
+    const picked = await pickImage(document.body);
+    if (!picked) return;
+    if (!picked.id.startsWith('tex-')) { model.report('Une affiche du jeu n’est pas une image de relief : importez une normal map.'); return; }
+    model.setRelief(index, { strength: 1, density: DEFAULT_DENSITY, ...model.asset.materials[index]?.relief, texture: picked.id });
   }
 
   async function choosePicture(index: number) {
@@ -872,11 +905,41 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
     return section;
   }
 
+  /** Skeleton kept from a rigged GLB (docs/225): what plays each of its animations. */
+  function skinBox(skin: AssetSkin) {
+    const rows = skin.clips.map(clip => {
+      const input = choice([['in', 'Entrée : aller, puis retour'], ['value', 'Valeur : part de l’animation'], ['loop', 'Boucle tant que l’entrée est active']], clip.input,
+        value => model.updateSkinClip(clip.id, { input: value as AssetSkinClip['input'] }), `Commande de l’animation ${clip.name}`);
+      input.dataset.meshSkinInput = clip.id;
+      const parts: HTMLElement[] = [h('strong', { textContent: `${clip.name} · ${clip.seconds.toFixed(1)} s` }), h('label', { className: 'mesh-field' }, h('span', { textContent: 'Commande' }), input)];
+      if (clip.input === 'value') {
+        const notches = h('input', { type: 'text', value: notchValues(clip.positions).map(value => String(value)).join(' '), placeholder: '0 100' });
+        notches.title = 'Part de l’animation pour le nombre reçu 1, 2, 3… en % (ex. 0 50 100). Vide : 1 au départ, 2 à la fin.';
+        notches.setAttribute('aria-label', `Crans de l’animation ${clip.name} (%)`);
+        notches.onchange = () => {
+          const read = readNotches(notches.value);
+          if (typeof read === 'string') { model.report(read); notches.value = notchValues(clip.positions).join(' '); return; }
+          model.updateSkinClip(clip.id, { positions: read });
+        };
+        parts.push(h('label', { className: 'mesh-field' }, h('span', { textContent: 'Crans (%)' }), notches));
+      }
+      parts.push(h('div', { className: 'mesh-row' }, button('Retirer', () => model.removeSkinClip(clip.id), 'Le modèle publié n’aura plus cette animation', { meshSkinClipRemove: clip.id })));
+      const section = h('div', { className: 'mesh-panel-box' }, ...parts);
+      section.dataset.meshSkinClip = clip.id;
+      return section;
+    });
+    const made = box(`Squelette (${skin.bones} os)`,
+      h('p', { className: 'mesh-note', textContent: 'La forme se modifie au repos ; publiée, chaque point suit les os de la surface d’origine la plus proche. Ses animations se jouent en jeu, une fois l’objet posé et commandé.' }),
+      ...rows, h('div', { className: 'mesh-row' }, button('Retirer le squelette', () => model.removeSkin(), 'Garder la forme au repos, sans os ni animation', { meshSkinRemove: '' })));
+    made.dataset.meshSkin = '';
+    return made;
+  }
+
   /** Clips (document v5, docs/53 § 7.6 bis): several parts moved by keys in time; « Jouer ». */
   function clipsBox() {
     const { asset } = model;
     const add = button('Nouveau clip', () => model.addClip(), 'Un clip anime ensemble des pièces mobiles par des clés dans le temps (publié comme animation du modèle)', { meshClipAdd: '' });
-    add.disabled = !model.freeParts().length || asset.config.clips.length >= ASSET_CLIP_LIMIT;
+    add.disabled = !model.freeParts().length || asset.config.clips.length + (asset.skin?.clips.length ?? 0) >= ASSET_CLIP_LIMIT;
     const list = asset.config.clips.map(clip => clipEditor(clip));
     return box(`Clips (${asset.config.clips.length}/${ASSET_CLIP_LIMIT})`, h('div', { className: 'mesh-row' }, add), ...list,
       ...(list.length ? [] : [h('p', { className: 'mesh-note', textContent: asset.config.parts.length
@@ -1056,7 +1119,7 @@ export function mountInspector(model: MeshEditorModel, context: InspectorContext
           h('div', { className: 'mesh-row' }, button('Protéger la sélection', () => model.protect(true)), button('Libérer', () => model.protect(false)))));
         break;
       case 'configure':
-        parts.push(...[gesturesBox() ?? []].flat(), partsBox(), clipsBox(), particlesBox());
+        parts.push(...[gesturesBox() ?? []].flat(), ...(model.asset.skin ? [skinBox(model.asset.skin)] : []), partsBox(), clipsBox(), particlesBox());
         break;
       case 'game':
         parts.push(collidersBox(), configureBox());

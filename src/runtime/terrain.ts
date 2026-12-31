@@ -1,11 +1,13 @@
 import type * as Curves from '../content/belt-curve';
+import { turnedOf } from '../content/collision-bodies';
 import type { Entity } from '../content/room';
+import { stairSteps, STEP_HEIGHT } from '../content/steps';
+
+export { STAIR_RISER, stairSteps, STEP_HEIGHT } from '../content/steps';
 
 type Vec3 = [number, number, number];
 type Locate = (entity: Entity) => Vec3;
 
-/** Highest ledge R-01 climbs without a ramp (tracks over a threshold), in metres. */
-export const STEP_HEIGHT = 0.07;
 export const GRAVITY = 9.81;
 /**
  * Height of R-01's jump on a mere press of Space (greg, 2026-12-26): enough to go from a platform
@@ -42,17 +44,11 @@ export const jumpHeight = (power = 0) => JUMP_HEIGHT + (JUMP_CHARGE.max - JUMP_H
 /** Reference floor of every room: authored floors have their top at y = 0. */
 export const BASE_FLOOR = 0;
 
-/** Highest riser of stairs: below a step, so the robot climbs each one like a ledge. */
-export const STAIR_RISER = 0.06;
-
 /** Ramps and stairs: walkable surfaces that never block movement. */
 export const isSlope = (entity: Pick<Entity, 'shape'>) => entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve';
 
 /** Curved belts (docs/223): what the machines' family brings when a level has some (runtime/machine-kit.ts). */
 export const curves: { belt?: Pick<typeof Curves, 'curveHeight' | 'curveLean' | 'curveStep' | 'slipSpeed'> } = {};
-
-/** Number of steps of stairs `height` high (risers of 6 cm at most, or `riser`). */
-export const stairSteps = (height: number, riser = STAIR_RISER) => Math.max(1, Math.ceil(height / riser - 1e-9));
 
 /**
  * What R-01 climbs on a slope over a step (lot ES-2, greg 2026-12-10): human steps (`riser` over a
@@ -97,6 +93,9 @@ export function surfaceUnder(entity: Entity, at: Vec3, x: number, z: number, rad
   if (Math.abs(x - at[0]) >= size[0] / 2 + radius || Math.abs(z - at[2]) >= size[2] / 2 + radius) return undefined;
   const deck = entity.jacks && decks.get(entity);
   if (deck) return deckSurface(entity, deck, at, x, z);
+  // A solid an animation makes lean (docs/224): R-01 lies along its face, its centre on it.
+  const turned = turnedOf(entity);
+  if (turned?.lean) return turned.top(x, z);
   if (entity.shape === 'curve') return curves.belt?.curveHeight(entity, at, x, z, radius, radius);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, radius, radius);
@@ -109,6 +108,8 @@ export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number,
   if (Math.abs(x - at[0]) >= size[0] / 2 + halfX || Math.abs(z - at[2]) >= size[2] / 2 + halfZ) return undefined;
   const deck = entity.jacks && decks.get(entity);
   if (deck) return deckSurface(entity, deck, at, x, z);
+  const turned = turnedOf(entity);
+  if (turned?.lean) return turned.top(x, z, halfX, halfZ);
   if (entity.shape === 'curve') return curves.belt?.curveHeight(entity, at, x, z, halfX, halfZ);
   const bottom = at[1] - size[1] / 2;
   if (isSlope(entity) && entity.slope) return slopeSurface(entity, at[0], at[2], bottom, x, z, halfX, halfZ);

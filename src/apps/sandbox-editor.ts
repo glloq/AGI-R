@@ -77,6 +77,7 @@ import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
 import { cameraAimSegments } from '../content/camera-aim';
+import { rollingStops } from '../content/rolling-stops';
 import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
@@ -132,25 +133,31 @@ const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', 
  * convenience: never required, and silently ignored where storage is unavailable.
  */
 const foldKey = (fold: HTMLDetailsElement, kind: string) => `agi-r.inspector.${fold.dataset.remember}.${kind}`;
-function rememberFolds(root: HTMLElement, kind: () => string) {
+/** Keeps a fold the author just moved, for the kind of object it is shown for. */
+function keepFold(fold: HTMLDetailsElement, kind: string) {
+  // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
+  if (fold.dataset.applied === undefined || fold.dataset.applied === String(fold.open)) return;
+  fold.dataset.applied = String(fold.open);
+  try {
+    localStorage.setItem(foldKey(fold, kind), fold.open ? 'open' : 'closed');
+  } catch {
+    // Not remembered: nothing else depends on it.
+  }
+}
+/** The kind of object whose folds the panel shows. */
+const shownKind = (root: HTMLElement) => root.dataset.foldKind?.split('|')[0] ?? '';
+function rememberFolds(root: HTMLElement) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
     fold.dataset.defaultOpen = String(fold.open);
-    fold.addEventListener('toggle', () => {
-      // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
-      if (fold.dataset.applied === String(fold.open)) return;
-      fold.dataset.applied = String(fold.open);
-      try {
-        localStorage.setItem(foldKey(fold, kind()), fold.open ? 'open' : 'closed');
-      } catch {
-        // Not remembered: nothing else depends on it.
-      }
-    });
+    fold.addEventListener('toggle', () => keepFold(fold, shownKind(root)));
   }
   // The first selection shown (`showSections`) applies the folds of its kind.
 }
 /** The folds of one kind of object: as the author left them, or their default. */
 function applyFolds(root: HTMLElement, kind: string, folded: readonly string[]) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
+    // On a busy page the toggle event of a click comes after the next selection: kept now, for the object left.
+    keepFold(fold, shownKind(root));
     let open = fold.dataset.defaultOpen === 'true' && !folded.includes(fold.dataset.remember!);
     try {
       const saved = localStorage.getItem(foldKey(fold, kind));
@@ -270,7 +277,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   garnishPanel.hidden = true;
   assemblyPanel.before(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
-  rememberFolds(panel, () => foldKind(prop()));
+  rememberFolds(panel);
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })), () => draft?.memories ?? []);
@@ -824,17 +831,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
     const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale, driveShares(draft!.settings?.robotDrive, startRobotMode(draft!.settings?.robotModes)));
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
-    const stops = way ? routeStops(way) : [];
+    const drawn = way ? routeStops(way) : [], rolled = way && !main!.slime ? rollingStops(main!, drawn, draft!.entities, way.closed) : drawn.slice(1).map(stop => [stop]);
+    const stops = [[0, 0, 0] as [number, number, number], ...rolled.map(part => part.at(-1)!)];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
-    const route = stops.slice(1).map((stop, index) => ({
-      from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
-      label: index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
-    }));
+    const route = rolled.flatMap((part, index) => part.map((stop, k) => ({
+      from: lift(k ? part[k - 1]! : stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
+      // Over a slope, one line for each part of the way; its name once.
+      label: k ? '' : index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}${k ? `-${k}` : ''}`,
+    })));
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = way?.points ?? [];
     // None while the way is being traced: the clicks are for the next points.
-    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime) } : undefined);
+    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime), raised: points.map((point, index) => stops[index + 1]![1] - point[1]) } : undefined);
   }
 
   /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
@@ -879,6 +888,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const wayTool = mountWayTool(stage, {
     ray: (x, y) => host.session().edit.ray(x, y),
     grid: () => Number(gridStep.value) || 0.05,
+    height: (id, points) => {
+      const item = draft?.entities.find(other => other.id === id), last = points.at(-1)?.[1] ?? 0;
+      return item && !item.slime ? rollingStops(item, [[0, 0, 0], ...points], draft!.entities).at(-1)?.at(-1)?.[1] ?? last : last;
+    },
     preview: (id, points) => {
       const item = draft?.entities.find(other => other.id === id);
       routeDrag = item && points ? { id, route: { points: [...points], ...(wayOf(item)?.closed ? { closed: true as const } : {}) } } : undefined;
@@ -1006,8 +1019,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const folded = foldedAtFirst(current, Boolean(draft?.floorPlan), draft?.entities);
     const foldState = `${kindOfFolds}|${folded.join(',')}`;
     if (panel.dataset.foldKind !== foldState) {
-      panel.dataset.foldKind = foldState;
       applyFolds(panel, kindOfFolds, folded);
+      panel.dataset.foldKind = foldState;
     }
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;

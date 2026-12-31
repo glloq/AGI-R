@@ -136,19 +136,6 @@ describe('R-01 devant un solide qui tourne', () => {
 });
 
 describe('les autres', () => {
-  it('une caisse arrête l’obstacle qui tourne, et se pousse encore', () => {
-    const crate = solid('caisse', [0, 0.2, 1.2], [0.4, 0.4, 0.4], { mechanism: { type: 'push-block', weight: 3 } });
-    const world = new World(room([crate, solid('pale', [0, 0.4, 0], [4, 0.6, 0.2])], [clip('pales', [spin('pale', 'y', 60)], { loop: 'loop', duration: 6 })], [-1.2, 0, 1.2]));
-    run(world, 4);
-    const stopped = world.animation!.turns.get('pale')!.angles[1];
-    run(world, 1);
-    expect(world.animation!.turns.get('pale')!.angles[1]).toBe(stopped);
-    world.heading = Math.PI;
-    const before = world.position(world.room.entities.find(entity => entity.id === 'caisse')!)[2];
-    world.player[0] = 0; world.player[2] = 1.2 - 0.2 - world.size.radius - 0.02;
-    expect(before).toBeCloseTo(1.2, 3);
-  });
-
   it('la vue passe ou s’arrête là où la barrière est vraiment', () => {
     const wall = solid('panneau', [0, 1, 2], [3, 2, 0.1]);
     const world = new World(room([wall], [clip('ouvre', [keys('panneau', [0, 90, 0], { pivot: [-1.5, 0, 0] })])]));
@@ -166,6 +153,165 @@ describe('les autres', () => {
     run(world, 6, 1);
     expect(world.player[2]).toBeLessThan(1);
     expect(world.position(world.room.entities.find(entity => entity.id === 'bras')!)[0]).toBeCloseTo(-1, 6);
+  });
+});
+
+const crate = (id: string, position: number[], more: Json = {}): Json => solid(id, position, [0.4, 0.4, 0.4], { mechanism: { type: 'push-block', weight: 3 }, ...more });
+const at = (world: World, id: string) => world.position(world.room.entities.find(entity => entity.id === id)!);
+const yawOf = (world: World, id: string) => (world as unknown as { blocks: { angle(entity: unknown): number } }).blocks.angle(world.room.entities.find(entity => entity.id === id)!);
+/** Une caisse dans la boîte exacte de ce solide. */
+const caught = (world: World, id: string, block: string) => {
+  const [x, y, z] = at(world, block);
+  return world.bodies.some(body => body.id === id && turnedOf(body)?.meets(x, y, z, 0.2, 0.2, 0.2, yawOf(world, block)));
+};
+const angle = (world: World, id: string, axis = 1) => world.animation!.turns.get(id)!.angles[axis]!;
+
+describe('un solide qui penche emporte R-01', () => {
+  // Une dalle dont le bord +z est posé près du sol ; son pivot est au bord −z.
+  const slab = (more: Json = {}) => solid('dalle', [0, 0.45, 0], [2, 0.1, 3], more);
+  it('monte, descend et le couche sur la pente, sans glisser sous lui', () => {
+    const world = new World(room([slab()], [clip('bascule', [keys('dalle', [-20, 0, 0], { pivot: [0, 0, -1.5] })], { loop: 'ping-pong', delay: 0.3 })], [0, 0.5, 0.8]));
+    const box = turnedOf(world.bodies.find(body => turnedOf(body))!)!;
+    let highest = 0, leaned = 0;
+    for (let i = 0; i < 200; i++) {
+      world.drive(0, 0, DT);
+      const [x, y, z] = world.player;
+      expect(Math.abs(box.top(x, z) - y)).toBeLessThan(0.02);
+      // Il reste au même endroit de la dalle : 2,3 m du pivot.
+      expect(Math.hypot(y - 0.45, z + 1.5)).toBeCloseTo(Math.hypot(0.05, 2.3), 2);
+      highest = Math.max(highest, y);
+      leaned = Math.max(leaned, Math.abs(world.groundPitch()));
+    }
+    expect(world.trackSamples().left.front).toBe(world.trackSamples().left.rear);
+    expect(highest).toBeGreaterThan(1.1);
+    expect(leaned).toBeCloseTo(20 * Math.PI / 180, 1);
+  });
+
+  it('il roule dessus dans les deux sens, comme sur une rampe', () => {
+    const tilt = keys('dalle', [-15, 0, 0]);
+    const world = new World(room([solid('dalle', [0, 0.35, 0], [2, 0.1, 3])], [clip('penche', [tilt])], [0, 0, 5]));
+    run(world, 1.2);
+    world.player[2] = -4;
+    world.heading = Math.PI;
+    let top = 0;
+    for (let i = 0; i < 300 && world.player[2] < 1; i++) { world.drive(1, 0, DT); top = Math.max(top, world.player[1]); }
+    expect(world.player[2]).toBeGreaterThan(0.99);
+    expect(top).toBeGreaterThan(0.55);
+    for (let i = 0; i < 300 && world.player[2] > -3; i++) world.drive(-1, 0, DT);
+    expect(world.player[2]).toBeLessThan(-2.9);
+    expect(world.player[1]).toBeCloseTo(0, 6);
+  });
+
+  it('trop penché, il le laisse glisser, sans jamais l’écraser ni rester bloqué', () => {
+    const world = new World(room([slab()], [clip('leve', [keys('dalle', [-80, 0, 0], { pivot: [0, 0, -1.5] })], { duration: 3, delay: 0.3 })], [0, 0.5, 0]));
+    for (let i = 0; i < 400; i++) {
+      world.drive(0, 0, DT);
+      if (!turnedOf(world.bodies.find(body => turnedOf(body))!)!.lean) expect(inside(world, 'dalle')).toBe(false);
+    }
+    expect(world.player[1]).toBeLessThan(0.6);
+    run(world, 3, 1);
+    run(world, 3);
+    expect(angle(world, 'dalle', 0)).toBeCloseTo(-80, 3);
+  });
+
+  it('une bascule qui descend sur R-01 s’arrête au lieu de l’écraser', () => {
+    const world = new World(room([solid('dalle', [0, 1, 0], [2, 0.1, 3])], [clip('penche', [keys('dalle', [40, 0, 0])])], [0, 0, 1.2]));
+    run(world, 3);
+    expect(inside(world, 'dalle')).toBe(false);
+    expect(world.player[1]).toBeCloseTo(0, 6);
+    expect(angle(world, 'dalle', 0)).toBeLessThan(39);
+  });
+});
+
+describe('les caisses et un solide qui tourne', () => {
+  const blade = solid('pale', [0, 0.4, 0], [4, 0.6, 0.2]);
+  const turning = clip('pales', [spin('pale', 'y', 60)], { loop: 'loop', duration: 6 });
+  it('une caisse est poussée hors du chemin, la pale ne s’arrête pas', () => {
+    const world = new World(room([blade, crate('caisse', [0, 0.2, 1.2])], [turning], [5, 0, 5]));
+    let still = 0, last = NaN;
+    for (let i = 0; i < 400; i++) {
+      world.drive(0, 0, DT);
+      expect(caught(world, 'pale', 'caisse')).toBe(false);
+      if (angle(world, 'pale') === last) still++;
+      last = angle(world, 'pale');
+    }
+    expect(still).toBeLessThan(3);
+    const [x, y, z] = at(world, 'caisse');
+    expect(Math.hypot(x, z)).toBeGreaterThan(1.7);
+    expect(y).toBeCloseTo(0.2, 6);
+  });
+
+  it('une caisse coincée contre un mur l’arrête, et il repart une fois dégagée', () => {
+    const wall = solid('mur', [-1.3, 0.5, 1.4], [0.2, 1, 3]);
+    const world = new World(room([blade, wall, crate('caisse', [-0.9, 0.2, 1.2])], [clip('pales', [spin('pale', 'y', -60)], { loop: 'loop', duration: 6 })], [5, 0, 5]));
+    run(world, 6);
+    const stopped = angle(world, 'pale');
+    run(world, 1);
+    expect(angle(world, 'pale')).toBe(stopped);
+    expect(caught(world, 'pale', 'caisse')).toBe(false);
+  });
+
+  it('une caisse poussée vers R-01 s’arrête contre lui', () => {
+    const world = new World(room([blade, crate('caisse', [1.2, 0.2, -0.6])], [turning], [0.6, 0, -1.4]));
+    for (let i = 0; i < 300; i++) {
+      world.drive(0, 0, DT);
+      const [x, , z] = at(world, 'caisse');
+      expect(caught(world, 'pale', 'caisse')).toBe(false);
+      expect(Math.max(Math.abs(x - world.player[0]), Math.abs(z - world.player[2]))).toBeGreaterThan(world.size.radius);
+    }
+  });
+
+  it('un plateau emporte la pile posée dessus, qui tourne avec lui', () => {
+    const plate = solid('plateau', [0, 0.15, 0], [3, 0.3, 1.2]);
+    const world = new World(room([plate, crate('bas', [1, 0.5, 0]), crate('haut', [1.05, 0.9, 0])], [clip('tourne', [keys('plateau', [0, 90, 0])])], [5, 0, 5]));
+    run(world, 1.5);
+    expect(at(world, 'bas').map(value => Math.round(value * 1000) / 1000 + 0)).toEqual([0, 0.5, -1]);
+    expect(at(world, 'haut').map(value => Math.round(value * 1000) / 1000 + 0)).toEqual([0, 0.9, -1.05]);
+    expect(yawOf(world, 'bas')).toBeCloseTo(Math.PI / 2, 6);
+  });
+
+  it('une dalle qui penche monte sa caisse, qui glisse quand elle le peut', () => {
+    const lift = clip('leve', [keys('dalle', [-30, 0, 0], { pivot: [0, 0, -1.5] })]);
+    const slab = solid('dalle', [0, 0.45, 0], [2, 0.1, 3]);
+    const stays = new World(room([slab, crate('caisse', [0, 0.7, 0.8])], [lift], [5, 0, 5]));
+    run(stays, 3);
+    expect(at(stays, 'caisse')[1]).toBeGreaterThan(1.5);
+    const slides = new World(room([slab, crate('caisse', [0, 0.7, 0.8], { physics: { mass: 10, material: 'ice', gravity: true, slide: true } })], [lift], [5, 0, 5]));
+    for (let i = 0; i < 200; i++) { slides.drive(0, 0, DT); expect(caught(slides, 'dalle', 'caisse')).toBe(false); }
+    expect(at(slides, 'caisse')[2]).toBeLessThan(-1);
+  });
+
+  it('une barrière qui descend sur une caisse s’arrête dessus sans l’éjecter', () => {
+    const bar = solid('barriere', [0, 1.2, 2], [3, 0.12, 0.1]);
+    const world = new World(room([bar, crate('caisse', [1, 0.2, 2])], [clip('baisse', [keys('barriere', [0, 0, -40], { pivot: [-1.5, 0, 0] })])], [5, 0, 5]));
+    run(world, 3);
+    expect(at(world, 'caisse')).toEqual([1, 0.2, 2]);
+    expect(caught(world, 'barriere', 'caisse')).toBe(false);
+    expect(angle(world, 'barriere', 2)).toBeGreaterThan(-39);
+  });
+
+  it('R-01, des caisses, une pale et une bascule ensemble : personne dans personne, personne sous le sol', () => {
+    const seesaw = solid('bascule', [3, 0.5, 0], [1.2, 0.1, 3]);
+    const rock = clip('balance', [{ ...keys('bascule', [0, 0, 0]), keys: [{ t: 0, v: [-18, 0, 0] }, { t: 2, v: [18, 0, 0] }] }], { loop: 'ping-pong', duration: 2 });
+    const world = new World(room([blade, seesaw, crate('a', [0, 0.2, 1.2]), crate('b', [0.8, 0.2, 1.7]), crate('c', [3, 0.8, 0.2])], [turning, rock], [1.5, 0, 3]));
+    for (let i = 0; i < 2400; i++) {
+      world.drive(i % 170 < 120 ? 1 : -1, (i % 97) / 48 - 1, DT);
+      expect(inside(world, 'pale')).toBe(false);
+      expect(world.player[1]).toBeGreaterThan(-1e-6);
+      for (const id of ['a', 'b', 'c']) {
+        expect(caught(world, 'pale', id) || caught(world, 'bascule', id), `${id} au pas ${i}`).toBe(false);
+        expect(at(world, id)[1]).toBeGreaterThan(0.199);
+      }
+    }
+  });
+
+  it('la sauvegarde reprend au milieu d’une poussée', () => {
+    const data = room([blade, crate('caisse', [0, 0.2, 1.2])], [turning], [5, 0, 5]);
+    const world = new World(data);
+    run(world, 1.6);
+    const again = World.restore(data, JSON.parse(JSON.stringify(world.snapshot())))!;
+    run(world, 2); run(again, 2);
+    expect(again.snapshot().blocks).toEqual(world.snapshot().blocks);
   });
 });
 

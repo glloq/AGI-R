@@ -1,6 +1,6 @@
 import { MESH_ASSET_LIMITS, dependencyCycle, dependents, type MeshAsset } from '../../content/mesh-asset';
 import { copyAsset } from '../../content/mesh-asset-edit';
-import { MODEL_LIMITS, modelIdOf } from '../../content/model-manifest';
+import { MODEL_LIMITS, modelIdOf, type ModelManifest } from '../../content/model-manifest';
 import type { StoredAsset } from '../../loading/mesh-asset-store';
 import { preparePictures } from './pictures';
 
@@ -122,14 +122,21 @@ export async function exportForBlender(asset: MeshAsset) {
 }
 
 /** A GLB (Blender, another tool, a published model) as an editable asset with a new id. */
-export async function importGlb(bytes: ArrayBuffer, name: string) {
+/** `known`: the manifest of the model it comes from, whose settings of the animations are kept. */
+export async function importGlb(bytes: ArrayBuffer, name: string, known?: ModelManifest) {
   const [{ editableFromGlb }, { pictureKeeper }] = await Promise.all([import('../../rendering/mesh-asset/glb'), import('./imported-pictures')]);
   const label = name.replace(/\.glb$/i, '').slice(0, 40) || 'Modèle';
   const result = await editableFromGlb(bytes, label, newAssetId(), nowIso(), pictureKeeper);
   // A file carrying a Meshs source keeps its content but becomes a new asset (never overwrites
   // the original by surprise): an explicit copy.
   if (result.exact) return { ...result, asset: copyAsset(result.asset, newAssetId(), nowIso(), 'copy') };
-  return result;
+  const { skin } = result.asset;
+  if (!skin || !known) return result;
+  const clips = skin.clips.map(clip => {
+    const set = known.clips.find(item => item.name === clip.name);
+    return set ? { ...clip, input: set.input, ...(set.positions ? { positions: set.positions } : {}) } : clip;
+  });
+  return { ...result, asset: { ...result.asset, skin: { ...skin, clips } } };
 }
 
 export function download(name: string, bytes: Uint8Array, type: string) {
