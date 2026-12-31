@@ -291,12 +291,16 @@ test('la vue 3D agrandie sélectionne une porte sans la modifier et restaure les
   await preview.getByRole('button', { name: 'Agrandir la vue 3D' }).click();
   await preview.getByRole('button', { name: 'Cadrer' }).click();
   let anchor = '';
+  // Each reading waits for a place written after it was asked for: on a loaded runner the former one,
+  // before « Cadrer », stays longer than the interval and passed for a settled view.
   await expect.poll(async () => {
+    await canvas.evaluate(el => { delete (el as HTMLCanvasElement).dataset.editAnchor; });
+    await expect(canvas).toHaveAttribute('data-edit-anchor', /^-?\d+,-?\d+$/);
     const next = await canvas.getAttribute('data-edit-anchor') ?? '';
     const stable = next === anchor && /^\d+,\d+$/.test(next);
     anchor = next;
     return stable;
-  }, { intervals: [700], timeout: 15000 }).toBe(true);
+  }, { intervals: [700], timeout: 30_000 }).toBe(true);
   await selectEntity(page, '');
   await expect(page.locator('.studio-right [data-logic-summary]')).toBeHidden();
   const [x, y] = anchor.split(',').map(Number) as [number, number];
