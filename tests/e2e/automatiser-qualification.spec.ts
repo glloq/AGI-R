@@ -127,7 +127,7 @@ test('Mixte suit le rôle de la sélection, efface les filtres et crée une réa
   await expect(role).toHaveValue('');
   await expect(mixed.getByRole('searchbox')).toBeFocused();
   await mixed.locator('[data-mixed-create="when"]').click();
-  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Quand Interrupteur du sas');
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/quand on actionne Interrupteur du sas$/i);
   await page.locator('[data-edit-undo]').click();
   await expect(cards).toHaveCount(13);
 });

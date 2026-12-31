@@ -130,7 +130,7 @@ Retour de greg le 2026-12-28 : un message disait encore de régler une pièce da
 - **Animer** : un personnage choisi a un lien « Ses mouvements dans Personnages › ». Dans « Logique », ce qui joue une animation sur un trajet mène à Construire, et à la place d'un mouvement mène à Personnages (les deux menaient à Orchestrer).
 - **« À vérifier »** : une animation jouée sur un trajet, au repos ou à la place d'un mouvement (« Vaincu », « En panne »…) n'est plus dite « lancée par rien » (`level-logic.ts` lit aussi `clipStarters`).
 - **Adresses** : `atelier=orchestrer` et `atelier=zia` ouvrent ces ateliers. `automatiser` et `terminaux` marchent encore.
-- **Reste** : « Avec R-01 » et le caractère du slime se règlent dans Construire et dans Personnages (même code, même donnée). « Modes du robot » reste à dire « formes » partout à la fois.
+- **Reste** : le caractère du slime se règle dans Construire et dans Personnages (même code, même donnée) ; « Avec R-01 » est réuni par CHOIX-30. « Modes du robot » reste à dire « formes » partout à la fois.
 - **Tests** : `tests/level-logic.test.ts`, `tests/e2e/coherence-personnages.spec.ts`.
 
 ## NOUVEL-AUTEUR : un petit niveau refait de zéro, dans tous les onglets
@@ -144,5 +144,16 @@ Le 2026-12-30, un niveau de deux pièces a été fait et joué jusqu'à « Nivea
 - **Sons** : la fiche d'un haut-parleur qui a une musique commence par la musique. « Évolue avec le joueur » a un bouton vers les objectifs du niveau. « Musique de fond » ne laisse plus croire qu'il faut un fichier .mid.
 - **Réglages du niveau › Objectifs** : « Ajouter une étape » prend un objet pas encore suivi, et la place avant la fin du niveau.
 - **Animer** : deux aides parlaient encore du « panneau du bas ». Inspecteur : un personnage est dit « Personnage », pas « Décor du kit ».
-- **Reste, au choix de greg** : « Meubler » ne change ni le nom ni les sols et murs de la pièce ; « Avec R-01 » se règle dans Construire et dans Personnages.
+- **Reste, au choix de greg** : « Meubler » ne change ni le nom ni les sols et murs de la pièce.
 - **Tests** : `tests/e2e/nouvel-auteur.spec.ts`, `room-recovery.spec.ts`, `sons-musique.spec.ts`, `zia-ux.spec.ts`, `tests/liens-39.test.ts`, `tests/reaction-words.test.ts`.
+
+## CHOIX-30 : cinq améliorations choisies par greg
+
+Choisies le 2026-12-30 dans la liste des améliorations de la création de niveau.
+
+- **Orchestrer** : une réaction porte le nom de sa phrase (« Ouvrir Porte quand on actionne Bouton »), qui suit la phrase tant que l'auteur n'a pas écrit de nom (`content/reaction-names.ts`). Dans la liste, un nom qui répéterait la phrase n'est pas affiché. « Nouvelle réaction », « Quand Bouton » et « Commander Porte » des niveaux plus anciens deviennent la phrase à la première modification.
+- **Animer** : sans objet choisi, l'atelier s'ouvre sur l'arborescence et « Comportements ». Choisir une animation montre sa timeline. Avec un objet choisi, il s'ouvre sur les animations, comme avant.
+- **Objectifs** : une étape se lit « Réussie quand [Porte] [est ouverte] ». Les nombres ont leur unité (cran, degrés, %). Les mémoires sont proposées. Une fin de niveau que rien ne verrouille n'est plus proposée, car elle ne donne jamais de signal ; si une étape l'observe déjà, sa fiche le dit.
+- **Fin du niveau** : case « Visible en jeu (une cible verte au sol) », décochée par défaut (`mark` de la sortie, champ facultatif). Même matériau que le point de reprise (`rendering/floor-markers.ts`).
+- **« Avec R-01 »** : réglé dans Personnages seulement. Construire dit en une ligne ce qu'il en est et y mène. Les réglages propres à CLERK et à Z-PET (code, refus, distance…) restent dans leur fiche de Construire.
+- **Tests** : `tests/e2e/choix-30.spec.ts`, `animer-quadrupede.spec.ts`, `tests/reaction-names.test.ts`, `tests/walk-exit.test.ts`.

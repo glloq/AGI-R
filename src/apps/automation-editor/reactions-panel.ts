@@ -3,7 +3,7 @@ import { CLERK_GESTURES } from '../../content/clerk-gestures';
 import { carriable, carryPlaces, placeWords } from '../../content/couriers';
 import { releaseApproach } from '../../content/approach-door';
 import { lockedExitsText } from '../../content/exit-lock';
-import { followObjectName } from '../../content/reaction-names';
+import { followSentence, sentenceName } from '../../content/reaction-names';
 import { roomAtPoint } from '../../content/floor-plan';
 import { zoneWatching } from '../../content/zone-room';
 import { choicePicker, type PickGroup, type PickItem, type PickOption } from './choice-picker';
@@ -431,7 +431,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
   }
   function changeReaction(change: (reaction: Reaction) => Reaction, what = 'Réaction modifiée (Ctrl+Z pour revenir).') {
     if (!draft || !room || !editing()) return;
-    draft = followObjectName(draft, change(draft), room.entities);
+    draft = followSentence(room, draft, change(draft));
     const id = draft.id;
     // BLOCS-1: a call keeps only what its block still asks for.
     const candidate: Room = { ...room, reactions: [...settledCalls(reactions().map(item => (item.id === id ? draft! : item)))] };
@@ -533,9 +533,10 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const free = objects().filter(item => item.id !== picked?.id && objectActions(room!, item).length);
     const target = free.find(item => !own.has(item.id) && !(picked?.assembly && item.assembly === picked.assembly)) ?? free[0];
     const first: Step = chosen?.step ?? ((how === 'do' && commands?.make()) || (target && objectActions(room, target)[0]?.make()) || { do: 'wait', seconds: 1 });
-    const name = picked ? (how === 'do' ? `Commander ${picked.label}` : `Quand ${picked.label}`) : 'Nouvelle réaction';
-    const id = freshId(name, roomIds(room));
-    const reaction: Reaction = { id, label: name.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
+    // CHOIX-30: named after its sentence, which it follows until the author writes a name.
+    const label = sentenceName(room, { when: [when], do: [first] });
+    const id = freshId(label, roomIds(room));
+    const reaction: Reaction = { id, label, when: [when], do: [first], rerun: 'ignore' };
     if (!chosen?.step && isPlaceholder(first)) placeholders.add(id);
     insertReaction(reaction);
   }
@@ -553,7 +554,7 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const { id } = memory;
     if (save({ ...room, memories: [...memories(), memory] }, 'Mémoire créée : un compteur de 0 à 9. Changez sa sorte et son nom dans la fiche.')) choose({ kind: 'memory', id });
   }
-  /** A reaction started by a memory: « Quand « Appuis » atteint 3… ». */
+  /** A reaction started by a memory: « … quand Appuis atteint 3 ». */
   function reactionOnMemory(memory: Memory) {
     if (!room || !editing()) return;
     if (reactions().length >= REACTION_LIMITS.reactions) return host.report(`Un niveau compte au plus ${REACTION_LIMITS.reactions} réactions.`);
@@ -561,8 +562,9 @@ export function mountReactionsPanel(root: HTMLElement, host: ReactionsPanelHost,
     const when = triggers[triggers.length > 1 ? 1 : 0]![2]();
     const target = objects().find(item => objectActions(room!, item).length);
     const first: Step = (target && objectActions(room, target)[0]?.make()) ?? { do: 'wait', seconds: 1 };
-    const id = freshId(`quand-${memory.label}`, roomIds(room));
-    const reaction: Reaction = { id, label: `Quand ${memory.label}`.slice(0, 80), when: [when], do: [first], rerun: 'ignore' };
+    const label = sentenceName(room, { when: [when], do: [first] });
+    const id = freshId(label, roomIds(room));
+    const reaction: Reaction = { id, label, when: [when], do: [first], rerun: 'ignore' };
     if (save({ ...room, reactions: [...reactions(), reaction] }, `Réaction « ${reaction.label} » créée.`)) choose({ kind: 'reaction', id });
   }
   /** GROUPES-1 (docs/215): a group of the objects of an action, or of the one selected in the view. */

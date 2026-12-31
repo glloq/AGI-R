@@ -2,7 +2,7 @@ import type { Entity } from './room';
 
 /**
  * The point « Fin du niveau » (FIN-1, docs/183): an exit taken by driving onto it, with no model of
- * its own. The game never draws it; an exit of an older level keeps its hatch.
+ * its own. The game draws at most its mark on the floor, when the author asks for it; an exit of an older level keeps its hatch.
  */
 export const isLevelEnd = (entity: Pick<Entity, 'mechanism' | 'model' | 'importedModel'>) =>
   entity.mechanism?.type === 'exit' && entity.mechanism.walk === true && !entity.model && !entity.importedModel;

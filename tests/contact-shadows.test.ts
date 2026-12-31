@@ -120,6 +120,8 @@ test('en jeu, ce qui reste en place garde son ombre : mécanismes fixes oui, obj
   expect(staysPut(at('mounted', { mount: 'slider' }))).toBe(false);
   // A trigger volume is never drawn: no shadow, in play or in the editor.
   expect(contactPatches([...shell, at('zone', { solid: false, mechanism: { type: 'zone' } } as Partial<Entity>)], entity => entity.id === 'zone')).toHaveLength(0);
+  // Nor the end of the level, invisible or marked on its floor (CHOIX-30).
+  expect(contactPatches([...shell, at('fin', { solid: false, mechanism: { type: 'exit', locked: false, walk: true } } as Partial<Entity>)], entity => entity.id === 'fin')).toHaveLength(0);
 });
 
 test('chaque modèle du kit donne une empreinte au sol dans sa boîte', () => {

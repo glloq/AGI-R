@@ -3,6 +3,7 @@ import type { Entity } from '../content/room';
 import { kitAssetFor } from '../content/asset-kit';
 import { collisionBodies } from '../content/collision-bodies';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
+import { unseenVolume } from '../content/unseen-volumes';
 import { kitFootprint, type FootprintPart } from './kit/footprint';
 
 /**
@@ -139,9 +140,10 @@ export function bodyStrips(entities: readonly Entity[]) {
 }
 
 /** Whether an entity can have a contact shadow at all: not a print, a slope, a slab nor a speck. */
-function shadesGround({ mechanism, structure, shape, size: [w, h, d] }: Entity) {
+function shadesGround(entity: Entity) {
+  const { mechanism, structure, shape, size: [w, h, d] } = entity;
   // A lintel spans its doorway between the walls: no shadow on the door under it (greg, RENDU-1b).
-  return !NO_PATCH.has(mechanism?.type ?? '') && structure !== 'lintel' && shape !== 'ramp' && shape !== 'stairs' && shape !== 'curve'
+  return !NO_PATCH.has(mechanism?.type ?? '') && !unseenVolume(entity) && structure !== 'lintel' && shape !== 'ramp' && shape !== 'stairs' && shape !== 'curve'
     && w * d <= MAX_AREA && h >= 0.03 && Math.min(w, d) >= 0.02;
 }
 

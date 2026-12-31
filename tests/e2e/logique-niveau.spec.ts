@@ -236,12 +236,12 @@ test('clic droit dans la vue : « Le commander… » et « Ce qui le commande »
   await expect(menu.locator('[data-view-menu-item]')).toHaveText(['Le commander…', 'Ce qui le commande, ce qu’il déclenche']);
   await menu.locator('[data-view-menu-item="do"]').click();
   await expect(menu).toBeHidden();
-  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue('Commander Porte libre');
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/^Ouvrir Porte libre quand /);
   // « Ce qui le commande » : « Logique du niveau », filtrée sur la porte.
   await page.mouse.click(point.x, point.y, { button: 'right' });
   await menu.locator('[data-view-menu-item="logic"]').click();
   await expect(page.locator('[data-logic-index]')).toBeVisible();
-  await expect(page.locator('[data-logic-summary]')).toContainText('Commander Porte libre');
+  await expect(page.locator('[data-logic-summary]')).toContainText('Ouvrir Porte libre quand ');
   // Un glisser du bouton droit tourne la caméra, sans menu.
   await page.mouse.move(point.x, point.y);
   await page.mouse.down({ button: 'right' });

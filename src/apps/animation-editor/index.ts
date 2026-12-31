@@ -1269,7 +1269,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
   function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
 
-  function openClip(id: string | undefined) {
+  /** The mode opened on the behaviours for an object to choose (CHOIX-30): an animation chosen instead shows its timeline. */
+  let awaiting = false;
+  function openClip(id: string | undefined, stay = false) {
+    if (awaiting && !stay && id !== undefined) { awaiting = false; prefs.tab = 'timeline'; }
     if (findClip(room()?.animations, id)) robotPane.gestures.open(undefined);
     setLive(false);
     if (preview?.running) preview.pause();
@@ -1894,6 +1897,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function showTab(tab: Tab) {
     // Its stop button leaves with the pane: so does the run.
     if (tab !== 'cycle') setLive(false);
+    awaiting = false;
     prefs.tab = tab;
     if (dockFolded()) setCollapsed(false);
     savePrefs();
@@ -2069,10 +2073,14 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         if (front) session.orbit = { ...session.orbit, yaw: frontYaw(front) + 0.6 };
       }
       // … or on the cycles, when machines or vehicles already move by themselves (LOGIQUE-1).
+      const chosen = selected().length > 0;
       if (!as && !opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
+      // CHOIX-30: opened for the first time with no object chosen: what is offered is for the object to choose.
+      else if (!as && !chosen && clipId === undefined) { prefs.tab = 'behaviours'; awaiting = true; }
       shownRoom = undefined;
       wasEditing = undefined;
-      if (!as) leftTab.click();
+      // CHOIX-30: an animation starts from an object: the list of objects first, the animations beside it.
+      if (!as) (chosen ? leftTab : host.querySelector<HTMLButtonElement>('[data-left-tab="tree"]') ?? leftTab).click();
       // Very narrow window: the library folds so the view keeps some width. Its edge button
       // brings it back; the user's own choice of panels is not rewritten.
       foldedLibrary = !as && window.innerWidth < 1100 && !shell.hasAttribute('data-hide-left');
@@ -2083,14 +2091,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       fitTimeline();
       if (as) return tell(clip() || as.subject === undefined ? '' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
       tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
-        : 'Mode « Animer » : à gauche, créez une animation par usage (+) ; ou sélectionnez un objet et choisissez un comportement.');
+        : chosen ? 'Mode « Animer » : choisissez un comportement pour cet objet, ou créez une animation à gauche (+).'
+          : 'Mode « Animer » : choisissez l’objet à animer, à gauche ou dans la vue. « Comportements » montre ce qu’il peut faire. R-01, une caméra : onglet « Animations ».');
       return;
     }
     if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
     foldedLibrary = false;
     robotPane.rest();
     cancelRecording();
-    on = false;
+    on = awaiting = false;
     forgetLive();
     clearInterval(poll);
     poll = 0;
@@ -2210,6 +2219,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (id.startsWith('~c')) { openCycle(id.slice(2)); return; }
       if (id.startsWith('~p')) {
         routeOpen = id.slice(2);
+        leftTab.click();
         render();
         return;
       }

@@ -119,6 +119,9 @@ function workOf(entity: Entity, world: World, life?: Life): RigWork | undefined 
 /** A hole into the dark (lot P-3) and a checkpoint (lot P-3b) are drawn in play too, on the floor. */
 const pitOf = (entity: Entity) => entity.mechanism?.type === 'zone' && entity.mechanism.pit === true;
 const markedOnFloor = (entity: Entity) => entity.mechanism?.type === 'zone' && (entity.mechanism.pit === true || entity.mechanism.checkpoint === true);
+/** The end of the level its author made visible (CHOIX-30). */
+const markedEnd = (entity: Entity) => entity.mechanism?.type === 'exit' && entity.mechanism.mark === true && isLevelEnd(entity);
+const neverDrawn = (entity: Entity) => unseenVolume(entity) && !markedEnd(entity);
 /** Entities laid on an outlined object they are attached to (lot RENDU-1): their foot takes no ink. */
 function footless(entities: readonly Entity[]) {
   const byId = new Map(entities.map(entity => [entity.id, entity]));
@@ -1278,7 +1281,7 @@ export class View {
       const { entity, object } = item;
       // Edit mode shows the document: every entity (hidden markings too) at its authored place.
       // A piece being tried (« Essayer ») stays shown even where the view cuts its wall away.
-      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) && (!this.live || (!unseenVolume(entity) && world.visible(entity))) : !unseenVolume(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
+      object.visible = (this.editable ? !this.hiddenIds.has(entity.id) && (!this.cutIds.has(entity.id) || this.trials.has(entity.id)) && (!this.live || (!neverDrawn(entity) && world.visible(entity))) : !neverDrawn(entity) && world.visible(entity) && !this.shutIn(world, entity.id)) && item.shown !== false;
       // An animated visual is where its animation puts it (an entity being dragged in the editor comes first).
       let [x, y, z] = this.still ? item.place ?? entity.position : item.slime ? slimePlace(entity.position, world.position(entity), item.place) : item.place ?? world.position(entity);
       const dragged = this.editable ? this.previews.get(entity.id) : undefined;
@@ -2018,7 +2021,7 @@ export class View {
   censusRoots() {
     return {
       entities: [...this.dynamic, ...this.packed]
-        .filter(item => !unseenVolume(item.entity) && drawnInPlay(item.entity))
+        .filter(item => !neverDrawn(item.entity) && drawnInPlay(item.entity))
         .map(item => ({ id: item.entity.id, object: item.object })),
       global: [
         { id: 'robot', label: 'Robot R-01', object: this.robot as T.Object3D },
@@ -2523,7 +2526,7 @@ export class View {
       return false;
     }
     this.bindingDirty = true;
-    if (markedOnFloor(entity)) {
+    if (markedOnFloor(entity) || (!this.editable && markedEnd(entity))) {
       // A hole into the dark (lot P-3) or a checkpoint (lot P-3b): drawn on the floor, in play too.
       const marker = pitOf(entity) ? pitMarker(entity, this.editable) : checkpointMarker(entity, this.editable);
       this.zoneResources.push(...marker.resources);
@@ -2562,6 +2565,12 @@ export class View {
         const flag = new T.BufferGeometry().setFromPoints([[0, foot, 0], [0, foot + 0.9, 0], [0, foot + 0.9, 0], [0.32, foot + 0.77, 0], [0.32, foot + 0.77, 0], [0, foot + 0.64, 0]].map(point => new T.Vector3(...point)));
         this.zoneResources.push(flag);
         zone.add(new T.LineSegments(flag, line));
+        if (markedEnd(entity)) {
+          const marker = checkpointMarker(entity, false);
+          this.zoneResources.push(...marker.resources);
+          marker.object.position.set(0, 0, 0);
+          zone.add(marker.object);
+        }
       }
       zone.position.set(...entity.position);
       this.dynamic.push({ entity, object: zone });

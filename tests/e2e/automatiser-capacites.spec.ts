@@ -20,7 +20,7 @@ test('capacités · un clic sur ce que l’objet signale ou sait faire crée la 
   const rows = page.locator('[data-rx-list] [data-rx-reaction]');
   const label = page.locator('[data-key="label"]').first();
   await panel.locator('[data-ability-when="activated"]').click();
-  await expect(label).toHaveValue('Quand Interrupteur du sas');
+  await expect(label).toHaveValue(/quand on actionne Interrupteur du sas$/i);
   await expect(page.locator('[data-rx-trigger]').first()).toBeVisible();
   const after = await rows.count();
   expect(after).toBeGreaterThan(0);
@@ -30,7 +30,7 @@ test('capacités · un clic sur ce que l’objet signale ou sait faire crée la 
   const action = panel.locator('[data-ability-do]').first();
   await expect(action).toBeVisible();
   await action.click();
-  await expect(label).toHaveValue('Commander Porte libre');
+  await expect(label).toHaveValue(/^\S+ Porte libre quand /);
   // Les départs sans objet restent proposés.
   await expect(panel.locator('[data-ability-general="level-starts"]')).toBeVisible();
 });

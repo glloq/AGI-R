@@ -24,6 +24,9 @@
 .level-by button { padding: 1px 6px; font-size: .85rem; }
 .level-row { margin: 8px 0; border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px 10px; }
 .level-row legend { font-size: .8rem; color: var(--muted); }
+.level-goal { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 6px 0 8px; }
+.level-goal > select { flex: 1 1 9rem; min-width: 0; }
+.level-goal > input { flex: 0 1 6rem; min-width: 0; }
 .level-console-sample { display: inline-block; margin: 4px 0 8px; }
 .level-table { border-collapse: collapse; width: 100%; }
 .level-table th, .level-table td { text-align: left; padding: 4px 8px; border-bottom: 1px solid var(--line); }

@@ -36,6 +36,7 @@ test('cinématique : prendre la caméra, la déplacer, la piloter et lui faire v
   };
 
   // The new cinematic has its own camera, already taken, and its picture in the corner.
+  await page.locator('[data-left-tab="animations"]').click();
   await page.locator('[data-anim-new-usage="cinematic"]').click();
   await expect(page.locator('[data-camera="hold"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(canvas).toHaveAttribute('data-edit-gizmo', /^move/);
