@@ -213,3 +213,17 @@ test('Lab : un bouton qu’aucune forme permise ne presse est signalé', () => {
   expect(said(['humanoid'], true)[0]).toMatch(/camisole/);
   expect(said(['tall'], true)).toEqual([]);
 });
+
+test('un interrupteur posé sur un socle plus haut que les yeux répond jusqu’au contact, pas derrière un mur', () => {
+  const block = { id: 'socle', label: 'Socle', color: '#888888', solid: true, position: [0, 0.2, 0], size: [0.4, 0.4, 0.4] };
+  const top = button(0.445, { size: [0.22, 0.09, 0.22] });
+  const wall = { id: 'mur', label: 'Mur', color: '#888888', solid: true, position: [0, 0.5, 0.25], size: [1, 1, 0.05] };
+  const offered = (z: number, things: readonly object[]) => {
+    const world = new World(room([block, top, ...things]));
+    world.body.mode = 'tall';
+    world.player[2] = z;
+    return world.interactables().some(entity => entity.id === 'bouton');
+  };
+  for (const z of [0.47, 0.45, 0.43, 0.41]) expect(offered(z, []), `à ${z} m`).toBe(true);
+  expect(offered(0.45, [wall])).toBe(false);
+});

@@ -5358,8 +5358,11 @@ export class World {
       // CLERK answers whoever stands before its counter, wide as it is (CLERK-2).
       if (entity.mechanism?.type === 'z-pet' && !this.zPets.receives(entity.id)) continue;
       if (entity.mechanism?.type === 'clerk' ? !this.clerks.receives(entity.id) : hand ? !this.handsOn(entity, hand) : distance > (interactive ? this.size.reach : INSPECT_RANGE)) continue;
-      // A control is reached by the arm (robot layer), a plaque is read by sight (light).
-      if (this.obstruction(eye, point, 0, entity.id, interactive ? 'robot' : 'opaque') < 1) continue;
+      // A control is reached by the arm (robot layer), a plaque is read by sight (light). The hand also comes
+      // over the edge of what carries the control, higher than the eyes: a switch on its post.
+      const layer = interactive ? 'robot' : 'opaque';
+      if (this.obstruction(eye, point, 0, entity.id, layer) < 1 &&
+        !(hand && point[1] > eye[1] && this.obstruction([eye[0], point[1], eye[2]], point, 0, entity.id, layer) >= 1)) continue;
       // A locked exit has nothing to offer E: a control beside it comes first (LIENS-33, docs/140).
       found.push({ entity, distance, control: interactive && (entity.mechanism?.type !== 'exit' || this.canExit(entity)), order });
     }
