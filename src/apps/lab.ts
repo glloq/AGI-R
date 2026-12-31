@@ -486,6 +486,11 @@ export function mount(host: HTMLElement) {
           if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
         }
       }
+      // Nor the editable sources of its models: only Meshs reads them (docs/225).
+      if (game && stored.length) {
+        const { withoutAuthorSource } = await import('../content/model-source');
+        for (const [index, model] of stored.entries()) stored[index] = { ...model, bytes: withoutAuthorSource(model.bytes) };
+      }
       // A level alone carries the notice to AIs at its head (q. 770): the game's ZIP has AI_README.md.
       const file = levelFile(withAiNotice(room), images, stored, shipped);
       // Resources travel in the binary `.agir` (ADR 0100); a room alone stays a readable `.json`.

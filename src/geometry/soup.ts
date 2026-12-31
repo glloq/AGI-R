@@ -18,6 +18,10 @@ export interface Soup {
   readonly colorSize?: number;
   /** UV per vertex. */
   readonly uvs?: ArrayLike<number>;
+  /** Normals of the file: a triangle they round is smooth. */
+  readonly normals?: ArrayLike<number>;
+  /** Mark per vertex: points of different marks are never welded (skeleton weights). */
+  readonly apart?: ArrayLike<number>;
   readonly material?: number;
   /** sRGB colour when the soup has no vertex colours. */
   readonly color?: number;
@@ -40,9 +44,11 @@ export function srgbColor(r: number, g: number, b: number) {
 export function fromSoups(soups: readonly Soup[], weld = 1e-5): EditableMesh {
   const positions: number[] = [];
   const faces: MeshFace[] = [];
+  const apart: number[] = [];
   for (const soup of soups) {
     const base = positions.length / 3;
     for (let i = 0; i < soup.positions.length; i++) positions.push(soup.positions[i]!);
+    if (soups.some(other => other.apart)) for (let i = 0; i < soup.positions.length / 3; i++) apart.push(soup.apart?.[i] ?? -1);
     const count = soup.indices ? soup.indices.length : soup.positions.length / 3;
     const size = soup.colorSize ?? 3;
     for (let t = 0; t + 2 < count; t += 3) {
@@ -55,11 +61,24 @@ export function fromSoups(soups: readonly Soup[], weld = 1e-5): EditableMesh {
         ...(color === undefined ? {} : { color }),
         ...(colors && colors.some(value => value !== colors[0]) ? { corners: colors } : {}),
         ...(uvs ? { uvs } : {}),
+        ...(soup.normals && rounded(soup.positions, soup.normals, corner) ? { smooth: true as const } : {}),
       });
     }
   }
-  const welded = mergeByDistance({ positions, faces, nextFace: faces.length }, weld).mesh;
+  const welded = mergeByDistance({ positions, faces, nextFace: faces.length }, weld, undefined, apart.length ? apart : undefined).mesh;
   return quadify(welded);
+}
+
+/** Whether a triangle's normals leave its plane (by more than about 2°): it was shaded smooth. */
+function rounded(positions: ArrayLike<number>, normals: ArrayLike<number>, corner: readonly number[]) {
+  const at = (v: number) => [positions[v * 3]!, positions[v * 3 + 1]!, positions[v * 3 + 2]!] as const;
+  const [a, b, c] = [at(corner[0]!), at(corner[1]!), at(corner[2]!)];
+  const u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]] as const;
+  const v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]] as const;
+  const n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]] as const;
+  const length = Math.hypot(...n);
+  if (!length) return false;
+  return corner.some(k => (n[0] * normals[k * 3]! + n[1] * normals[k * 3 + 1]! + n[2] * normals[k * 3 + 2]!) / length < 0.9994);
 }
 
 function sameAttributes(a: MeshFace, b: MeshFace) {

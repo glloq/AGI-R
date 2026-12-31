@@ -71,7 +71,7 @@ describe('GLB de Blender ouvert pour être modifié', () => {
     expect(asset.materials[0]!.emissive).toBeUndefined();
     // A screen drawn by its emission alone shows that image.
     expect(asset.materials[1]!.picture).toMatchObject({ kind: 'image' });
-    expect(warnings.join(' ')).toContain('relief (normal map), lumière (emission)');
+    expect(warnings.join(' ')).toContain('1 zone(s) avec leur relief. Images laissées de côté : lumière (emission).');
   });
 
   test('UV : V compté du bas, décalage, échelle et rotation du fichier appliqués', () => {
