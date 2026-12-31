@@ -46,15 +46,15 @@
 
 ## Mesure
 
-Hauteur de l'inspecteur à la première ouverture, 50 sortes d'objets de Complexe : **1 183 px en moyenne avant, 951 px après** (− 20 % ; 1 002 px après le premier passage). Rien ne déborde en largeur.
+Hauteur de l'inspecteur à la première ouverture, 50 sortes d'objets de Complexe : **1 183 px en moyenne avant, 948 px après** (− 20 % ; 1 002 px après le premier passage). Rien ne déborde en largeur.
 
 | Objet | Avant | Après |
 |---|---|---|
 | Robot chien | 2 777 px | 1 774 px |
 | R-01 (capsule de départ) | 2 416 px | 1 625 px |
 | CLERK | 2 127 px | 1 374 px |
-| Vidéoprojecteur des scores | 1 764 px | 1 369 px |
-| Porte du plan | 1 631 px | 1 102 px |
+| Vidéoprojecteur des scores | 1 764 px | 1 309 px |
+| Porte du plan | 1 631 px | 1 010 px |
 | Lampe du plan | 1 220 px | 851 px |
 | Machine de ligne | 1 667 px | 1 116 px |
 | Terminal | 1 323 px | 1 036 px |

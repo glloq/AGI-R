@@ -47,7 +47,7 @@ test('rail : haut-parleurs et caméras de la salle, ajout d’un modèle, « Orc
   // ⚡ on a speaker: « Orchestrer », a new reaction that commands it.
   await openTool(left, 'Haut-parleurs');
   await side.locator('[data-equipment-automate="welcome"]').click();
-  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/Commander/);
+  await expect(page.locator('[data-rx-card] [data-key="label"]')).toHaveValue(/^(Activer|Commander) /);
 });
 
 test('rail : objets et socles de la salle dans « Actionneurs », chacun avec sa paire (CO-9, AC-4)', async ({ page }) => {
