@@ -34,6 +34,7 @@ La masse n'est comptée que si la caisse en a une dans sa fiche.
 ## Ce qu'il fait
 
 - **Suivre** : il contourne murs, meubles et caisses, s'arrête à la distance voulue et repart quand R-01 s'éloigne. S'il ne trouve plus R-01, il repasse où R-01 est passé. Si R-01 vient sur lui, il recule pour ne pas l'enfermer.
+- **S'orienter** : il n'avance que droit devant lui, jamais de biais. À plus de 25° de son chemin, il tourne d'abord sur place ; à moins, il ralentit et prend le virage.
 - **Porter** : il se met à côté de la caisse, la fait monter sur lui, la porte, puis la pose droite. Après la livraison il reprend ce qu'il faisait : suivre R-01, son trajet ou sa place.
 - Une caisse portée reste une caisse du niveau. Posée sur une plaque, elle l'enfonce. Sur le robot, R-01 ne peut ni la pousser ni la prendre.
 - Endroit occupé ou inaccessible, caisse dans les bras de R-01 : il attend, le dit une fois (« ne peut pas aller où il doit ») et réessaie.

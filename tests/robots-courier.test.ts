@@ -48,6 +48,24 @@ describe('robot qui suit R-01', () => {
     run(walled, 14, ([x, , z]) => { if (Math.abs(x!) < 0.35) expect(z).toBeGreaterThan(1.2); });
     expect(away(walled)).toBeLessThan(1.7);
   });
+  it('le robot chien s’oriente avant d’avancer : jamais de biais, même quand R-01 tourne autour d’un pilier', () => {
+    for (const yaw of [0, 3]) for (const speed of [0.6, 1.5]) {
+      const world = make([box('chien', [-3, 0.275, 0], [0.4, 0.55, 0.75], { model: 'quadruped', yaw, courier: { start: 'follow', speed } }), box('pilier', [0, 1, 0], [0.6, 2, 0.6])]);
+      let before = [...place(world, 'chien')], moved = 0, worst = 0;
+      for (let tick = 0; tick < 900; tick++) {
+        world.player[0] = 2 * Math.cos(tick * 0.02); world.player[2] = 2 * Math.sin(tick * 0.02);
+        world.step(0, 0, 1 / 30);
+        const at = place(world, 'chien'), x = at[0] - before[0]!, z = at[2] - before[2]!, gone = Math.hypot(x, z);
+        before = [...at];
+        if (gone < 1e-4) continue;
+        const front = yaw * Math.PI / 2 + world.animation!.turn('chien');
+        moved += gone;
+        worst = Math.max(worst, Math.acos(Math.min(1, (x * Math.sin(front) + z * Math.cos(front)) / gone)));
+      }
+      expect(moved).toBeGreaterThan(6);
+      expect(worst * 180 / Math.PI).toBeLessThan(1);
+    }
+  });
   it('sans chemin, le dit, et suit de nouveau quand la voie est libre', () => {
     const world = make([robot({ start: 'follow', speed: 1 }), box('mur', [0, 1, 0], [0.2, 2, 6]), box('ouest', [-6.1, 1, 0], [0.2, 2, 6.4])], [2, 0, 0], journal);
     run(world, 6);
