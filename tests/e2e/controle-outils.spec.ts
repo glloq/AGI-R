@@ -74,3 +74,44 @@ test('Escaliers et trappes : l’étage manquant s’ajoute, chaque chose posée
   await sheet.locator('[data-room-hatch-remove]').click();
   await expect(view).toHaveAttribute('data-room-hatches', '');
 });
+
+test('Glisser une tuile à côté de son support : elle va au support le plus proche ; « Relier » part du sol', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=construire');
+  const view = page.locator('canvas[data-robot-model]');
+  await expect(view).toHaveAttribute('data-edit-selection', '');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  const [wall, near, open, far] = await screen(view, [[4.6, 1.1, 0.1], [2.6, 0, 1], [2.2, 0, 2], [6, 0, 3.6]]) as [[number, number], [number, number], [number, number], [number, number]];
+  const box = (await view.boundingBox())!;
+  const drag = (tile: Locator, [x, y]: readonly [number, number]) => tile.dragTo(view, { targetPosition: { x: x - box.x, y: y - box.y } });
+  const place = async () => (await page.locator('[data-edit-position]').evaluateAll(fields => fields.map(field => Number((field as HTMLInputElement).value)))) as [number, number, number];
+  // A cupboard let go over a wall stands on the floor, against that wall.
+  await openTool(left, 'furnishing');
+  await drag(left.locator('[data-equipment-model="prefab:dressed-cabinet"]'), wall);
+  await expect(page.locator('[data-edit-label]')).toHaveValue(/Armoire/);
+  const [cx, cy, cz] = await place();
+  expect(cy).toBeLessThan(1);
+  expect(Math.abs(cx - 4.6)).toBeLessThan(0.1);
+  expect(cz).toBeLessThan(0.6);
+  await drag(left.locator('[data-equipment-model="prefab:dressed-desk"]'), open);
+  await expect(page.locator('[data-edit-label]')).toHaveValue(/Bureau/);
+  await drag(left.locator('[data-equipment-model="prefab:dressed-server-rack"]'), far);
+  await expect(page.locator('[data-edit-label]')).toHaveValue(/Baie/);
+  // A poster of the game let go on the floor in front of a wall hangs on it.
+  await openTool(left, 'display');
+  await left.locator('[data-equipment-posters] > summary').click();
+  await drag(left.locator('[data-equipment-poster]').first(), near);
+  await expect(page.locator('[data-edit-label]')).toHaveValue(/Affiche/);
+  const [, py, pz] = await place();
+  expect(py).toBeGreaterThan(1);
+  expect(pz).toBeLessThan(0.2);
+  // « Relier », from the keyboard of the desk: the cable lies on the floor, not at desk height.
+  await openTool(left, 'cable');
+  await left.locator('[data-route-preset="cable-sol"], [data-catalog-route="cable:cable-sol"]').first().click();
+  await left.locator('[data-route-free="connect"]').click();
+  for (const [x, y] of await screen(view, [[2.2, 0.76, 2], [6, 1.5, 3.6]])) await page.mouse.click(x, y);
+  await expect(view).toHaveAttribute('data-tube-path', /;/);
+  const heights = (await view.getAttribute('data-tube-path'))!.split(';').map(point => Number(point.split(',')[1]));
+  expect(Math.max(...heights)).toBeLessThan(0.05);
+});

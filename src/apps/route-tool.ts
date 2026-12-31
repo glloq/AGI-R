@@ -2,7 +2,7 @@ import type { Entity, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { isWear, routesOf, type Route } from '../content/route-schema';
 import { LOW_WALL_PRESETS, PAINT_PRESETS, WEAR_PRESETS, presetOf, ROUTE_PRESETS, type ConnectRule, type GlowPreset, type MarkingPreset, type RouteAsset, type RoutePreset } from '../content/route-presets';
-import { connectMarking, connectTube, type ConnectBox, type ConnectRoom } from '../content/route-connect';
+import { connectMarking, connectTube, standingOn, type ConnectBox, type ConnectRoom } from '../content/route-connect';
 import { surfaceHit } from '../content/tube-route';
 import { avoidLeg, fieldOf, type Field } from '../content/floor-line-avoid';
 import { worldBox } from '../content/collision-bodies';
@@ -815,7 +815,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       return {
         items: [
           first ? `Départ : « ${first.label} ».` : 'Cliquez le premier objet (ou un mur).',
-          `Cliquez le second : le ${asset() === 'marking' ? 'marquage' : asset() === 'cable' ? 'câble' : asset() === 'pipe' ? 'tuyau' : asset() === 'barrier' ? presetFamily(chosenPreset) === 'low-wall' ? 'muret' : 'bordure' : 'balisage'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
+          `Cliquez le second : ${asset() === 'marking' ? 'le marquage' : asset() === 'cable' ? 'le câble' : asset() === 'pipe' ? 'le tuyau' : asset() === 'barrier' ? presetFamily(chosenPreset) === 'low-wall' ? 'le muret' : 'la bordure' : 'le balisage'} se pose ${RULE_TEXT(chosenPreset.rule)}.`,
           'Ajustez-le s’il le faut : glissez ses croix, ou changez ses réglages.',
         ],
         now: first ? 1 : 0,
@@ -1049,8 +1049,12 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   }
 
   /** « Relier deux objets »: the second click lays the route by the preset's rule. */
-  function connect(a: Entity, b: Entity): string | undefined {
+  function connect(from: Entity, to: Entity): string | undefined {
     const chosenPreset = preset();
+    // From the top of what is clicked, or else from the furniture it stands on.
+    const top = chosenPreset.asset !== 'marking' && (chosenPreset.rule.kind === 'top' || chosenPreset.rule.kind === 'ceiling');
+    const [a, b] = [from, to].map(item => (top ? item : standingOn(item, host.room()?.entities ?? []))) as [Entity, Entity];
+    if (a.id === b.id) return `« ${from.label} » et « ${to.label} » sont sur le même meuble : cliquez un objet plus loin.`;
     const boxA: ConnectBox = { position: a.position, size: a.size };
     const boxB: ConnectBox = { position: b.position, size: b.size };
     if (chosenPreset.asset === 'marking') {

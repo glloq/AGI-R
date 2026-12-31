@@ -8,12 +8,13 @@ import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
-import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
+import { aimEntity, placeBeside, placeOn, surfaceHit, type SurfaceHit } from '../runtime/placement';
 import { lengthened } from '../content/belt-length';
 import { astride } from '../runtime/on-belt';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { startCapsule } from './robot-settings';
 import { covers, placeEnd } from './source-place';
+import { footOfWall, wallBeside } from './drop-aside';
 import { ROBOT_OBJECT, robotObject } from './robot-object';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
@@ -80,9 +81,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
 
   const onLine = ({ entity, on, valid, reason, longer }: NonNullable<ReturnType<typeof astride>>): Proposal => ({ kind: 'entity', entity: { ...entity, parent: on }, valid, ...(reason ? { reason } : {}), onBelt: true, ...(longer ? { longer } : {}) });
 
-  function propose(choice: string, x: number, y: number): Proposal | undefined {
+  const propose = (choice: string, x: number, y: number) => proposeOn(choice, hitAt(x, y));
+
+  function proposeOn(choice: string, hit: SurfaceHit | undefined): Proposal | undefined {
     const room = editor.document;
-    let hit = hitAt(x, y);
     if (!room || !hit) return undefined;
     // The editor hides the ceilings: a hanging poster (lot AF-5) or a ceiling lamp (lot LAMPES-1,
     // greg 2026-12-18) aimed at the floor goes to the ceiling straight above that point.
@@ -110,6 +112,46 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       return { kind: 'entity', entity: createPiece(room, 'block'), valid: false, reason: describeError(error) };
     }
   }
+
+  /**
+   * What a drag lets go here (CONTROLE-2): where it is aimed, else the support it waits for just
+   * beside. What stands goes to the foot of the wall under the pointer, what hangs on the wall next
+   * to the floor under it. The preview shows that place while the tile is dragged.
+   */
+  function proposeDrop(choice: string, x: number, y: number): Proposal | undefined {
+    const room = editor.document;
+    const hit = hitAt(x, y);
+    const first = proposeOn(choice, hit);
+    if (!room || !hit || !first || first.valid) return first;
+    const mount = choice.startsWith('prefab:') ? 'floor' : pieceMount(choice);
+    let aside: Proposal | undefined;
+    if (mount !== 'wall' && Math.abs(hit.normal[1]) < 0.5) {
+      // A ceiling lamp too: from that floor point, `proposeOn` goes up to the ceiling.
+      aside = proposeOn(choice, footOfWall(room, hit, sizeOf(first), editor.grid));
+    } else if (mount === 'wall' && hit.normal[1] > 0.5 && first.kind === 'entity') {
+      const usual = hangingHeight(createPiece(room, choice)) || 1.3;
+      const control = handGesture(first.entity) !== undefined;
+      // A control goes where R-01's hands reach it, anything else at its usual height.
+      const heights = control ? Array.from({ length: 20 }, (_, step) => HAND_HEIGHT + step * 0.05) : [usual];
+      for (const height of heights) {
+        const found = proposeOn(choice, wallBeside(room, hit, height));
+        if (!found?.valid || (control && found.kind === 'entity' && !inHands(found.entity, height))) continue;
+        aside = found;
+        break;
+      }
+    }
+    return aside?.valid ? aside : first;
+  }
+
+  /** The size of what a proposal adds, all its objects together. */
+  function sizeOf(proposal: Proposal): Vec3 {
+    // Around the point it is put at: an assembly is not always centred on it.
+    const from = proposal.kind === 'entity' ? proposal.entity.position : proposal.at;
+    return [0, 1, 2].map(axis => 2 * Math.max(0, ...added(proposal).map(entity => Math.abs(entity.position[axis]! - from[axis]!) + entity.size[axis]! / 2))) as Vec3;
+  }
+
+  /** Whether R-01 standing up works a control at this height (m) with its hands. */
+  const inHands = (entity: Entity, height: number) => height >= HAND_HEIGHT && handGets('tall', HULL, height - entity.size[1] / 2, height + entity.size[1] / 2);
 
   /**
    * The object a socket waits for, posed with it when the room has none (lot ACT-1): on the floor
@@ -387,7 +429,6 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
         foot = [x, y];
         continue;
       }
-      const inHands = (entity: Entity, height: number) => height >= HAND_HEIGHT && handGets('tall', HULL, height - entity.size[1] / 2, height + entity.size[1] / 2);
       if (inHands(proposal.entity, up)) return [x, y];
       // The middle of the view already aims above R-01's hands: down the same wall to them (FINITION-6).
       if (!foot && up >= HAND_HEIGHT) {
@@ -495,14 +536,14 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     /** Updates the drop preview for the element being dragged; returns whether a drop is possible. */
     preview(choice: string, x: number, y: number) {
       if (!editor.editing) return false;
-      const proposal = propose(choice, x, y);
+      const proposal = proposeDrop(choice, x, y);
       show(proposal);
       return proposal !== undefined;
     },
     drop(choice: string, x: number, y: number, fromTile = false) {
       if (!editor.editing) return false;
       session().edit.ghost();
-      const proposal = propose(choice, x, y);
+      const proposal = proposeDrop(choice, x, y);
       return proposal ? apply(fromTile ? tileNamed(choice, proposal) : proposal) : false;
     },
     /**

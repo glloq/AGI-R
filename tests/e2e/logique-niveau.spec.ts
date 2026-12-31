@@ -219,13 +219,16 @@ test('clic droit dans la vue : « Le commander… » et « Ce qui le commande »
   const canvas = page.locator('canvas[data-robot-model]');
   await frameSelection(page);
   // Le point de la vue où se trouve la porte : l'ancre de la sélection, une fois la caméra posée.
+  // Relue après « F » : sur une machine chargée, l'ancienne place restait et passait pour posée.
   let previous = '';
   await expect.poll(async () => {
+    await canvas.evaluate(el => { delete (el as HTMLCanvasElement).dataset.editAnchor; });
+    await expect(canvas).toHaveAttribute('data-edit-anchor', /^-?\d+,-?\d+$/);
     const now = await canvas.getAttribute('data-edit-anchor') ?? '';
     const stable = now === previous && /^\d+,\d+$/.test(now);
     previous = now;
     return stable;
-  }, { intervals: [700], timeout: 15_000 }).toBe(true);
+  }, { intervals: [700], timeout: 30_000 }).toBe(true);
   const [x, y] = previous.split(',').map(Number) as [number, number];
   const point = { x, y };
   const menu = page.locator('[data-view-menu]');
