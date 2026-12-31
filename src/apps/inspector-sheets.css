@@ -171,3 +171,6 @@
 .sandbox-editor :is(details.fittings, details[data-spare-output]) > summary { font-weight: 400; font-size: .88rem; }
 .connection-add { margin-top: 6px; }
 .connection-add select { font-size: .85rem; }
+/* A long list of choices behind the one chosen (docs/246), and the lines of a score board in one sentence. */
+.choice-fold > :not(summary) { margin-top: 6px; }
+.score-lines-now { margin: 0; font-size: 12px; line-height: 1.45; }

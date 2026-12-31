@@ -101,3 +101,9 @@ export type Atelier = keyof typeof hooks.atelier;
 export const atelier = (page: Page, name: Atelier): Locator => page.locator(hooks.atelier[name]);
 /** The « Éditer » / « Tester » button. */
 export const editMode = (page: Page): Locator => page.locator(hooks.editMode);
+
+/** Opens a list of choices of the inspector (« Modèle · Industrielle », docs/246) unless it is open already. */
+export async function openChoice(scope: Page | Locator, key: string) {
+  const fold = scope.locator(`details[data-choice-fold="${key}"]`);
+  if (await fold.getAttribute('open') === null) await fold.locator(':scope > summary').click();
+}

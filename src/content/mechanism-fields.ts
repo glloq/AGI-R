@@ -140,9 +140,9 @@ export const mechanismFields: MechanismFields = {
   'z-pet': {
     range: metres('Distance où il voit R-01', 1, 6, { help: 'Il se réveille quand R-01 arrive à cette distance, le salue, et s’endort quand il reste seul.' }),
     calm: { kind: 'toggle', label: 'Ne bavarde pas tout seul', fallback: false, help: 'Il dit seulement bonjour et au revoir, et répond à E. Décoché : il parle aussi de lui-même toutes les 20 s quand R-01 est là.' },
-    pitch: { kind: 'number', label: 'Hauteur de la voix', unit: 'demi-tons', min: -5, max: 5, step: 1, fallback: 0 },
-    pace: { kind: 'number', label: 'Débit', unit: '×', min: 0.7, max: 1.4, step: 0.05, fallback: 1, help: 'Vitesse de sa voix et de ses gestes.' },
-    grain: percent('Grain de la voix et des moteurs', 0, 2, { fallback: 1, help: 'Le grésillement de sa vieille puce : 0 % voix propre, 100 % celle du prototype.' }),
+    pitch: { kind: 'number', label: 'Hauteur de la voix', unit: 'demi-tons', min: -5, max: 5, step: 1, fallback: 0, advanced: true },
+    pace: { kind: 'number', label: 'Débit', unit: '×', min: 0.7, max: 1.4, step: 0.05, fallback: 1, advanced: true, help: 'Vitesse de sa voix et de ses gestes.' },
+    grain: percent('Grain de la voix et des moteurs', 0, 2, { fallback: 1, advanced: true, help: 'Le grésillement de sa vieille puce : 0 % voix propre, 100 % celle du prototype.' }),
   },
   speaker: {
     message: { kind: 'text', label: 'Message (sous-titre)', maxLength: 240, help: 'Affiché pendant l’annonce.' },

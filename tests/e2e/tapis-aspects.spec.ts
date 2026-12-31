@@ -2,7 +2,7 @@
 // conveyor's belt and the colour of its marks, picked in the inspector.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
-import { hooks } from './ui';
+import { hooks, openChoice } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -17,6 +17,7 @@ test('Convoyeur : aspect de la bande et couleur des motifs (TAPIS-2)', async ({ 
   const sheet = page.locator('[data-form-settings="conveyor"]');
   await expect(sheet.locator('[data-belt-look]')).toHaveCount(6);
   await expect(sheet.locator('[data-belt-look="chevron"]')).toHaveAttribute('aria-pressed', 'true');
+  await openChoice(sheet, 'belt-look');
   await sheet.locator('[data-belt-look="rollers"]').click();
   await expect(sheet.locator('[data-belt-look="rollers"]')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('[data-belt-tint]').evaluate((input: HTMLInputElement) => {

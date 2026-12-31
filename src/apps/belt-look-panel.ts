@@ -2,6 +2,7 @@ import './belt-look.css';
 import { BELT_TINTS, type BeltDesign, type BeltStyle } from '../content/conveyor-look';
 import { BELT_LOOKS } from '../content/conveyor-look-names';
 import { BELT_PIXELS, beltPixels } from '../rendering/animation/belt-patterns';
+import { choiceFold } from './choice-fold';
 import { el } from './dom';
 
 /** A strip of the design, drawn from the pixels the belt itself wears. */
@@ -57,5 +58,5 @@ export function beltLookRow(now: BeltStyle, change: (style: BeltStyle) => void):
     reset.onclick = () => change({ look: now.look, tint: undefined });
     line.append(reset);
   }
-  return el('div', { className: 'platform-group', }, el('span', { className: 'platform-label' }, 'Aspect de la bande'), row, line);
+  return choiceFold('belt-look', 'Aspect de la bande', BELT_LOOKS.find(([value]) => value === design)![1], row, line);
 }
