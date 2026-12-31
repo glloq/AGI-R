@@ -50,7 +50,7 @@ Chaque geste choisi est une réaction ordinaire, visible dans Orchestrer. On y t
 ## 6. Limites
 
 - Une copie faite dans Meshs avant CHIEN-2 n'a que ses pattes : elle ne marche pas et ne fait pas ces gestes. Sa fiche le dit ; il faut remettre le modèle d'origine et refaire la copie.
-- Il ne suit pas R-01 et ne le contourne pas ; sa boîte de collision ne suit pas ses poses.
+- Suivre R-01 est un réglage à part (« Suivre et porter », `docs/229`) ; sa boîte de collision ne suit pas ses poses.
 - Un demi-tour sur place déjà commencé se finit pendant le geste.
 
 ## 7. Les autres robots, bras et machines (JOINTS-1)

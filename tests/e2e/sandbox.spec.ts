@@ -140,8 +140,8 @@ test('mémorise la sortie retardée du minuteur jusqu’au reset de la bascule',
   await page.locator('canvas[data-robot-model]').focus();
   await approachPrompt(page, west, 'Commande de minuterie');
   await page.keyboard.press('e');
-  // The timer waits in simulated time: under 5 images a second the clock plays 0.1 s per image, several times slower than the wall.
-  await expect(trace).toContainText('timer · actif', { timeout: 40_000 });
+  // Two seconds of the simulation: a slow software renderer (CI) drops ticks and takes far longer for them.
+  await expect(trace).toContainText('timer · actif', { timeout: 20_000 });
   await expect(trace).toContainText('gate · actif');
   await page.keyboard.press('e');
   await expect(trace).toContainText('timer · inactif');
