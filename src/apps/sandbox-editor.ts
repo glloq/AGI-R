@@ -128,25 +128,31 @@ const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', 
  * convenience: never required, and silently ignored where storage is unavailable.
  */
 const foldKey = (fold: HTMLDetailsElement, kind: string) => `agi-r.inspector.${fold.dataset.remember}.${kind}`;
-function rememberFolds(root: HTMLElement, kind: () => string) {
+/** Keeps a fold the author just moved, for the kind of object it is shown for. */
+function keepFold(fold: HTMLDetailsElement, kind: string) {
+  // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
+  if (fold.dataset.applied === undefined || fold.dataset.applied === String(fold.open)) return;
+  fold.dataset.applied = String(fold.open);
+  try {
+    localStorage.setItem(foldKey(fold, kind), fold.open ? 'open' : 'closed');
+  } catch {
+    // Not remembered: nothing else depends on it.
+  }
+}
+/** The kind of object whose folds the panel shows. */
+const shownKind = (root: HTMLElement) => root.dataset.foldKind?.split('|')[0] ?? '';
+function rememberFolds(root: HTMLElement) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
     fold.dataset.defaultOpen = String(fold.open);
-    fold.addEventListener('toggle', () => {
-      // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
-      if (fold.dataset.applied === String(fold.open)) return;
-      fold.dataset.applied = String(fold.open);
-      try {
-        localStorage.setItem(foldKey(fold, kind()), fold.open ? 'open' : 'closed');
-      } catch {
-        // Not remembered: nothing else depends on it.
-      }
-    });
+    fold.addEventListener('toggle', () => keepFold(fold, shownKind(root)));
   }
   // The first selection shown (`showSections`) applies the folds of its kind.
 }
 /** The folds of one kind of object: as the author left them, or their default. */
 function applyFolds(root: HTMLElement, kind: string, folded: readonly string[]) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
+    // On a busy page the toggle event of a click comes after the next selection: kept now, for the object left.
+    keepFold(fold, shownKind(root));
     let open = fold.dataset.defaultOpen === 'true' && !folded.includes(fold.dataset.remember!);
     try {
       const saved = localStorage.getItem(foldKey(fold, kind));
@@ -265,7 +271,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   garnishPanel.hidden = true;
   assemblyPanel.before(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
-  rememberFolds(panel, () => foldKind(prop()));
+  rememberFolds(panel);
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })), () => draft?.memories ?? []);
@@ -1001,8 +1007,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const folded = foldedAtFirst(current, Boolean(draft?.floorPlan), draft?.entities);
     const foldState = `${kindOfFolds}|${folded.join(',')}`;
     if (panel.dataset.foldKind !== foldState) {
-      panel.dataset.foldKind = foldState;
       applyFolds(panel, kindOfFolds, folded);
+      panel.dataset.foldKind = foldState;
     }
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
