@@ -33,8 +33,11 @@ test('E maintenu tourne la vanne jusqu’à sa butée, T la ramène', async ({ p
   await openTestRoom(page, room([{ id: 'vanne', label: 'Vanne', color: '#c0392b', solid: false, position: [0, 0.36, 1.65], size: [0.3, 0.3, 0.1], model: 'handwheel', mechanism: { type: 'crank', axis: 'z', stops: 8, perTurn: 8, ends: true } }]));
   const status = page.locator('[data-status]');
   await expect(page.locator('[data-spot="use:vanne"]')).toBeVisible();
+  // Held 3.5 s of the game, not of the clock: a slow runner draws, and turns, fewer steps a second.
+  const ticks = async () => Number(await page.locator('canvas[data-robot-model]').getAttribute('data-simulation-ticks'));
+  const start = await ticks();
   await page.keyboard.down('e');
-  await page.waitForTimeout(3500);
+  await expect.poll(ticks, { timeout: 60_000 }).toBeGreaterThan(start + 105);
   await page.keyboard.up('e');
   await page.keyboard.press('e');
   await expect(status).toContainText('En butée');

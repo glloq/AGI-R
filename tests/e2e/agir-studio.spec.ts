@@ -1015,7 +1015,9 @@ test('veilleuse : dans une salle noire, une commande éteinte se voit ; à 0 ell
     await page.locator(hooks.tester).click();
     await expect(page.locator('[data-sandbox-editor]')).toBeHidden();
     await expect(canvas).toHaveAttribute('data-night-glow', glow);
-    await page.waitForTimeout(1500);
+    // The picture settles in the time of the game (1.5 s): a loaded machine draws fewer steps a second.
+    const ticks = async () => Number(await canvas.getAttribute('data-simulation-ticks')), start = await ticks();
+    await expect.poll(ticks, { timeout: 30_000 }).toBeGreaterThan(start + 45);
     return canvas.screenshot();
   };
   // The glow exists only where the author sets it (lot GR-5a, docs/61): 0 by default.
