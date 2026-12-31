@@ -12,5 +12,8 @@ Demande de greg : un laser reçu fait baisser la charge, au lieu de faire perdre
   plafond d'objets, son slime déjà validé n'y revient pas.
 - Un niveau sans batterie : un tir « Ultra hard core » y sonne seulement. Avant, il faisait perdre.
 
-Limites : seuls les canons des slimes blessent. Les modèles d'Orchestrer « Repéré par une caméra » et « Attrapé par un
-slime » font toujours perdre d'un coup : c'est la réaction écrite par l'auteur.
+- Un slime chasseur qui touche R-01 (greg, même jour) : 10 % par contact, curseur « Batterie perdue à chaque contact »
+  (`slime.grab`), puis il recule et le laisse une seconde. L'énigme toute prête « Attrapé par un slime », qui faisait
+  perdre d'un coup, est retirée ; une réaction déjà écrite par elle dans un niveau garde son effet.
+
+Limites : « Repéré par une caméra » fait toujours perdre d'un coup ; greg le règle dans Orchestrer.

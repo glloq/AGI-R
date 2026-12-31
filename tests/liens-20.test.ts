@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import type { Room } from '../src/content/room';
-import { applyModel, missingForModel, reactionModels } from '../src/content/reaction-models';
 import { reactionWarnings } from '../src/content/reaction-words';
 import { linkTargets } from '../src/content/state-links';
 import { roomSchema } from '../src/content/room-migrations';
@@ -8,7 +7,6 @@ import { World } from '../src/runtime/world';
 import { slime, slimeRoom } from './essai-slime';
 import { ticks } from './animation-helpers';
 
-const caught = reactionModels.find(item => item.id === 'caught')!;
 /** The test ground with this slime only, facing R-01. */
 const withSlime = (temper: 'curious' | 'hunter') => {
   const { reactions, objectives, ...room } = slimeRoom();
@@ -21,18 +19,27 @@ describe('LIENS-20 : un slime se règle comme les autres objets', () => {
     expect(linkTargets(withSlime('hunter')).some(target => target.entity === 's')).toBe(false);
   });
 
-  it('« Attrapé par un slime » fait perdre la partie au contact', () => {
-    expect(missingForModel(withSlime('curious'), caught)).toEqual(['Slime chasseur']);
-    const made = applyModel(withSlime('hunter'), caught);
-    if ('refusal' in made) throw new Error(made.refusal);
-    const world = new World(roomSchema.parse(made.room) as Room);
-    ticks(world, 200);
-    expect(world.failure).toBe('Attrapé');
+  it('attrapé par un chasseur, R-01 perd de la batterie à chaque contact, puis la partie', () => {
+    const battery = { capacity: 200, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0 };
+    const levels = (grab?: number) => {
+      const room = withSlime('hunter');
+      const world = new World({ ...room, battery, entities: room.entities.map(item => (item.slime ? { ...item, slime: { ...item.slime, ...(grab === undefined ? {} : { grab }) } } : item)) });
+      const seen = [100];
+      for (let i = 0; i < 900 && !world.body.empty; i++) {
+        ticks(world, 1);
+        const now = Math.round(world.body.level * 100);
+        if (seen.at(-1) !== now) seen.push(now);
+      }
+      expect(world.failure).toBeUndefined();
+      return seen;
+    };
+    expect(levels().slice(0, 3)).toEqual([100, 90, 80]);
+    expect(levels(50)).toEqual([100, 50, 0]);
+    expect(levels(0)).toEqual([100]);
   });
 
   it('un slime curieux ne touche jamais R-01 : la liste à vérifier le dit', () => {
-    const made = applyModel(withSlime('hunter'), caught);
-    if ('refusal' in made) throw new Error(made.refusal);
+    const made = { room: { ...withSlime('hunter'), reactions: [{ id: 'attrape', label: 'Attrapé', when: [{ on: 'slime' as const, entity: 's', event: 'touches' as const }], do: [{ do: 'say' as const, text: 'Attrapé', seconds: 2 }], rerun: 'ignore' as const }] } as Room };
     expect(reactionWarnings(made.room)).toEqual([]);
     const curious = { ...made.room, entities: made.room.entities.map(item => (item.slime ? { ...item, slime: { temper: 'curious' as const } } : item)) };
     expect(reactionWarnings(curious).map(item => item.text).join()).toContain('Réglez-le en « Chasseur »');

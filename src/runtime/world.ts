@@ -3194,7 +3194,7 @@ export class World {
         if (this.body.empty) {
           this.body.lamp = false;
           this.traction.stop();
-        } else if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++;
+        } else if (side && this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++;
         else if (!hurt) return;
         this.changes++;
       },

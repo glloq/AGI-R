@@ -9,7 +9,7 @@ import {
 } from './slime-steering';
 import { runSlimeDecisionBudget } from './slime-scheduler';
 import { SlimePaths } from './slime-paths';
-import { laserDamage } from '../content/laser-damage';
+import { laserDamage, TOUCH_DAMAGE } from '../content/laser-damage';
 import { SLIME_JUMPS, type SlimeJumpKind } from '../content/slime-jump';
 
 type Position = [number, number, number];
@@ -35,8 +35,8 @@ export interface SlimeHost {
   readonly holes: readonly Entity[];
   /** SLIME-4: a laser shot of a slime; whether it reached R-01. */
   shoot(shooter: string, from: Position, direction: Position): boolean;
-  /** R-01 was hit: it loses `damage` percent of its battery, and its control for a moment, spinning to `side`. */
-  struck(damage: number, side: -1 | 1): void;
+  /** R-01 was hit: it loses `damage` percent of its battery, and, by a shot, its control for a moment, spinning to `side`. */
+  struck(damage: number, side?: -1 | 1): void;
   /** A slime saw R-01, lost it, touched it or is back at its place (reactions, sounds). */
   event(entity: string, event: SlimeEvent): void;
 }
@@ -613,6 +613,8 @@ export class Slimes {
   private touch(actor: SlimeActor) {
     if (actor.order !== 'free' || actor.recoil > 0) return;
     this.host.event(actor.entity.id, 'touches');
+    const { temper, grab } = actor.entity.slime!;
+    if ((actor.traits?.temper ?? temper) === 'hunter') this.host.struck(grab ?? TOUCH_DAMAGE);
     actor.recoil = BACK + PAUSE;
     actor.route = undefined;
   }

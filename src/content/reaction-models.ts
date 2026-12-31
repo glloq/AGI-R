@@ -9,7 +9,7 @@ import { commandableInputs, detects, freshId, isInteractive, reactionObjects, ro
  * hidden, with the objects of the room it found suitable (the selection first). The author then
  * changes them in the card like any other. A closed list of the repository, not code in a room.
  */
-type Need = 'command' | 'sensor' | 'target' | 'hunter' | 'clerk';
+type Need = 'command' | 'sensor' | 'target' | 'clerk';
 /** `prefer`: kinds of objects tried first (a « Porte » slot takes a door before a lamp); `near`: the slot whose object it should be beside (absent: the first one). */
 interface Slot { readonly key: string; readonly need: Need; readonly label: string; readonly prefer?: readonly string[]; readonly near?: string }
 export interface ReactionModel {
@@ -24,14 +24,12 @@ const fits: Readonly<Record<Need, (room: ReactionRoom, entity: Entity) => boolea
   command: (_room, entity) => isInteractive(entity),
   sensor: (_room, entity) => detects(entity),
   clerk: (_room, entity) => entity.mechanism?.type === 'clerk',
-  hunter: (_room, entity) => entity.slime?.temper === 'hunter',
   target: (room, entity) => commandableInputs(room, entity).some(([input, type]) => input === 'in' && type === 'boolean'),
 };
 const needNames: Readonly<Record<Need, string>> = {
   command: 'une commande du joueur (interrupteur, bouton, levier…)',
   sensor: 'un capteur (plaque, zone, caméra…)',
   clerk: 'un guichet CLERK',
-  hunter: 'un slime réglé en « Chasseur »',
   target: 'un objet à commander (porte, lampe, lumière…) dont l’entrée n’est pas déjà reliée',
 };
 const doors = ['door', 'exit'];
@@ -221,13 +219,6 @@ export const reactionModels: readonly ReactionModel[] = [
     slots: [{ key: 'sensor', need: 'sensor', label: 'Caméra', prefer: ['security-camera'] }],
     build: (o, fresh) => ({ memories: [], reactions: [
       { id: fresh(`repere-${o.sensor!.label}`), label: `Repéré : ${o.sensor!.label}`.slice(0, 80), when: [{ on: 'turns-on', entity: o.sensor!.id }], do: [{ do: 'sound', cue: 'error' }, { do: 'lose', text: 'Repéré' }], rerun: 'ignore' },
-    ] }),
-  },
-  {
-    id: 'caught', label: 'Attrapé par un slime', hint: 'Dès que le chasseur touche R-01, la partie est perdue.',
-    slots: [{ key: 'slime', need: 'hunter', label: 'Slime chasseur' }],
-    build: (o, fresh) => ({ memories: [], reactions: [
-      { id: fresh(`attrape-${o.slime!.label}`), label: `Attrapé : ${o.slime!.label}`.slice(0, 80), when: [{ on: 'slime', entity: o.slime!.id, event: 'touches' }], do: [{ do: 'sound', cue: 'error' }, { do: 'lose', text: 'Attrapé' }], rerun: 'ignore' },
     ] }),
   },
   {
