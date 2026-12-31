@@ -11,10 +11,11 @@ const HEADINGS = 24;
 
 /**
  * How many times more triangles the game draws than the edit view, which has neither the outlines
- * nor the faces cut for the lamps: the middle of the rooms of the Usine and of Complexe (docs/180).
+ * nor the faces cut for the lamps: the middle of the rooms of the Usine and of Complexe (docs/180),
+ * R-01 left out: it is the same in both views.
  * Used for a room until it has been seen in play, then its own ratio is.
  */
-export const DRAWN_IN_PLAY = 2.5;
+export const DRAWN_IN_PLAY = 3;
 
 /** A thing drawn: its place on the ground (m) and its cost; no place: it is in every picture. */
 export interface Seen {

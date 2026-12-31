@@ -4,7 +4,7 @@ import {
 } from '../../content/resources/budgets';
 import { againstBudget, valueText, verdictOf } from '../../content/resources/verdict';
 import { adviceLabels, type ElementRow, type OptimizationAction, type ResourceReport, type ScopeReport } from '../../content/resources/analysis';
-import { formatPercent, formatValue, utilisation, type ElementFamily, type UsageState } from '../../content/resources/metrics';
+import { elementShare, formatPercent, formatValue, type ElementFamily, type UsageState } from '../../content/resources/metrics';
 import { planBounds, roomAt } from '../../content/floor-plan';
 import type { FloorPlan } from '../../content/room';
 import { drawPlan } from '../plan/render';
@@ -495,7 +495,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
     const advice = new Map(report.recommendations.map(item => [item.element, item]));
     for (const row of shown) {
       const value = row.values[chosen] ?? 0;
-      const percent = utilisation(value, metric?.budget);
+      const percent = elementShare(value, metric, row.family);
       const open = el('button', { type: 'button', className: 'resource-link' }, 'Ouvrir');
       open.disabled = row.id.includes(':') || row.family === 'robot' || row.family === 'engine';
       open.onclick = () => void reveal(row.id);
@@ -508,7 +508,7 @@ export function createDialog(host: HTMLElement, monitor: ResourceMonitor, action
       (bar.firstChild as HTMLElement).style.width = `${Math.min(100, Math.max(0, percent ?? 0))}%`;
       const share = el('td', { className: 'resource-share' },
         el('span', {}, `${row.estimated ? '≈ ' : ''}${formatValue(value, definition.unit)}`), bar,
-        el('span', { className: 'hint' }, percent === null ? '' : formatPercent(percent)));
+        el('span', { className: 'hint' }, percent === null ? (row.family === 'robot' && metric?.empty ? 'compris' : '') : formatPercent(percent)));
       const tr = el('tr', {}, name, el('td', {}, roomNames(report, row)), share, el('td', {}, open));
       tr.dataset.element = row.id;
       if (state.highlight === row.id) tr.dataset.highlight = 'true';

@@ -1,5 +1,5 @@
 import { designProfileLabels, LEVEL_LIMITS, metricDefinition, type MetricId } from './budgets';
-import { formatPercent, formatValue, usageState, utilisation, type Metric, type UsageState, type UsageSummary } from './metrics';
+import { formatPercent, formatValue, metricUsage, elementShare, usageState, type Metric, type UsageState, type UsageSummary } from './metrics';
 import type { AssetImpact, ResourceReport, ScopeReport } from './analysis';
 
 /**
@@ -120,7 +120,7 @@ export function limitLines(report: ResourceReport): LimitLine[] {
     const text = `${metric.provenance === 'estimated' ? '≈ ' : ''}${formatValue(value, 'count')}${metric.budget === undefined ? '' : ` / ${formatValue(metric.budget, 'count')}`}`;
     const room = definition.reach === 'scenario' && report.hasPlan && metric.value !== null
       ? report.rooms.find(item => item.metrics.some(entry => entry.id === id && entry.value === metric.value)) : undefined;
-    return { id, name: definition.plain, text, short: `${short}${text} ${unit}`, percent: utilisation(metric.value, metric.budget), ...(room ? { room: room.label } : {}) };
+    return { id, name: definition.plain, text, short: `${short}${text} ${unit}`, percent: metricUsage(metric), ...(room ? { room: room.label } : {}) };
   });
 }
 
@@ -144,7 +144,7 @@ export function elementCost(report: ResourceReport, id: string): ElementCost | u
   let best: { percent: number; metric: MetricId; estimated: boolean } | undefined;
   for (const [key, value] of Object.entries(row.values) as [MetricId, number][]) {
     const metric = scope.metrics.find(item => item.id === key) ?? report.level.metrics.find(item => item.id === key);
-    const percent = utilisation(value, metric?.budget);
+    const percent = elementShare(value, metric, row.family);
     if (percent !== null && (!best || percent > best.percent)) best = { percent, metric: key, estimated: metric?.provenance === 'estimated' };
   }
   if (report.profile === 'free') {
@@ -152,6 +152,7 @@ export function elementCost(report: ResourceReport, id: string): ElementCost | u
       .map(([key, value]) => `${formatValue(value, metricDefinition(key).unit)} (${metricDefinition(key).plain.toLowerCase()})`);
     return { percent: null, text: parts.length ? `Coût : ${parts.join(', ')} — profil Libre, sans budget.` : 'Coût : aucun relevé (profil Libre).' };
   }
+  if (!best && row.family === 'robot') return { percent: null, text: 'Coût : R-01 est compris dans tout niveau, hors budget.', short: 'Coût : compris' };
   if (!best) return { percent: null, text: 'Coût : non évalué ici (aucune ressource budgétée relevée pour cet objet).' };
   const name = metricDefinition(best.metric).plain.toLowerCase();
   const approx = best.estimated ? '≈ ' : '';

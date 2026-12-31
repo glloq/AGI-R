@@ -14,6 +14,10 @@ La jauge disait 245 % sur un niveau fluide : un auteur ne pouvait plus s'y fier.
 
 Les pourcentages des niveaux existants baissent. Aucun niveau, schéma ni poids du jeu ne change : le moniteur ne vit que dans le Lab. La table des budgets de docs/51 § 4 est remplacée par `budgets.ts` et docs/180 pour ces comptes.
 
+## Complément du 2026-12-31
+
+Le 0 % de la jauge est la pièce vide avec R-01 (demande de greg), les limites restent à 100 % (`RESOURCE_BUDGETS_VERSION` 4). Soustraire la même part à la valeur et à la limite évite de cacher un dépassement. Mesure : [docs/180](../180-limites-d-un-niveau.md).
+
 ## Retour arrière
 
 Remettre les anciens seuils dans `budgets.ts`.
