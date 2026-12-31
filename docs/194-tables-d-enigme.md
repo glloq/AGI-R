@@ -138,7 +138,7 @@ La table demande le **cycle de la machine elle-même**, et la met en marche quan
 - **Poser** : fiche de la machine › Ajouter à cette machine › « + Table Grafcet ». La table se place devant, à côté du passage, là où R-01 peut se tenir ; un second clic la retire. Une étape d'annulation.
 - **Régler** : fiche de la table › « Cycle demandé » (une machine, ou « Tiré au sort » comme avant). La difficulté ajoute une temporisation au travail et des pièces de trop ; l'ordre reste celui de la machine.
 - **Rien de caché** : un lien ordinaire de la table vers « marche » de la machine, lu et changé dans « Orchestrer ». Si autre chose commande déjà la machine (arrêt de la ligne, tapis de sécurité), les deux sont demandés par une porte ET.
-- **Récompense** : la liste « Récompense » de toute énigme propose aussi « Mettre en marche » une machine, une arrivée ou un bras de la ligne.
+- **Ce qu’elle commande** : dans « Liens », « Commander… » propose aussi une machine, une arrivée ou un bras de la ligne (docs/246).
 - Dans le code : champ facultatif `terminal.table.cycle`, `content/tables/machine-cycles.ts` (les cycles), `content/line-table.ts` (la pose). `tests/table-machine.test.ts` compare chaque cycle aux mouvements du modèle 3D : une animation changée sans son cycle fait échouer le test.
 - Dans Complexe : étage de ZIA, côté ouest (`parties/63-table-machine.ts`).
 

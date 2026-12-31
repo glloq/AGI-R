@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import type { Entity, Room } from '../src/content/room';
-import { notesSuccess, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../src/content/puzzle-rewards';
+import { notesSuccess, rewardsOf, rewardTargets, successMemory, withoutReward, withReward, withSuccessNote } from '../src/content/puzzle-rewards';
 import { World } from '../src/runtime/world';
 
 function room(): Room {
@@ -25,21 +25,24 @@ describe('récompense d’une énigme (lot E-8, réponse 217)', () => {
     ]);
   });
 
-  it('un seul choix à la fois : un fil pour une porte, le signal d’une dalle ou d’une nacelle', () => {
+  it('commande plusieurs objets, un par un : un fil pour une porte, le signal d’une dalle ou d’une nacelle', () => {
     let level = withReward(room(), 'code', 'porte');
     expect(level.links).toContainEqual({ from: 'code', to: 'porte', input: 'in' });
     expect(rewardsOf(level, 'code')).toEqual(['porte']);
-    level = withReward(level, 'code', 'dalle');
-    expect(level.links.some(link => link.from === 'code')).toBe(false);
+    level = withReward(withReward(level, 'code', 'dalle'), 'code', 'nacelle');
+    // What it drove already is kept (docs/246).
+    expect(rewardsOf(level, 'code')).toEqual(['porte', 'dalle', 'nacelle']);
     expect(level.entities.find(entity => entity.id === 'dalle')!.trap?.on).toBe('code');
-    level = withReward(level, 'code', 'nacelle');
-    // No longer the reward, the tile stays fixed (a trap on a signal needs one).
-    expect(level.entities.find(entity => entity.id === 'dalle')!.trap).toBeUndefined();
     expect(level.entities.find(entity => entity.id === 'nacelle')!.route).toMatchObject({ mode: 'signal', on: 'code' });
-    expect(rewardsOf(level, 'code')).toEqual(['nacelle']);
-    level = withReward(level, 'code', undefined);
-    expect(rewardsOf(level, 'code')).toEqual([]);
+    expect(withReward(level, 'code', 'porte')).toBe(level);
+    level = withoutReward(level, 'code', 'dalle');
+    // No longer driven, the tile stays fixed (a trap on a signal needs one).
+    expect(level.entities.find(entity => entity.id === 'dalle')!.trap).toBeUndefined();
+    level = withoutReward(level, 'code', 'nacelle');
     expect(level.entities.find(entity => entity.id === 'nacelle')!.route).toMatchObject({ mode: 'cycle' });
+    expect(rewardsOf(level, 'code')).toEqual(['porte']);
+    level = withoutReward(level, 'code', 'porte');
+    expect(level.links.some(link => link.from === 'code')).toBe(false);
     expect(roomSchema.safeParse(level).success).toBe(true);
   });
 
@@ -49,13 +52,13 @@ describe('récompense d’une énigme (lot E-8, réponse 217)', () => {
     const wired = roomSchema.parse({ ...base, entities: [...base.entities, press], links: [{ from: 'levier', to: 'presse', input: 'in' }] });
     expect(rewardTargets(wired, 'code').map(target => target.words)[2]).toBe('Mettre en marche « Presse »');
     const started = withReward(withReward(wired, 'code', 'porte'), 'code', 'presse');
-    expect(rewardsOf(started, 'code')).toEqual(['presse']);
+    expect(rewardsOf(started, 'code')).toEqual(['porte', 'presse']);
     // The lever and the puzzle go through one gate « ET », taken off with the puzzle.
     const gate = started.entities.find(entity => entity.mechanism?.type === 'and')!.id;
     expect(started.links.filter(link => link.to === gate).map(link => link.from).sort()).toEqual(['code', 'levier']);
     expect(roomSchema.safeParse(started).success).toBe(true);
-    const back = withReward(started, 'code', 'voyant');
-    expect(rewardsOf(back, 'code')).toEqual(['voyant']);
+    const back = withoutReward(started, 'code', 'presse');
+    expect(rewardsOf(back, 'code')).toEqual(['porte']);
     expect(back.links).toContainEqual(expect.objectContaining({ from: 'levier', to: 'presse', input: 'in' }));
     expect(back.entities.some(entity => entity.id === gate)).toBe(false);
   });

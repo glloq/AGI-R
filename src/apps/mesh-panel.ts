@@ -188,7 +188,7 @@ export function mountMeshPanel(section: HTMLDetailsElement, editor: Editor, coll
     const outlined = entities.filter(entity => outlinable(entity));
     if (outlined.length) nodes.push(check('Contour noir', 'Trait du mode BD autour de l’objet et à son pied. Décoché : l’objet se fond dans le décor (énigme).', outlined, entity => entity.mesh?.outline !== false,
       on => apply(entity => (outlinable(entity) ? withMesh(entity, { outline: on ? undefined : false }) : undefined), 'Contour'), 'outline'));
-    if (kind === 'trigger') nodes.push(hint('Invisible en jeu : actif tant que le robot est dedans. Sa sortie se relie dans « Fonctionnement ».'));
+    if (kind === 'trigger') nodes.push(hint('Invisible en jeu : actif tant que le robot est dedans.'));
 
     // Debug view of the colliders (the engine's boxes, coloured by kind).
     const view = el('button', { type: 'button', className: 'mesh-debug', title: 'Montre dans la vue les boîtes que teste le moteur : vert 1 boîte, jaune 2 à 4, orange 5 à 12, rouge plus ; cyan le robot passe ; gris sans collision ; violet déclencheur.' }, collisionView.shown() ? 'Masquer les collisions' : 'Voir les collisions');

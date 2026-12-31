@@ -58,13 +58,13 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   const screen = side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' });
   await expect(screen).not.toContainText('Ne donne son signal à rien');
   await screen.click();
-  // The card's light is its reward already.
-  const reward = page.locator('[data-puzzle-reward]');
-  await expect(reward.locator('option:checked')).toHaveText('Allumer « Voyant de la borne »');
+  // The card's light is driven already, said once in « Liens » (docs/246).
+  const reward = page.locator('[data-connection-target]');
+  await expect(reward).toHaveText(/Allume Voyant de la borne/);
   await page.locator('[data-puzzle-success]').check();
   await expect(page.locator('[data-edit-message]')).toContainText('État « Réussi : Borne d’arcade G0 » ajouté à la Logique');
-  await reward.selectOption({ label: 'Rien encore' });
-  await expect(page.locator('[data-edit-message]')).toContainText('Récompense retirée');
+  await reward.getByRole('button', { name: /^Déconnecter/ }).click();
+  await expect(reward).toHaveCount(0);
   // No wire left: its only tie is the reaction that notes the success.
   await expect(side.locator('[data-equipment-item]').filter({ hasText: 'Interrupteurs 4 × 4' })).toContainText('Relié : 1 réaction');
   await expect(page.locator('[data-puzzle-success]')).toBeChecked();
