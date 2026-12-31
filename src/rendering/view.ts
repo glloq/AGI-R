@@ -3836,6 +3836,8 @@ export class View {
         this.noCachedShadow(robot.group);
         this.outlines.add(robot.group, ROBOT_INK);
         this.rig = robot;
+        // Come after the room, it reflects like the rest (its plain parts showed too light without).
+        this.reflectionsDirty = true;
         this.rewarm();
         this.changes++;
         this.expose('robotSkin', 'beta');
