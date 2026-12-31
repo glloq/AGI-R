@@ -4,6 +4,7 @@ import { storeyCount, storeyLabel, storeyPlan, withStorey } from '../content/flo
 import { roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
 import { placeRoom, resizeRoom } from '../content/rooms-in-view';
+import { beltCard, wireBeltCard } from './duct-belt-card';
 import { levelLightSettings, patched, roomAmbiencePicker, roomAmbienceText, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';
 import { logicTableSheet } from './logic-table-sheet';
@@ -69,6 +70,7 @@ import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLo
 import { levelOptions } from '../content/duct-floors';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
+import { isDuctBelt } from '../content/duct-belt';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -1111,7 +1113,13 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if (!current?.floorPlan) return;
       try {
         const next = make(current.floorPlan);
-        if (next && editor.commitPlan(rebuiltByPlan(current, next as never), entity.id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
+        const built = next ? rebuiltByPlan(current, next as never) : undefined;
+        // The piece chosen may go with the change (a belt taken away): another piece of the same element stays chosen.
+        const kept = built?.entities.some(item => item.id === entity.id) ? entity : built?.entities.find(item => {
+          const other = built.floorPlan && planElementOf(built.floorPlan, item);
+          return other?.kind === element.kind && 'id' in other && 'id' in element && other.id === element.id;
+        });
+        if (built && editor.commitPlan(built, (kept ?? entity).id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
         else void render(true);
       } catch (error) {
         editor.refuse(error instanceof Error ? error.message : String(error));
@@ -1403,6 +1411,18 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       glow.dataset.planDuctLight = '';
       glow.onchange = () => restyle({ light: glow.checked }, 'Lumière du conduit changée');
       section.append(field('Hauteur intérieure (cm)', height), heights, el('p', { className: 'hint' }, DUCT_FIT_TEXT[ductFit(ductHeight(duct))]), field('Posé à', laid), field('Habillage', dress), el('label', { className: 'inline' }, glow, ' Lumière'), hatch(0, 'Trappe au départ'), hatch(1, 'Trappe à l’arrivée'));
+      // Its belt (lot CONDUITS-27), first: any part of the duct chosen in the view leads to it.
+      const belt = el('div', { className: 'duct-side' });
+      belt.innerHTML = beltCard(duct);
+      wireBeltCard(belt, duct, make => {
+        commitPlan(current => ({ ...current, ducts: current.ducts.map(item => {
+          if (item.id !== duct.id) return item;
+          return Object.fromEntries(Object.entries(make(item)).filter(([, value]) => value !== undefined)) as typeof item;
+        }) }), 'Tapis roulant du conduit changé');
+        // The focus stays on the button pressed: the sheet shows the belt as it is now.
+        void render(true);
+      });
+      open.after(belt);
     }
     if (element.kind === 'portal') {
       const jump = plan.portals.find(item => item.id === element.id)!;
@@ -1879,9 +1899,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function genericSection(entity: Entity, mechanism: Mechanism, said: readonly string[] = []): HTMLElement | undefined {
     const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
-    // Way and speed of a drawn line belong to the line (« Tapis tracé »): set on one piece, they
-    // would be lost at the next change of the line.
-    const line = mechanism.type === 'conveyor' && editor.document && lineOfPiece(editor.document, entity);
+    // Way and speed of a drawn line belong to the line (« Tapis tracé »), a duct's belt to its duct: set on one piece, they
+    // would be lost at the next change of the line or the plan.
+    const line = mechanism.type === 'conveyor' && (isDuctBelt(entity) || (editor.document && lineOfPiece(editor.document, entity)));
     for (const [key, spec] of Object.entries(mechanismFields[mechanism.type]) as [string, Field][]) {
       if (said.includes(key) || (line && (key === 'axis' || key === 'speed'))) continue;
       if (spec.kind === 'custom' || spec.kind === 'elsewhere' || (spec.when && !spec.when(mechanism))) continue;

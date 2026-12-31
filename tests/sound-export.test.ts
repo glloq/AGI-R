@@ -149,7 +149,8 @@ test('le niveau exporté s’entend comme l’original : mêmes sons, mêmes vol
     expect(paths.some(path => path === 'silence'), name).toBe(true);
     expect(paths.some(path => path !== 'silence' && path.muffled), name).toBe(true);
   }
-});
+// Four whole levels heard from every room: 1 to 2 s here, just over the default 5 s on a loaded CI runner.
+}, 30_000);
 
 test('Complexe à l’export : le type des points du Plan sonore reste au Lab, le compte rendu dit ce qui est retiré', () => {
   const room = complexeRoom();
