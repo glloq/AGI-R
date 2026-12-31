@@ -1,5 +1,5 @@
-import { stairSteps, STEP_HEIGHT } from '../runtime/terrain';
 import type { Entity } from './room';
+import { stairSteps, STEP_HEIGHT } from './steps';
 
 /**
  * A ramp or stairs as the wheels of a mobile robot take it (ROBOTS-7, docs/217, ADR 0318): a straight
