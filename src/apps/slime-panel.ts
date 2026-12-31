@@ -1,3 +1,4 @@
+import { laserDamage, LASER_DAMAGE, touchDamage } from '../content/laser-damage';
 import { ROUTE_POINTS, type Room } from '../content/room';
 import { el } from './dom';
 
@@ -35,17 +36,22 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
   };
   section.append(choices('Comportement', 'slimeTemper', slime.temper, (Object.keys(TEMPERS) as Slime['temper'][]).map(temper => [temper, TEMPERS[temper].label, TEMPERS[temper].title, () => write({ temper })])),
     el('p', { className: 'hint' }, `${TEMPERS[slime.temper].title}. Ce qui se passe alors se règle dans Orchestrer : « voit », « perd de vue », « touche R-01 », « est rentré chez lui ».`));
-  const slider = (label: string, key: 'sight' | 'speed', value: number, min: number, max: number, step: number, unit: string) => {
+  const slider = (label: string, key: 'sight' | 'speed' | 'damage' | 'grab', value: number, min: number, max: number, step: number, words: (value: number) => string) => {
     const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
     range.setAttribute('aria-label', label);
     range.dataset.slime = key;
-    const output = el('output', {}, `${metres(value)}${unit}`);
-    range.oninput = () => { output.textContent = `${metres(range.valueAsNumber)}${unit}`; write({ [key]: range.valueAsNumber }, true); };
+    const output = el('output', {}, words(value));
+    range.oninput = () => { output.textContent = words(range.valueAsNumber); write({ [key]: range.valueAsNumber }, true); };
     range.onchange = () => write({ [key]: range.valueAsNumber });
     section.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
   };
-  slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, '');
-  slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, '/s');
+  slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, metres);
+  slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, value => `${metres(value)}/s`);
+  // The battery is R-01's life bar (greg, 2026-12-31).
+  if (slime.temper === 'hunter') {
+    slider('Batterie perdue à chaque contact', 'grab', touchDamage(slime), 0, 50, 1, value => `${value} %`);
+    section.append(el('p', { className: 'hint' }, 'Après un contact, il recule et laisse R-01 une seconde. Batterie vide, la partie est perdue.'));
+  }
 
   // SLIME-3: the jumps it makes by itself.
   section.append(el('h3', {}, 'Saut'), choices('Saut', 'slimeJump', slime.jump ?? 'none', [
@@ -57,10 +63,14 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
 
   // SLIME-4: its cannons, and what a hit does.
   section.append(el('h3', {}, 'Canons laser'), choices('Canons laser', 'slimeLaser', slime.laser ?? 'none', [
-    ['none', 'Aucun', 'Ses flancs restent fermés', () => write({ laser: undefined })],
-    ['stun', 'Sonne R-01', 'Touché, R-01 perd le contrôle une seconde', () => write({ laser: 'stun' })],
-    ['deadly', 'Ultra hard core', 'Un seul tir reçu et la partie est perdue', () => write({ laser: 'deadly' })],
+    ['none', 'Aucun', 'Ses flancs restent fermés', () => write({ laser: undefined, damage: undefined })],
+    ['stun', 'Sonne R-01', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE.stun} % de batterie`, () => write({ laser: 'stun', damage: undefined })],
+    ['deadly', 'Ultra hard core', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE.deadly} % de batterie`, () => write({ laser: 'deadly', damage: undefined })],
   ]));
+  if (slime.laser) {
+    slider('Batterie perdue par tir reçu', 'damage', laserDamage(slime), 0, 100, 5, value => `${value} %`);
+    section.append(el('p', { className: 'hint' }, 'Batterie vide, la partie est perdue ; la capsule la recharge. Dans un niveau sans batterie (R-01 › Batterie), un tir sonne seulement.'));
+  }
   if (slime.laser) section.append(el('p', { className: 'hint' }, `Il s’arrête et vise ${String(slime.aim ?? 1.2).replace('.', ',')} s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.`));
 
   // SLIME-2: asleep until a reaction wakes it, and where it walks while it does not see R-01.

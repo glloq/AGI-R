@@ -1,4 +1,5 @@
 import { CLERK_SECONDS } from './clerk';
+import { damageWords, touchWords } from './laser-damage';
 import { Z_PET_ALONE, Z_PET_CHAT, Z_PET_PATIENCE } from './z-pet';
 import { JACK_MOTION_LABELS } from './jacks';
 import { armPlaces, gathers, MARK_WORDS, rejects, spreads, type PartMark } from './parts';
@@ -149,9 +150,9 @@ export function builtinBehaviours(entities: readonly Entity[], name: (id: string
     }
     if (entity.slime) {
       kind ||= 'Slime';
-      sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' : 's’arrête près de lui et le regarde'}`, entity.slime.patrol ? 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis reprend sa patrouille' : 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis attend sur place');
+      sentences.push(`Quand il voit R-01 à moins de ${n(entity.slime.sight ?? 6)} m : le suit à ${n(entity.slime.speed ?? 1.15)} m/s, ${entity.slime.temper === 'hunter' ? 'jusqu’à le toucher, puis recule et le laisse 1 s' + (touchWords(entity.slime) ? ` ; à chaque contact, R-01 perd ${touchWords(entity.slime)}` : '') : 's’arrête près de lui et le regarde'}`, entity.slime.patrol ? 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis reprend sa patrouille' : 'Quand il ne le voit plus : va où il l’a vu, le cherche autour 10 s, puis attend sur place');
       if (entity.slime.jump) sentences.push(`En marchant : saute de temps en temps (${{ low: 'petit saut', high: 'grand saut', random: 'petit ou grand saut, au hasard' }[entity.slime.jump]}), et par-dessus ce qui lui barre la route quand il peut`);
-      if (entity.slime.laser) sentences.push(`Quand il voit R-01 : ouvre ses flancs, vise 1,2 s sans bouger, puis tire deux lasers ; touché, ${entity.slime.laser === 'deadly' ? 'R-01 perd la partie' : 'R-01 est sonné une seconde'}`);
+      if (entity.slime.laser) sentences.push(`Quand il voit R-01 : ouvre ses flancs, vise 1,2 s sans bouger, puis tire deux lasers ; touché, R-01 est sonné une seconde${damageWords(entity.slime) ? ` et perd ${damageWords(entity.slime)} ; vide, la partie est perdue` : ''}`);
       if (entity.slime.patrol) sentences.push(`Tant qu’il ne voit pas R-01 : patrouille, ${entity.slime.patrol.closed ? 'en boucle' : 'aller-retour'}, ${entity.slime.patrol.points.length} point${entity.slime.patrol.points.length > 1 ? 's' : ''}`);
       if (entity.slime.asleep) sentences.push('Au début : endormi, attend une réaction qui le réveille');
     }
