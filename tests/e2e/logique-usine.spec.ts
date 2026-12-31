@@ -57,7 +57,8 @@ test('Usine · « Voir tourner » : la ligne avance dans la vue, un réglage s�
   // Ce que R-01 aurait à presser est tenu, et dit.
   await expect(page.locator('[data-cycle-press="marche"]')).toBeChecked();
   const clock = async () => parseInt((await page.locator('[data-cycle-clock]').textContent()) ?? '0', 10);
-  await expect.poll(clock).toBeGreaterThan(1);
+  // Deux secondes simulées : plus de 10 s réelles sur une machine lente.
+  await expect.poll(clock, { timeout: 30_000 }).toBeGreaterThan(1);
   // Un réglage changé pendant la marche : elle continue au même instant.
   const before = await clock();
   const speed = page.locator('[data-cycle-detail] [data-cycle-field="speed:1"]');
