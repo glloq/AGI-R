@@ -2083,7 +2083,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (as) return tell(clip() || as.subject === undefined ? '' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
       tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
         : chosen ? 'Mode « Animer » : choisissez un comportement pour cet objet, ou créez une animation à gauche (+).'
-          : 'Mode « Animer » : choisissez l’objet à animer, à gauche ou dans la vue. « Comportements » montre ce qu’il peut faire.');
+          : 'Mode « Animer » : choisissez l’objet à animer, à gauche ou dans la vue. « Comportements » montre ce qu’il peut faire. R-01, une caméra : onglet « Animations ».');
       return;
     }
     if (foldedLibrary && shell.hasAttribute('data-hide-left')) foldLibrary(false);
@@ -2210,6 +2210,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (id.startsWith('~c')) { openCycle(id.slice(2)); return; }
       if (id.startsWith('~p')) {
         routeOpen = id.slice(2);
+        leftTab.click();
         render();
         return;
       }

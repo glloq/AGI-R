@@ -20,7 +20,7 @@ async function greens(page: Page) {
     ctx.drawImage(image, 0, 0);
     const { data: pixels } = ctx.getImageData(0, 0, image.width, image.height);
     let count = 0;
-    for (let at = 0; at < pixels.length; at += 4) if (Math.abs(pixels[at]! - 75) < 25 && Math.abs(pixels[at + 1]! - 224) < 30 && Math.abs(pixels[at + 2]! - 138) < 25) count++;
+    for (let at = 0; at < pixels.length; at += 4) if (pixels[at + 1]! > 100 && pixels[at + 1]! < 245 && pixels[at + 1]! > pixels[at]! * 1.8 && pixels[at + 1]! > pixels[at + 2]! * 1.4) count++;
     return count;
   }, shot);
 }
@@ -40,13 +40,13 @@ test('la fin du niveau : une cible verte au sol en jeu, seulement si son auteur 
   await mark.check();
   await expect(mark).toBeChecked();
   await page.locator(hooks.tester).click();
-  await expect.poll(() => greens(page), { timeout: 30_000 }).toBeGreaterThan(300);
+  await expect.poll(() => greens(page), { timeout: 30_000 }).toBeGreaterThan(1500);
   await page.locator(hooks.editer).click();
   await pick();
   await mark.uncheck();
   await page.locator(hooks.tester).click();
   await expect(page.locator(hooks.editer)).toBeVisible();
-  await expect.poll(() => greens(page), { timeout: 30_000 }).toBeLessThan(100);
+  await expect.poll(() => greens(page), { timeout: 30_000 }).toBeLessThan(500);
 });
 
 test('un objectif se lit et se règle comme une phrase', async ({ page }) => {
