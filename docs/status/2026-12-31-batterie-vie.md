@@ -12,7 +12,7 @@ Demande de greg : un laser reçu fait baisser la charge, au lieu de faire perdre
   plafond d'objets, son slime déjà validé n'y revient pas.
 - Un niveau sans batterie : un tir « Ultra hard core » y sonne seulement. Avant, il faisait perdre.
 
-- Un slime chasseur qui touche R-01 (greg, même jour) : 10 % par contact, curseur « Batterie perdue à chaque contact »
+- Un slime chasseur qui touche R-01 (greg, même jour : de la moitié au quart d'un tir) : 40 % de son tir, soit 4 % ou 10 % par contact, curseur « Batterie perdue à chaque contact »
   (`slime.grab`), puis il recule et le laisse une seconde. L'énigme toute prête « Attrapé par un slime », qui faisait
   perdre d'un coup, est retirée ; une réaction déjà écrite par elle dans un niveau garde son effet.
 

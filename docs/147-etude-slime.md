@@ -121,7 +121,7 @@ Demande de greg du 2026-12-23. Option de la fiche (`slime.laser`), absente par d
   dans toutes les formes, 10 % pour « Sonne R-01 », 25 % pour « Ultra hard core », réglable de 0 à 100 % dans la fiche
   (`slime.damage`). Les deux canons comptent pour un seul tir. Vide, c'est la fin de partie habituelle ; la capsule la
   recharge. Sans batterie dans le niveau, un tir sonne seulement.
-  Un **chasseur** qui touche R-01 lui en retire aussi, 10 % par contact, réglable (`slime.grab`), sans le sonner.
+  Un **chasseur** qui touche R-01 lui en retire aussi, 40 % de ce que retire son tir (4 % sans canons ou avec « Sonne R-01 », 10 % en « Ultra hard core »), réglable de 0 à 50 % (`slime.grab`), sans le sonner.
 - **Déroulé** : R-01 en vue, un panneau se lève sur chaque flanc et un canon sort (0,3 s). Le slime s'arrête et
   vise 1,2 s ; le bout des canons rougit. Les 0,3 dernières secondes, la visée ne bouge plus : c'est le
   moment d'esquiver. Il tire deux rayons, puis attend 2,5 à 4 s. Hors de vue, il renonce et referme.

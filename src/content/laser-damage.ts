@@ -5,9 +5,10 @@
 export const LASER_DAMAGE = { stun: 10, deadly: 25 } as const;
 interface Cannons { readonly laser?: string | undefined; readonly damage?: number | undefined }
 export const laserDamage = ({ laser, damage }: Cannons) => damage ?? (laser === undefined ? 0 : laser === 'deadly' ? LASER_DAMAGE.deadly : LASER_DAMAGE.stun);
-/** Each time a hunter touches R-01; it then steps back and leaves it a second. */
-export const TOUCH_DAMAGE = 10;
+/** Each time a hunter touches R-01: 40 % of its own shot (greg: from a quarter to a half), without cannons of the lightest one. */
+export const touchDamage = ({ grab, ...cannons }: Cannons & { readonly grab?: number | undefined }) =>
+  grab ?? Math.round((cannons.laser ? laserDamage(cannons) : LASER_DAMAGE.stun) * 0.4);
 const words = (lost: number) => (lost ? `${String(Math.round(lost * 10) / 10).replace('.', ',')} % de batterie` : undefined);
 /** « 25 % de batterie »; undefined when a hit takes nothing. */
 export const damageWords = (cannons: Cannons) => words(laserDamage(cannons));
-export const touchWords = ({ temper, grab }: { readonly temper: string; readonly grab?: number | undefined }) => (temper === 'hunter' ? words(grab ?? TOUCH_DAMAGE) : undefined);
+export const touchWords = (slime: Parameters<typeof touchDamage>[0] & { readonly temper: string }) => (slime.temper === 'hunter' ? words(touchDamage(slime)) : undefined);

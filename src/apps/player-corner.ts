@@ -59,7 +59,7 @@ export interface CornerActions {
 export const GAME_OVER_LINES = ['host link lost', 'neural uplink: no carrier', 'power cell depleted', 'R-01 offline'] as const;
 
 /** Percent of the battery lost at once from which it shows as a blow. */
-const BLOW = 4;
+const BLOW = 3;
 
 export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
   const corner = Object.assign(document.createElement('div'), { className: 'player-corner' });

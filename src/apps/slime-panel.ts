@@ -1,4 +1,4 @@
-import { laserDamage, LASER_DAMAGE, TOUCH_DAMAGE } from '../content/laser-damage';
+import { laserDamage, LASER_DAMAGE, touchDamage } from '../content/laser-damage';
 import { ROUTE_POINTS, type Room } from '../content/room';
 import { el } from './dom';
 
@@ -49,7 +49,7 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
   slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, value => `${metres(value)}/s`);
   // The battery is R-01's life bar (greg, 2026-12-31).
   if (slime.temper === 'hunter') {
-    slider('Batterie perdue à chaque contact', 'grab', slime.grab ?? TOUCH_DAMAGE, 0, 100, 5, value => `${value} %`);
+    slider('Batterie perdue à chaque contact', 'grab', touchDamage(slime), 0, 50, 1, value => `${value} %`);
     section.append(el('p', { className: 'hint' }, 'Après un contact, il recule et laisse R-01 une seconde. Batterie vide, la partie est perdue.'));
   }
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Room } from '../src/content/room';
+import { touchDamage } from '../src/content/laser-damage';
 import { reactionWarnings } from '../src/content/reaction-words';
 import { linkTargets } from '../src/content/state-links';
 import { roomSchema } from '../src/content/room-migrations';
@@ -21,9 +22,9 @@ describe('LIENS-20 : un slime se règle comme les autres objets', () => {
 
   it('attrapé par un chasseur, R-01 perd de la batterie à chaque contact, puis la partie', () => {
     const battery = { capacity: 200, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0 };
-    const levels = (grab?: number) => {
+    const levels = (more: object = {}) => {
       const room = withSlime('hunter');
-      const world = new World({ ...room, battery, entities: room.entities.map(item => (item.slime ? { ...item, slime: { ...item.slime, ...(grab === undefined ? {} : { grab }) } } : item)) });
+      const world = new World({ ...room, battery, entities: room.entities.map(item => (item.slime ? { ...item, slime: { ...item.slime, ...more } } : item)) });
       const seen = [100];
       for (let i = 0; i < 900 && !world.body.empty; i++) {
         ticks(world, 1);
@@ -33,9 +34,11 @@ describe('LIENS-20 : un slime se règle comme les autres objets', () => {
       expect(world.failure).toBeUndefined();
       return seen;
     };
-    expect(levels().slice(0, 3)).toEqual([100, 90, 80]);
-    expect(levels(50)).toEqual([100, 50, 0]);
-    expect(levels(0)).toEqual([100]);
+    expect(levels().slice(0, 3)).toEqual([100, 96, 92]);
+    // 40 % of its own shot.
+    expect([touchDamage({ laser: 'stun' }), touchDamage({ laser: 'deadly' }), touchDamage({ laser: 'deadly', damage: 40 })]).toEqual([4, 10, 16]);
+    expect(levels({ grab: 50 })).toEqual([100, 50, 0]);
+    expect(levels({ grab: 0 })).toEqual([100]);
   });
 
   it('un slime curieux ne touche jamais R-01 : la liste à vérifier le dit', () => {
