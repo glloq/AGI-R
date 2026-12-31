@@ -407,7 +407,11 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (loaded) animation = loaded;
       return disposed ? undefined : loaded;
     },
-    addStation: () => catalogAdd('capsule-station'),
+    // Nothing is put in the room from « Personnages »: « Construire » opens, with the station placed and chosen.
+    addStation: () => void leaveAteliers().then(() => {
+      host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
+      catalogAdd('capsule-station');
+    }),
   })));
   async function charactersMode() {
     const latest = await leaveAteliers('characters');

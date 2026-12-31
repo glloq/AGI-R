@@ -9,6 +9,8 @@ import type { LifeHost } from './life';
 export interface FightHost extends Pick<LifeHost, 'update' | 'figure'> {
   /** Opens one of its movements. */
   move(id: string): void;
+  /** Gives R-01 its laser. */
+  laser(): void;
   /** Opens « Ses réactions ». */
   reactions(): void;
 }
@@ -18,7 +20,7 @@ const SIDES: Readonly<Record<(typeof bodySides)[number], string>> = { front: 'De
 const AIM = 1.2, REST = 3.2;
 const seconds = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} s`;
 
-export const fights = (entity: Entity, room: Room) => entity.slime?.laser !== undefined || (entity.solid && (firesLaser(room) || armorIn(entity, undefined) !== undefined));
+export const fights = (entity: Entity) => entity.slime?.laser !== undefined || entity.solid;
 /** In a few words, for the list. */
 export function fightWord(entity: Entity, mode: string | undefined) {
   const armor = armorIn(entity, mode), aim = entity.slime?.laser ? (mode === undefined ? undefined : entity.modeTraits?.[mode]?.aim) ?? entity.slime.aim : undefined;
@@ -59,10 +61,11 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
     for (const side of bodySides) {
       const input = el('input', { type: 'checkbox', checked: !armor.sides || armor.sides.includes(side) });
       input.dataset.characterFightSide = side;
+      // One side at least: a character nothing reaches is one that is not solid.
+      input.disabled = input.checked && armor.sides?.length === 1;
+      if (input.disabled) input.title = 'Un tir doit pouvoir le toucher quelque part';
       input.onchange = () => {
         const left = bodySides.filter(item => (item === side ? input.checked : !armor.sides || armor.sides.includes(item)));
-        // One side at least: a character nothing reaches is one that is not solid.
-        if (!left.length) { input.checked = true; return; }
         armed({ sides: left.length === bodySides.length ? undefined : left });
       };
       ticks.append(el('label', { className: 'char-check' }, input, SIDES[side]));
@@ -70,11 +73,17 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
     box.append(ticks, hint(armor.sides ? 'Ailleurs, il pare le tir.' : 'Décochez les côtés où il pare les tirs : les autres sont ses points faibles.'),
       host.figure('Encaisse', 'hits', [1, 20, 1], armor.hits ?? 1, value => (value === 1 ? '1 tir' : `${value} tirs`), value => armed({ hits: value === 1 ? undefined : value })),
       hint(armor.hits ? `« Reçoit un tir laser » arrive au ${armor.hits}ᵉ tir ; chacun des autres est « encaisse un tir ».` : 'Le nombre de tirs avant que « reçoit un tir laser » arrive.'));
-    const say = button('Ce qu’il fait à chaque tir ›', () => host.reactions(), 'Le mouvement joué quand il encaisse ou pare un tir');
-    say.className = 'link-button';
-    say.dataset.characterFightReactions = '';
-    box.append(say);
-    if (!firesLaser(room)) box.append(hint('Rien ne tire au laser dans ce niveau : donnez ce tir à R-01 dans « Ses réglages ».'));
+    if (firesLaser(room)) {
+      const say = button('Ce qu’il fait à chaque tir ›', () => host.reactions(), 'Le mouvement joué quand il encaisse ou pare un tir');
+      say.className = 'link-button';
+      say.dataset.characterFightReactions = '';
+      box.append(say);
+    }
+    if (!firesLaser(room)) {
+      const give = button('Donner le tir laser à R-01', () => host.laser(), 'Dès le départ. En jeu : X maintenu pour viser, lâché pour tirer');
+      give.dataset.characterFightLaser = '';
+      box.append(hint('Rien ne tire au laser dans ce niveau : ce qui précède ne sert pas encore.'), give);
+    }
   }
   if (own !== undefined && (traits?.armor || traits?.aim !== undefined)) {
     const back = button('Comme dans ses autres humeurs', () => host.update(entity.id, item => withTraits(item, own, { armor: undefined, aim: undefined })));

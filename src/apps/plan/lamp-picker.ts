@@ -13,7 +13,8 @@ function themeImage() {
   if (!themePicture) {
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
-    const ctx = canvas.getContext('2d');
+    // Read back at once: on the graphics card, the read would wait for the picture of the room.
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (ctx) {
       ctx.fillStyle = '#c9ccc8';
       ctx.fillRect(0, 0, 48, 8);

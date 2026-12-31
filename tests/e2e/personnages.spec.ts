@@ -128,6 +128,7 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await page.setViewportSize({ width: 1366, height: 768 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
   const list = page.locator('[data-character-list]'), sheet = page.locator('[data-character-more]'), modes = page.locator('[data-character-moves] [data-character-mode]');
+  const own = (hook: string) => page.locator(`[data-character-sheet] ${hook}, [data-character-more] ${hook}`);
   await expect(list.locator('[data-character="@robot"]')).toBeVisible({ timeout: 40_000 });
 
   // How it behaves and what it plays at each moment, here too; nothing of its way.
@@ -149,25 +150,25 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await expect(sheet.locator('[data-character-mode-play="stay"]')).toHaveValue('chien-boude');
   await expect(sheet.locator('[data-character-limit="tete-tourne:to"]')).toHaveValue('15');
 
-  // CLERK has none: « + Mode » gives it two, named here; its arm goes less far there.
+  // CLERK has none: « + Humeur » gives it two, the new one opens in full and its name waits; its arm goes less far there.
   await list.locator('[data-character="clerk-guichet"]').click();
   await expect(modes).toHaveCount(0);
   await expect(page.locator('[data-character-move-new="move"]')).toHaveCount(0);
   await page.locator('[data-character-moves] [data-character-mode-add]').click();
-  await sheet.locator('[data-character-mode-name]').fill('Furieux');
-  await sheet.locator('[data-character-mode-name]').press('Enter');
+  await own('[data-character-mode-name]').fill('Furieux');
+  await own('[data-character-mode-name]').press('Enter');
   await expect(page.locator('[data-character-moves] [data-character-mode="Furieux"]')).toHaveAttribute('aria-pressed', 'true');
   // SOUVENIR-1: its mood found again in the next level, under a name; what a test left can be forgotten.
-  await expect(sheet.locator('[data-character-mode-carry-name]')).toHaveCount(0);
-  await sheet.locator('[data-character-mode-carry]').check();
-  await sheet.locator('[data-character-mode-carry-name]').fill('Bras');
+  await expect(own('[data-character-mode-carry-name]')).toHaveCount(0);
+  await own('[data-character-mode-carry]').check();
+  await own('[data-character-mode-carry-name]').fill('Bras');
   await page.evaluate(() => { localStorage.setItem('agi-r.carried', '{"Bras":"Furieux","Rex":"Ami"}'); });
-  await sheet.locator('[data-character-mode-carry-name]').press('Enter');
-  await sheet.locator('[data-character-mode-forget]').click();
-  await expect(sheet.locator('[data-character-mode-forget]')).toHaveCount(0);
+  await own('[data-character-mode-carry-name]').press('Enter');
+  await own('[data-character-mode-forget]').click();
+  await expect(own('[data-character-mode-forget]')).toHaveCount(0);
   expect(await page.evaluate(() => localStorage.getItem('agi-r.carried'))).toBe('{"Rex":"Ami"}');
-  await sheet.locator('[data-character-mode-carry]').uncheck();
-  await expect(sheet.locator('[data-character-mode-carry-name]')).toHaveCount(0);
+  await own('[data-character-mode-carry]').uncheck();
+  await expect(own('[data-character-mode-carry-name]')).toHaveCount(0);
   const limit = sheet.locator('[data-character-limit="coude-droit:to"]');
   await limit.fill('60');
   await limit.press('Enter');
@@ -175,21 +176,56 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await page.locator('[data-character-moves] [data-character-mode=""]').click();
   await expect(sheet.locator('[data-character-joint="coude-droit"]')).not.toHaveAttribute('data-limited', '');
   await page.locator('[data-character-moves] [data-character-mode="Furieux"]').click();
-  await expect(sheet.locator('[data-character-mode-ways]')).toHaveAttribute('data-character-mode-ways', '0');
+  await expect(own('[data-character-mode-ways]')).toHaveAttribute('data-character-mode-ways', '0');
 
-  // What brings it there is chosen in « Construire », and told back here.
-  await sheet.locator('[data-character-mode-build]').click();
+  // What brings it there is chosen on the spot, and is the very same line in « Construire ».
+  await own('[data-character-passage-add]').click();
+  await expect(own('[data-character-mode-ways]')).toHaveAttribute('data-character-mode-ways', '1');
+  await own('[data-character-passage-field="who"]').selectOption('~time');
+  await own('[data-character-passage-field="figure"]').fill('3');
+  await own('[data-character-passage-field="figure"]').press('Enter');
+  await own('[data-character-mode-build]').click();
   const build = page.locator('[data-object-settings]');
-  await build.locator('[data-character-passage-add]').click();
   await expect(build.locator('[data-character-passage-field="to"]')).toHaveValue('Furieux');
-  await build.locator('[data-character-passage-field="who"]').selectOption('~time');
-  await build.locator('[data-character-passage-field="figure"]').fill('3');
-  await build.locator('[data-character-passage-field="figure"]').press('Enter');
+  await expect(build.locator('[data-character-passage-field="figure"]')).toHaveValue('3');
   await build.locator('[data-character-mode="Furieux"]').click();
   await expect(build.locator('[data-puppet-moment]').first().locator('option').first()).toHaveText('Comme dans toutes les humeurs');
-  await build.locator('[data-open-character]').click();
-  await page.locator('[data-character-moves] [data-character-mode="Furieux"]').click();
-  await expect(sheet.locator('[data-character-mode-ways]')).toContainText('au bout de 3 s, depuis « Normal »');
+});
+
+test('Personnages : un boss fait de zéro sans quitter l’onglet, et R-01 dont les boutons mènent quelque part', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 80_000);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=personnages');
+  await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
+  // The biggest of them finds its place too in a small room.
+  await page.locator('[data-character-cast="kit:pallet-truck"]').click();
+  await expect(page.locator('[data-character-list] [data-character][aria-pressed="true"]')).toContainText('Camion autonome');
+  await page.locator('[data-character-cast="slime"]').click();
+  await expect(page.locator('[data-character-list] [data-character][aria-pressed="true"]')).toHaveText('Slime');
+  const sheet = page.locator('[data-character-sheet]'), add = page.locator('[data-character-moves] [data-character-mode-add]');
+  // Nothing fires in this level: the laser is given from here.
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  await sheet.locator('[data-character-fight-laser]').click();
+  await expect(sheet.locator('[data-character-fight-laser]')).toHaveCount(0);
+  for (const [index, label] of ['Phase 2', 'Vaincu'].entries()) {
+    await add.click();
+    await expect(sheet.locator('[data-character-mode-name]')).toBeFocused();
+    await sheet.locator('[data-character-mode-name]').fill(label);
+    await sheet.locator('[data-character-mode-name]').press('Enter');
+    await expect(page.locator(`[data-character-moves] [data-character-mode="${label}"]`)).toHaveAttribute('aria-pressed', 'true');
+    // A shot is what the new way proposes, from the mood before.
+    await sheet.locator('[data-character-passage-add]').click();
+    await expect(sheet.locator('[data-character-passage-field="from"] option:checked')).toHaveText(index ? 'Phase 2' : 'Normal');
+    await expect(sheet.locator('[data-character-mode-ways] option:checked', { hasText: 'reçoit un tir laser' })).toHaveCount(1);
+  }
+
+  await page.locator('[data-character="@robot"]').click();
+  await sheet.locator('[data-robot-gesture-new]').evaluate(node => (node as HTMLButtonElement).click());
+  await expect(page.locator('[data-character-gesture][aria-pressed="true"]')).toHaveCount(1);
+  await page.locator('[data-character-behaviour="@settings"]').click();
+  await sheet.locator('[data-robot-add-station]').evaluate(node => (node as HTMLButtonElement).click());
+  await expect(page.locator(hooks.atelier.construire)).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-object-settings]')).toContainText('R-01 démarre dedans');
 });
 
 test('Personnages : un slime boss en trois phases tout prêt, et une animation jouée quand on veut depuis Construire', async ({ page }) => {

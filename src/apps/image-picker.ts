@@ -1,7 +1,8 @@
 /**
  * Picture tiles for a `<select>`: the select stays the source of truth (keyboard, tests, forms)
  * and the tiles mirror its options. Clicking a tile selects its option, fires `change` and calls
- * `picked` (the inspector applies the change at once). Pictures are painted lazily and cached.
+ * `picked` (the inspector applies the change at once). A picture is painted when its tile is first on
+ * screen, and cached: the inspector opens with six pickers, most of them folded or hidden.
  */
 export function imagePicker(select: HTMLSelectElement, picture: (value: string) => HTMLCanvasElement | string | undefined, picked?: () => void, captions = false) {
   const grid = document.createElement('div');
@@ -22,14 +23,29 @@ export function imagePicker(select: HTMLSelectElement, picture: (value: string) 
     return url;
   }
 
+  const seen = typeof IntersectionObserver === 'undefined' ? undefined : new IntersectionObserver(entries => {
+    for (const { isIntersecting, target } of entries) {
+      if (!isIntersecting) continue;
+      seen!.unobserve(target);
+      paint(target as HTMLButtonElement);
+    }
+  }, { rootMargin: '200px' });
+
+  function paint(button: HTMLButtonElement) {
+    const value = button.dataset.value!;
+    const url = image(value);
+    if (url) setPicture(value, url);
+  }
+
   function rebuild() {
+    seen?.disconnect();
     grid.replaceChildren();
     for (const option of select.options) {
       const button = document.createElement('button');
       button.type = 'button';
       button.title = option.text;
       button.dataset.value = option.value;
-      const url = image(option.value);
+      const url = seen ? urls.get(option.value) : image(option.value);
       if (url) {
         const img = document.createElement('img');
         img.src = url;
@@ -48,6 +64,7 @@ export function imagePicker(select: HTMLSelectElement, picture: (value: string) 
         picked?.();
       };
       grid.append(button);
+      if (seen && url === undefined) seen.observe(button);
     }
   }
 

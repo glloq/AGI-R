@@ -25,17 +25,17 @@ const withMemory = (room: Room, id: string, change: (memory: Extract<Memory, { k
 const withEntity = (room: Room, id: string, change: (entity: Entity) => Entity): Room => ({ ...room, entities: room.entities.map(item => (item.id === id ? change(item) : item)) });
 
 /** One mode more; the first time, the character gets its two first ones: the one it has now, and `name`. */
-export function addMode(room: Room, entity: string, name = 'Mode 2'): { readonly room: Room; readonly mode: string } | undefined {
+export function addMode(room: Room, entity: string, name = 'Humeur 2'): { readonly room: Room; readonly mode: string } | undefined {
   const own = room.entities.find(item => item.id === entity), modes = modesOf(room, own);
   if (!own) return undefined;
   if (!modes) {
     if ((room.memories?.length ?? 0) >= REACTION_LIMITS.memories) return undefined;
-    const memory: Memory = { id: freshId(toId(`${entity}-modes`), roomIds(room)), label: `Mode : ${own.label}`.slice(0, 60), kind: 'steps', values: ['Normal', name] };
+    const memory: Memory = { id: freshId(toId(`${entity}-modes`), roomIds(room)), label: `Humeur : ${own.label}`.slice(0, 60), kind: 'steps', values: ['Normal', name] };
     return { room: withEntity({ ...room, memories: [...room.memories ?? [], memory] }, entity, item => ({ ...item, modes: memory.id })), mode: name };
   }
   if (modes.names.length >= REACTION_LIMITS.stepNames) return undefined;
-  let mode = `Mode ${modes.names.length + 1}`;
-  for (let k = modes.names.length + 2; modes.names.includes(mode); k++) mode = `Mode ${k}`;
+  let mode = `Humeur ${modes.names.length + 1}`;
+  for (let k = modes.names.length + 2; modes.names.includes(mode); k++) mode = `Humeur ${k}`;
   return { room: withMemory(room, modes.memory, memory => ({ ...memory, values: [...memory.values, mode] })), mode };
 }
 
@@ -195,6 +195,11 @@ export function firstPassage(room: Room, entity: Entity, modes: CharacterModes, 
   const own = objectTriggers(entity, room)[0], from = modes.names.find(name => name !== to);
   return { from, to, when: own ? own.make() : { after: 5 } };
 }
+/** What may bring it to this mode: from the one before, at a shot where the level has one. */
+export function nextPassage(room: Room, entity: Entity, modes: CharacterModes, to: string): Passage {
+  const own = objectTriggers(entity, room), shot = own.find(({ value }) => value === 'shot') ?? own[0];
+  return { from: modes.names[modes.names.indexOf(to) - 1] ?? modes.names.find(name => name !== to), to, when: shot ? shot.make() : { after: 5 } };
+}
 
 /**
  * Takes a mode away, with what the ateliers wrote for it; the last but one takes them all. The names of the
@@ -244,7 +249,7 @@ export function withTraits(entity: Entity, mode: string, change: { readonly [K i
 export const readyModes = {
   angry: { label: 'Calme, puis en colère', title: 'Un événement le fâche : il va plus vite pendant 8 s, puis se calme' },
   broken: { label: 'En marche, puis en panne', title: 'Un événement le met en panne ; il se répare avec E, ou au bout de 10 s' },
-  boss: { label: 'Boss en trois phases', title: 'À chaque tir laser reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile. Donne aussi le tir laser à R-01' },
+  boss: { label: 'Boss en trois phases', title: 'À chaque tir laser reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile. Un slime tire dès la phase 2 (il sonne R-01). Donne aussi le tir laser à R-01' },
   remembers: { label: 'Se souvient de R-01', title: 'Un mauvais coup le rend méfiant, une aide en fait un ami ; il s’en souvient jusqu’à la fin du niveau, sauvegarde comprise' },
 } as const;
 export type ReadyModes = keyof typeof readyModes;
@@ -284,9 +289,11 @@ export function layModes(room: Room, id: string, ready: ReadyModes): Room {
     traits('En panne', { out: 'broken' });
     return next;
   }
-  if (entity.slime?.laser) traits('Phase 1', { laser: false });
+  // A boss that never fights back is none: a slime without guns gets those that only stun.
+  if (entity.slime && !entity.slime.laser) next = withEntity(next, id, item => ({ ...item, slime: { ...item.slime!, laser: 'stun' } }));
+  if (entity.slime) traits('Phase 1', { laser: false });
   traits('Phase 2', { speed: 1.4 });
   traits('Phase 3', { speed: 1.8, ...(entity.slime ? { temper: 'hunter' as const } : {}) });
-  traits('Vaincu', { speed: 0, out: 'beaten', ...(entity.slime?.laser ? { laser: false as const } : {}) });
+  traits('Vaincu', { speed: 0, out: 'beaten', ...(entity.slime ? { laser: false as const } : {}) });
   return next;
 }

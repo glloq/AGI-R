@@ -101,7 +101,7 @@ export class Stage extends LiveRun {
     if (trial === 'bump' || trial === 'ram') return 'Il ne l’a pas senti : il n’y a pas la place, ici, de le heurter sur le côté.';
     if (trial === 'press') return this.pressed ? 'Il ne répond pas à E.' : 'E n’a rien fait : il ne peut pas être touché d’ici.';
     if (trial === 'parry') return 'Le tir est paré, et rien ne le montre : choisissez un mouvement pour « Quand il pare un tir » dans « Ses réactions ».';
-    if (trial === 'shot') return 'Un tir ne lui fait rien. Pour qu’il réagisse : « Ses réactions », ou un passage d’humeur « reçoit un tir laser » dans Construire.';
+    if (trial === 'shot') return 'Un tir ne lui fait rien. Pour qu’il réagisse : « Ses réactions », ou une humeur où il passe quand il « reçoit un tir laser ».';
     return noticesAt(entity) === undefined ? 'Il ne regarde pas R-01 : ce personnage n’a pas de réaction à son approche.' : 'Il le voit, mais aucun mouvement n’est choisi pour ce moment. Choisissez-en un dans « Ses réactions ».';
   }
   /** Changed while it runs: tried again from the start by the atelier. */

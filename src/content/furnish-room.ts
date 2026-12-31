@@ -1,8 +1,9 @@
 import { collisionBodies, routeBodies, worldBox } from './collision-bodies';
 import { dressedEntities, type Garnish } from './dressed-prefabs';
-import { storeyElevation } from './floor-plan-storeys';
+import { storeyElevation, stairsShape } from './floor-plan-storeys';
 import { FURNISH_THEMES, type FurnishTheme, type FurnishUnit, type UnitPart } from './furnish-themes';
 import { createPiece } from './pieces';
+import { R01_BOX } from './robot-passage';
 import { inRoom, roomCeilingY, roomFloorY, roomRects } from './room-rects';
 import { rotateEntity, turnEntity } from './room-edit';
 import { ROOM_LIMITS, type Entity, type FloorPlan, type Room } from './room';
@@ -12,9 +13,10 @@ import { ROOM_LIMITS, type Entity, type FloorPlan, type Room } from './room';
  * time. The Lab works it out and writes ordinary objects: the level keeps no trace of the theme, the
  * game loads nothing of this. Pure: the same level and the same `seed` give the same furniture.
  *
- * The rules the furniture follows: it stands against whole walls only, leaves the front of every
- * opening and of everything that works free, and a passage of `PASSAGE` stays between all of these
- * and the front of each piece of furniture.
+ * The rules the furniture follows: it stands against whole walls only (those round the room, and both
+ * faces of the interior walls), leaves the front of every opening and of everything that works free,
+ * and a passage of `passageOf` stays between all of these and the front of each piece of furniture.
+ * What was joined by a narrower way only (a tight door) stays joined by it.
  */
 
 type Vec3 = [number, number, number];
@@ -23,6 +25,8 @@ interface Flat { readonly x0: number; readonly z0: number; readonly x1: number; 
 
 /** The narrowest way left between the furniture (m): R-01 in all its shapes, and a character. */
 export const PASSAGE = 0.8;
+/** The same where R-01 is bigger (`robotScale`): its own width and as much air as at its normal size, up to 60 cm. */
+export const passageOf = (scale = 1) => Math.max(PASSAGE, R01_BOX.width * scale + 0.2);
 /** Depth kept free in front of an opening, and round what works (m). */
 const DOORSTEP = 1.1;
 const AROUND = 0.6;
@@ -58,7 +62,7 @@ const meet = (a: Box, b: Box, gap = 0) => [0, 1, 2].every(k => a.min[k]! < b.max
 const turned = (x: number, z: number, yaw: number): [number, number] => ([[x, z], [z, -x], [-x, -z], [-z, x]] as [number, number][])[((yaw % 4) + 4) % 4]!;
 
 /** The ground of the room in small squares: what is taken, what must stay free, and what is still joined. */
-function groundOf(room: Room, target: FloorPlan['rooms'][number], floor: number, bodies: readonly Entity[]) {
+function groundOf(target: FloorPlan['rooms'][number], floor: number, bodies: readonly Entity[], widths: readonly number[]) {
   const rects = roomRects(target);
   const x0 = Math.min(...rects.map(rect => rect.x)), z0 = Math.min(...rects.map(rect => rect.z));
   const width = Math.max(...rects.map(rect => rect.x + rect.width)) - x0, depth = Math.max(...rects.map(rect => rect.z + rect.depth)) - z0;
@@ -72,27 +76,25 @@ function groundOf(room: Room, target: FloorPlan['rooms'][number], floor: number,
   };
   const flat = (box: Box, grow = 0): Flat => ({ x0: box.min[0] - grow, x1: box.max[0] + grow, z0: box.min[2] - grow, z1: box.max[2] + grow });
   // 1: a robot's middle cannot be there. Taken: something stands there. Kept: nothing may be put there.
-  const barred = new Uint8Array(nx * nz), kept = new Uint8Array(nx * nz), holes = new Uint8Array(nx * nz).fill(1);
+  const barred = widths.map(() => new Uint8Array(nx * nz)), kept = new Uint8Array(nx * nz), holes = new Uint8Array(nx * nz).fill(1);
   const boxes = bodies.map(boxOfBody);
   // No floor under it (a hatch, a stairwell): nothing stands there, and its edge stays free.
   for (const box of boxes) if (Math.abs(box.max[1] - floor) < 0.04) each(flat(box, step / 2), cell => { holes[cell] = 0; });
   for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
     const cell = j * nx + i, [x, z] = middle(i, j);
-    if (!inRoom(target, x, z)) { barred[cell] = 1; kept[cell] = 1; continue; }
+    if (!inRoom(target, x, z)) { for (const on of barred) on[cell] = 1; kept[cell] = 1; continue; }
     if (holes[cell]) {
       each({ x0: x - AROUND, x1: x + AROUND, z0: z - AROUND, z1: z + AROUND }, near => { kept[near] = 1; });
-      barred[cell] = 1;
+      for (const on of barred) on[cell] = 1;
     }
   }
-  const bar = (box: Box, into = barred) => each(flat(box, PASSAGE / 2 - step / 2), cell => { into[cell] = 1; });
-  for (const box of boxes) if (box.max[1] > floor + 0.05 && box.min[1] < floor + 1.8) bar(box);
-  const keep = (area: Flat) => each(area, cell => { kept[cell] = 1; });
-  const cellAt = ([x, z]: readonly [number, number]) => {
-    const i = Math.floor((x - x0) / step), j = Math.floor((z - z0) / step);
-    return i < 0 || j < 0 || i >= nx || j >= nz ? -1 : j * nx + i;
+  const bar = (box: Box, width: number, into: Uint8Array) => {
+    if (box.max[1] > floor + 0.05 && box.min[1] < floor + 1.8) each(flat(box, width / 2 - step / 2), cell => { into[cell] = 1; });
   };
+  for (const box of boxes) widths.forEach((width, k) => bar(box, width, barred[k]!));
+  const keep = (area: Flat) => each(area, cell => { kept[cell] = 1; });
   /** The free square nearest a place, within reach of it; -1: none. */
-  const freeNear = (at: readonly [number, number], on = barred, reach = 0.9) => {
+  const freeNear = (at: readonly [number, number], on: Uint8Array, reach = 0.9) => {
     let best = -1, near = reach;
     each({ x0: at[0] - reach, x1: at[0] + reach, z0: at[1] - reach, z1: at[1] + reach }, cell => {
       if (on[cell]) return;
@@ -115,25 +117,33 @@ function groundOf(room: Room, target: FloorPlan['rooms'][number], floor: number,
   };
   /** Whether a box stands on kept ground. */
   const onKept = (box: Box) => { let found = false; each(flat(box, step / 2), cell => { found ||= kept[cell] === 1; }); return found; };
-  return { rects, step, barred, bar, keep, cellAt, freeNear, reached, onKept, boxes };
+  return { rects, barred, bar, keep, freeNear, reached, onKept, boxes };
 }
 
-/** The whole stretches of wall round the room, and the openings between them (their middle, 50 cm inside). */
-function wallsOf(target: FloorPlan['rooms'][number], floor: number, ceiling: number, bodies: readonly Entity[]) {
+/** The whole stretches of wall round the room and inside it, and the openings between them (their middle, 50 cm inside). */
+function wallsOf(plan: FloorPlan, target: FloorPlan['rooms'][number], floor: number, ceiling: number, bodies: readonly Entity[]) {
   const stretches: Stretch[] = [], openings: { readonly at: [number, number]; readonly flat: Flat }[] = [];
   const walls = bodies.filter(body => body.structure === 'wall').map(boxOfBody);
   const top = Math.min(floor + WALL_TO, ceiling - 0.1);
   const step = 0.05;
-  for (const rect of roomRects(target)) for (const [axis, side] of [[2, 0], [2, 1], [0, 0], [0, 1]] as const) {
+  interface Line { readonly axis: 0 | 2; readonly line: number; readonly inward: 1 | -1; readonly start: number; readonly length: number; readonly inside?: true }
+  const lines: Line[] = roomRects(target).flatMap(({ x, z, width, depth }): Line[] => [
+    { axis: 2, line: z, inward: 1, start: x, length: width }, { axis: 2, line: z + depth, inward: -1, start: x, length: width },
+    { axis: 0, line: x, inward: 1, start: z, length: depth }, { axis: 0, line: x + width, inward: -1, start: z, length: depth },
+  ]);
+  // An interior wall has two faces, each with the room in front of it.
+  for (const { storey, points } of plan.partitions) if ((storey ?? 0) === (target.storey ?? 0)) points.slice(1).forEach((to, k) => {
+    const from = points[k]!, axis = Math.abs(to[0] - from[0]) > Math.abs(to[1] - from[1]) ? 2 : 0, u = axis === 2 ? 0 : 1;
+    if (!inRoom(target, (from[0] + to[0]) / 2 + 0.01, (from[1] + to[1]) / 2 + 0.01)) return;
+    for (const inward of [1, -1] as const) lines.push({ axis, line: from[1 - u]!, inward, start: Math.min(from[u]!, to[u]!), length: Math.abs(to[u]! - from[u]!), inside: true });
+  });
+  for (const { axis, line, inward, start, length, inside } of lines) {
     const along: 0 | 2 = axis === 0 ? 2 : 0;
-    const line = axis === 0 ? rect.x + side * rect.width : rect.z + side * rect.depth;
-    const inward = side ? -1 : 1;
-    const start = along === 0 ? rect.x : rect.z, length = along === 0 ? rect.width : rect.depth;
     const place = (t: number, away: number): [number, number] => (axis === 0 ? [line + inward * away, t] : [t, line + inward * away]);
     const near = walls.filter(wall => wall.min[axis] < line + 0.3 && wall.max[axis] > line - 0.3 && wall.max[axis] - wall.min[axis] < 0.7);
     let run: { kind: 'wall' | 'open'; at: number; from: number; to: number } | undefined;
     const close = () => {
-      if (run?.kind === 'wall' && run.to - run.from > 0.25) stretches.push({ axis, at: run.at, from: run.from, to: run.to, yaw: axis === 2 ? (side ? 2 : 0) : side ? 3 : 1 });
+      if (run?.kind === 'wall' && run.to - run.from > 0.25) stretches.push({ axis, at: run.at, from: run.from, to: run.to, yaw: axis === 2 ? (inward < 0 ? 2 : 0) : inward < 0 ? 3 : 1 });
       if (run?.kind === 'open' && run.to - run.from > 0.15) {
         const [ax, az] = place(run.from - 0.1, -0.1), [bx, bz] = place(run.to + 0.1, DOORSTEP);
         openings.push({ at: place((run.from + run.to) / 2, 0.55), flat: { x0: Math.min(ax, bx), x1: Math.max(ax, bx), z0: Math.min(az, bz), z1: Math.max(az, bz) } });
@@ -142,12 +152,15 @@ function wallsOf(target: FloorPlan['rooms'][number], floor: number, ceiling: num
     };
     for (let t = start + step / 2; t < start + length; t += step) {
       // Where two parts of the room meet there is no wall, and nothing to keep free either.
-      if (inRoom(target, ...place(t, -0.1))) { close(); continue; }
+      if (inside ? !inRoom(target, ...place(t, 0.2)) : inRoom(target, ...place(t, -0.1))) { close(); continue; }
       const here = near.filter(wall => wall.min[along] <= t && wall.max[along] >= t && wall.max[1] > floor + WALL_FROM && wall.min[1] < top);
       let covered = floor + WALL_FROM;
       for (const wall of [...here].sort((a, b) => a.min[1] - b.min[1])) if (wall.min[1] <= covered + 0.02) covered = Math.max(covered, wall.max[1]);
       const whole = covered >= top - 0.02;
       const face = whole ? (inward > 0 ? Math.max(...here.map(wall => wall.max[axis])) : Math.min(...here.map(wall => wall.min[axis]))) : 0;
+      // Another wall meets this one here: the stretch ends at its face.
+      const [fx, fz] = whole ? (axis === 0 ? [face + inward * 0.05, t] : [t, face + inward * 0.05]) : place(t, 0.2);
+      if (walls.some(wall => wall.min[0] < fx && wall.max[0] > fx && wall.min[2] < fz && wall.max[2] > fz && wall.max[1] > floor + WALL_FROM && wall.min[1] < top)) { close(); continue; }
       const kind = whole ? 'wall' : 'open';
       if (run && (run.kind !== kind || Math.abs(run.at - face) > 0.01)) close();
       run = run ? { ...run, to: t + step / 2 } : { kind, at: face, from: t - step / 2, to: t + step / 2 };
@@ -170,12 +183,35 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   const pick = <T>(list: readonly T[]): T => list[Math.floor(random() * list.length)]!;
 
   const bodies = [...collisionBodies(room.entities), ...routeBodies(room)].filter(body => body.solid);
-  const ground = groundOf(room, target, floor, bodies);
-  const { stretches, openings } = wallsOf(target, floor, ceiling, bodies);
-  /** Places that must stay joined: openings, R-01's start, what works, the front of the furniture. */
-  const stops: number[] = [];
-  const stop = (at: readonly [number, number]) => { const cell = ground.freeNear(at); if (cell >= 0) stops.push(cell); };
+  // The way left between the furniture, then the narrower ones some places are joined by only.
+  const scale = room.robotScale ?? 1, wide = passageOf(scale), slim = R01_BOX.width * scale + 0.1;
+  const widths = [wide, (wide + slim) / 2, slim];
+  const ground = groundOf(target, floor, bodies, widths);
+  const { stretches, openings } = wallsOf(plan, target, floor, ceiling, bodies);
+  /** Places that must stay joined: openings, stairs, R-01's start, what works. */
+  const places: { readonly at: readonly [number, number]; readonly reach: number }[] = [];
+  const stop = (at: readonly [number, number], reach = 0.9) => { places.push({ at, reach }); };
   for (const opening of openings) { ground.keep(opening.flat); stop(opening.at); }
+  /** The ground in front of an end (stairs, a duct) at `at`, left by going `way`. */
+  const landing = ([x, z]: readonly [number, number], [wx, wz]: readonly [number, number], half: number) => {
+    const ahead = [x + wx * 0.55, z + wz * 0.55] as const;
+    if (!inRoom(target, ...ahead)) return;
+    const [sideX, sideZ] = [Math.abs(wz) * half, Math.abs(wx) * half];
+    ground.keep({ x0: Math.min(x, x + wx * DOORSTEP) - sideX, x1: Math.max(x, x + wx * DOORSTEP) + sideX, z0: Math.min(z, z + wz * DOORSTEP) - sideZ, z1: Math.max(z, z + wz * DOORSTEP) + sideZ });
+    stop(ahead);
+  };
+  const storey = target.storey ?? 0;
+  for (const stairs of plan.stairs) {
+    const shape = stairsShape(plan, stairs), half = Math.max(0.5, stairs.width / 2);
+    const up = shape.alongX ? [shape.sign, 0] as const : [0, shape.sign] as const;
+    if (shape.storey === storey) landing([stairs.x, stairs.z], [-up[0], -up[1]], half);
+    // A stairwell may be left either way: only the side in the room counts.
+    if (shape.storey + 1 === storey) for (const way of shape.cage ? [[1, 0], [-1, 0], [0, 1], [0, -1]] as const : [up]) landing(shape.top, way, half);
+  }
+  for (const duct of plan.ducts) if ((duct.storey ?? 0) === storey) for (const [end, before] of [[duct.points[0]!, duct.points[1]!], [duct.points.at(-1)!, duct.points.at(-2)!]] as const) {
+    const [dx, dz] = [end[0] - before[0], end[1] - before[1]], length = Math.hypot(dx, dz) || 1;
+    landing([end[0], end[1]], [dx / length, dz / length], 0.5);
+  }
   const near = (x: number, y: number, z: number) => inRoom(target, x, z) && y > floor - 0.5 && y < ceiling;
   const [sx, sy, sz] = room.spawn;
   if (near(sx, sy, sz)) { ground.keep({ x0: sx - 1, x1: sx + 1, z0: sz - 1, z1: sz + 1 }); stop([sx, sz]); }
@@ -206,6 +242,17 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     }
   }
   const taken = [...ground.boxes, ...decor];
+  /** For each way, what it joins before any furniture: these squares stay joined. A narrower way counts for what it adds only. */
+  const joined = widths.map((_, k): number[][] => {
+    const cells = [...new Set(places.map(({ at, reach }) => ground.freeNear(at, ground.barred[k]!, reach)).filter(cell => cell >= 0))];
+    const groups: number[][] = [];
+    while (cells.length) {
+      const seen = ground.reached(cells[0]!, ground.barred[k]!);
+      groups.push(cells.filter(cell => seen[cell]));
+      cells.splice(0, cells.length, ...cells.filter(cell => !seen[cell]));
+    }
+    return groups;
+  });
 
   let all = [...room.entities];
   const ids = new Set(all.map(entity => entity.id));
@@ -244,6 +291,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     const fresh: string[] = [];
     const undo = () => { for (const id of fresh) { ids.delete(id); assemblies.delete(id); } return false; };
     const boxes: Box[] = [];
+    const uses: { readonly k: number; readonly cell: number; readonly group: number[] | undefined }[] = [];
     for (const part of parts) {
       const slack = part.slack ?? 0;
       const [dx, dz] = turned(part.at[0] + between(-slack, slack), part.at[1] + (slack ? between(0, slack) : 0), yaw);
@@ -258,19 +306,24 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
       if (!inside(box) || box.max[1] > ceiling - 0.02 || taken.some(other => meet(box, other)) || (box.min[1] < floor + 0.05 && ground.onKept(box))) return undo();
     }
     if (boxes.some((box, k) => boxes.some((other, n) => n > k && meet(box, other, -0.02)))) return undo();
-    if (unit.place !== 'wall-mounted') {
-      const next = ground.barred.slice();
-      for (const box of boxes) ground.bar(box, next);
-      const uses = (unit.front ?? []).map(([ux, uz]) => { const [dx, dz] = turned(ux, uz, yaw); return ground.freeNear([x + dx, z + dz], next, 0.6); });
-      if (uses.some(cell => cell < 0)) return undo();
-      const goals = [...stops, ...uses];
-      if (goals.length) {
-        const seen = ground.reached(goals[0]!, next);
-        if (goals.some(cell => !seen[cell])) return undo();
-      }
-      ground.barred.set(next);
-      stops.push(...uses);
+    const next = ground.barred.map(on => on.slice());
+    for (const box of boxes) widths.forEach((width, k) => ground.bar(box, width, next[k]!));
+    if (joined.some((groups, k) => groups.some(cells => { const seen = ground.reached(cells[0]!, next[k]!); return cells.some(cell => !seen[cell]); }))) return undo();
+    // The front of the furniture: by the widest way that gets there from one of these places.
+    for (const [ux, uz] of unit.place === 'wall-mounted' ? [] : unit.front ?? []) {
+      const [dx, dz] = turned(ux, uz, yaw);
+      const found = widths.some((_, k) => {
+        const cell = ground.freeNear([x + dx, z + dz], next[k]!, 0.6);
+        if (cell < 0) return false;
+        const seen = ground.reached(cell, next[k]!), group = joined[k]!.find(cells => seen[cells[0]!]);
+        if (!group && joined.some(groups => groups.length)) return false;
+        uses.push({ k, cell, group });
+        return true;
+      });
+      if (!found) return undo();
     }
+    for (const { k, cell, group } of uses) if (group) group.push(cell); else joined[k]!.push([cell]);
+    ground.barred.forEach((on, k) => on.set(next[k]!));
     taken.push(...boxes);
     added.push(...made);
     all = [...all, ...made];
