@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { floorPlanSchema } from '../src/content/room';
 import { moveRoom, singleRoomPlan } from '../src/content/floor-plan';
 import { interpretStroke } from '../src/content/floor-plan-ops';
-import { addPartition, addPillar, addStairs, checked, rectOutline, removeRoom } from '../src/apps/room-tool';
+import { addPartition, addPillar, addStairs, addStairsUp, stairsSpot, checked, rectOutline, removeRoom } from '../src/apps/room-tool';
 import { storeyPlan } from '../src/content/floor-plan-storeys';
 
 const two = () => {
@@ -62,6 +62,13 @@ describe('outil Pièces : cloisons et escaliers (note 22)', () => {
     const plan = singleRoomPlan(6, 5, 2.6);
     const room = plan.rooms[0]!;
     expect(addStairs(plan, 0, plan, room.x + 1, room.z + 2)).toEqual({ reason: 'Escalier : ajoutez d’abord un étage au-dessus (bouton « ＋ Étage » en haut de l’outil).' });
+    // From the tool, the missing storey comes with them, over the room clicked (CONTROLE-1).
+    const both = addStairsUp(plan, 0, room.x + 1, room.z + 2.5);
+    expect('plan' in both && [both.plan.storeys?.length, both.plan.rooms.length, both.plan.stairs.length]).toEqual([2, 2, 1]);
+    expect(addStairsUp(plan, 0, room.x - 5, room.z)).toHaveProperty('reason');
+    // A click in the middle, no way fits from there: moved back to the nearest place that does.
+    const spot = stairsSpot(plan, 0, room.x + 3.5, room.z + 2.5)!;
+    expect(addStairsUp(plan, 0, spot.x, spot.z, 'human', spot.direction)).toHaveProperty('id');
     const up = floorPlanSchema.parse({ ...plan, storeys: [{ label: 'Rez' }, { label: 'Étage' }], rooms: [...plan.rooms, { ...room, id: 'haut', storey: 1 }] });
     const made = addStairs(up, 0, storeyPlan(up, 0), room.x + 1, room.z + 2.5);
     expect('plan' in made && made.plan.stairs).toHaveLength(1);

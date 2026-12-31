@@ -57,6 +57,7 @@ export function entityKind(entity: Entity): string {
   }
   if (mechanism?.type === 'decal') return `Affichage · ${displayNames[mechanism.content]}`;
   if (mechanism?.type === 'item' && mechanism.disk) return 'Disquette';
+  if (mechanism?.type === 'speaker' && entity.soundPurpose === 'ambience') return 'Ambiance sonore';
   if (mechanism?.type === 'light') return mechanism.kind === 'spot' ? 'Lumière · spot' : 'Lumière';
   // A picture projector lit on command carries a lamp: it stays a projector for the author.
   if (mechanism && !(mechanism.type === 'lamp' && isProjector(entity.model))) return mechanismNames[mechanism.type];

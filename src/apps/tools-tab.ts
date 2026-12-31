@@ -14,7 +14,7 @@ const familyOf = (tool: ToolEntry) => TOOL_GROUPS.find(group => group.tools.incl
 /** The button that stands for a tool in its family's row: itself, or the tool it is reached from. */
 const tileOf = (tool: ToolEntry) => tool.under ?? tool.key;
 
-export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | undefined) {
+export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | undefined, about?: (tool: ToolEntry | undefined) => void) {
   const layout = document.createElement('div');
   layout.className = 'tools-layout';
   layout.innerHTML = `
@@ -85,6 +85,7 @@ export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | unde
   function sync(side: HTMLElement) {
     const shown = tools.find(tool => side.querySelector(railSelector(tool))?.getAttribute('aria-pressed') === 'true');
     for (const tile of home.querySelectorAll<HTMLElement>('[data-tool-tile]')) tile.setAttribute('aria-pressed', String(shown !== undefined && tile.dataset.toolTile === tileOf(shown)));
+    about?.(shown);
     if (!shown) {
       // Closed with its panel (« Tester », another atelier, another tab): never the panel of a tool
       // nobody chose in its place. It opens again when the tab is back.

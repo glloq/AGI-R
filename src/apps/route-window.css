@@ -226,8 +226,8 @@
 .duct-gauges button { flex: 1; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
 .duct-gauges button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 /* The rooms of the storey: the name, then its size apart (no « Quai6 × 6 m »). */
-:is(.room-side [data-room-item], [data-door-tool-item], [data-duct-item]) .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
-.room-side [data-room-item] .route-item-name small { flex: none; opacity: .75; }
+:is(.room-side [data-room-item], .room-side [data-room-part], [data-door-tool-item], [data-duct-item]) .route-item-name { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; width: 100%; }
+.room-side :is([data-room-item], [data-room-part]) .route-item-name small { flex: none; opacity: .75; }
 [data-door-tool-item] .route-item-name small, [data-duct-item] .route-item-name small { min-width: 0; overflow: hidden; text-overflow: ellipsis; opacity: .75; }
 /* PIECES-4 à 6 : barre des étages, hauteur libre, lien des pièces collées. */
 .room-side .room-storeys { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
@@ -263,15 +263,11 @@
 .room-side .room-level > b { font-size: 12px; margin-top: 6px; }
 .room-side .room-level label.room-check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
 .room-side .room-level label:not(.room-check) { display: grid; grid-template-columns: minmax(0, 1fr) 5em; align-items: center; gap: 6px; font-size: 12px; }
-/* PIECES-15 : trémies, taille et garde-corps dans la liste. */
-.room-side .room-well { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-.room-side .room-well input[type="number"] { width: 4.2em; }
-.room-side .room-well .room-check { display: flex; gap: 4px; align-items: center; font-size: 12px; }
-/* ESC-3 : arrêts et faux étages d'un ascenseur. */
-.room-side .room-lift { display: flex; flex-wrap: wrap; gap: 4px 6px; align-items: center; }
-.room-side .room-lift-stops { display: flex; flex-wrap: wrap; gap: 4px 10px; width: 100%; font-size: 12px; }
-.room-side .room-lift-stops label { display: inline-flex; gap: 4px; align-items: center; }
-.room-side .room-lift-fake { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center; width: 100%; font-size: 12px; }
+/* CONTROLE-1 : la fiche d'un ascenseur, d'une trémie ou d'une trappe, dans l'inspecteur. */
+.room-side .room-hatch { font-size: 12px; }
+.room-side .room-hatch button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
+.room-part-sheet { display: grid; gap: 6px; }
+.room-side .room-lift-stops { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 /* Lot AC-5: colour swatches of a robot flap or grille. */
 .door-picker .door-picker-tint { width: 20px; min-height: 20px; border: 1px solid #4c565b; }
 .duct-tints .duct-tint { width: 20px; height: 20px; min-height: 20px; padding: 0; border: 1px solid #4c565b; border-radius: 4px; }
@@ -297,13 +293,7 @@
 .route-others::before { content: '▸ '; }
 .route-others[aria-expanded="true"]::before { content: '▾ '; }
 .conveyor-tool .conveyor-tool-settings > span, .conveyor-tool .conveyor-tool-settings > label { font-size: 12px; font-weight: 600; color: #b8c7d1; }
-.conveyor-tool .conveyor-tool-settings select, .room-side .room-lift select { font-size: 12px; padding: 4px 6px; }
-.room-side .room-hatch { font-size: 12px; }
-.room-side .room-hatch button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
-.room-side .room-lift-fake input { padding: 4px 6px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
-.room-side .room-lift-cabin { display: flex; flex-wrap: wrap; gap: 6px 12px; width: 100%; font-size: 12px; }
-.room-side .room-lift-cabin select, .room-side .room-lift-cabin input { padding: 3px 5px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
-.room-side .room-lift-cabin input { width: 4em; }
+.conveyor-tool .conveyor-tool-settings select { font-size: 12px; padding: 4px 6px; }
 /* INSPECTEUR-9: the duct tool at the size of the other tools; a name and its list on one line. */
 .duct-side .duct-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; margin: 0; font-size: 12px; }
 .duct-side .duct-row > select { flex: 0 1 58%; height: 28px; margin: 0; padding: 0 6px; font-size: 12px; }

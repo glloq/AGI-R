@@ -41,6 +41,24 @@ export interface ConnectRoom {
   boxes?: readonly ConnectBox[];
 }
 
+interface Standing extends ConnectBox { readonly id: string; readonly parent?: string; readonly structure?: string }
+
+/**
+ * The piece of furniture an object stands on, for a route along the ground or at a height
+ * (CONTROLE-2): a click on the keyboard of a desk laid the « floor » cable at the height of the
+ * desk top. A floor, a platform or a wall is not furniture: the object itself is linked there.
+ */
+export function standingOn<T extends Standing>(entity: T, entities: readonly T[]): T {
+  let found = entity;
+  for (let step = 0; step < 8 && found.parent; step++) {
+    const under = entities.find(item => item.id === found.parent);
+    if (!under || under.structure || low(found, 1) < high(under, 1) - 0.05) break;
+    if (Math.min(under.size[0], under.size[2]) >= 2 && under.size[1] <= 0.5) break;
+    found = under;
+  }
+  return found;
+}
+
 /** Closer than this, two points are one (the routes' own limit is 2 cm). */
 const SAME = 0.025;
 /** Over the higher top, a rigid tube from top to top without a ceiling goes this high (m). */

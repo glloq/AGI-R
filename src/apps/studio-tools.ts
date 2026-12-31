@@ -8,18 +8,29 @@ import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab, leadOf } from '../content/prefabs';
 import type { Entity } from '../content/room';
 import { describeError } from '../content/validation-messages';
-import { aimEntity, placeBeside, placeOn, surfaceHit } from '../runtime/placement';
+import { aimEntity, placeBeside, placeOn, surfaceHit, type SurfaceHit } from '../runtime/placement';
 import { lengthened } from '../content/belt-length';
 import { astride } from '../runtime/on-belt';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { startCapsule } from './robot-settings';
 import { covers, placeEnd } from './source-place';
+import { footOfWall, wallBeside } from './drop-aside';
 import { ROBOT_OBJECT, robotObject } from './robot-object';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
 import { inferParents } from '../content/hierarchy';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
+
+/** How high (m) a piece found its wall hangs: its own height, or an eye's for a screen or a lamp of the kit, known by its size only. */
+function hangingHeight(piece: Entity): number {
+  if (piece.position[1] > piece.size[1] / 2 + 0.01) return piece.position[1];
+  const kind = piece.mechanism?.type;
+  // R-01 answers an intercom by hand.
+  if (piece.model === 'intercom') return 0.6;
+  if (kind === 'light' || kind === 'speaker') return 1.6;
+  return piece.zia || piece.screen || piece.model === 'projection-screen' || kind === 'lamp' ? Math.max(1.3, piece.size[1] / 2 + 0.6) : 0;
+}
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
@@ -32,6 +43,8 @@ type Proposal =
 
 /** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
 const HAND_HEIGHT = 0.35;
+/** What hangs on a wall unless the author looks at something else that carries it (a table, a machine). */
+const UPRIGHT: ReadonlySet<string> = new Set(['speaker', 'light', 'lamp', 'receiver', 'facing-sensor']);
 /** A camera placed by a click watches from above R-01 (LIENS-17). */
 const WATCH_HEIGHT = 1.6;
 
@@ -68,9 +81,10 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
 
   const onLine = ({ entity, on, valid, reason, longer }: NonNullable<ReturnType<typeof astride>>): Proposal => ({ kind: 'entity', entity: { ...entity, parent: on }, valid, ...(reason ? { reason } : {}), onBelt: true, ...(longer ? { longer } : {}) });
 
-  function propose(choice: string, x: number, y: number): Proposal | undefined {
+  const propose = (choice: string, x: number, y: number) => proposeOn(choice, hitAt(x, y));
+
+  function proposeOn(choice: string, hit: SurfaceHit | undefined): Proposal | undefined {
     const room = editor.document;
-    let hit = hitAt(x, y);
     if (!room || !hit) return undefined;
     // The editor hides the ceilings: a hanging poster (lot AF-5) or a ceiling lamp (lot LAMPES-1,
     // greg 2026-12-18) aimed at the floor goes to the ceiling straight above that point.
@@ -98,6 +112,46 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       return { kind: 'entity', entity: createPiece(room, 'block'), valid: false, reason: describeError(error) };
     }
   }
+
+  /**
+   * What a drag lets go here (CONTROLE-2): where it is aimed, else the support it waits for just
+   * beside. What stands goes to the foot of the wall under the pointer, what hangs on the wall next
+   * to the floor under it. The preview shows that place while the tile is dragged.
+   */
+  function proposeDrop(choice: string, x: number, y: number): Proposal | undefined {
+    const room = editor.document;
+    const hit = hitAt(x, y);
+    const first = proposeOn(choice, hit);
+    if (!room || !hit || !first || first.valid) return first;
+    const mount = choice.startsWith('prefab:') ? 'floor' : pieceMount(choice);
+    let aside: Proposal | undefined;
+    if (mount !== 'wall' && Math.abs(hit.normal[1]) < 0.5) {
+      // A ceiling lamp too: from that floor point, `proposeOn` goes up to the ceiling.
+      aside = proposeOn(choice, footOfWall(room, hit, sizeOf(first), editor.grid));
+    } else if (mount === 'wall' && hit.normal[1] > 0.5 && first.kind === 'entity') {
+      const usual = hangingHeight(createPiece(room, choice)) || 1.3;
+      const control = handGesture(first.entity) !== undefined;
+      // A control goes where R-01's hands reach it, anything else at its usual height.
+      const heights = control ? Array.from({ length: 20 }, (_, step) => HAND_HEIGHT + step * 0.05) : [usual];
+      for (const height of heights) {
+        const found = proposeOn(choice, wallBeside(room, hit, height));
+        if (!found?.valid || (control && found.kind === 'entity' && !inHands(found.entity, height))) continue;
+        aside = found;
+        break;
+      }
+    }
+    return aside?.valid ? aside : first;
+  }
+
+  /** The size of what a proposal adds, all its objects together. */
+  function sizeOf(proposal: Proposal): Vec3 {
+    // Around the point it is put at: an assembly is not always centred on it.
+    const from = proposal.kind === 'entity' ? proposal.entity.position : proposal.at;
+    return [0, 1, 2].map(axis => 2 * Math.max(0, ...added(proposal).map(entity => Math.abs(entity.position[axis]! - from[axis]!) + entity.size[axis]! / 2))) as Vec3;
+  }
+
+  /** Whether R-01 standing up works a control at this height (m) with its hands. */
+  const inHands = (entity: Entity, height: number) => height >= HAND_HEIGHT && handGets('tall', HULL, height - entity.size[1] / 2, height + entity.size[1] / 2);
 
   /**
    * The object a socket waits for, posed with it when the room has none (lot ACT-1): on the floor
@@ -349,23 +403,32 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const camera = first?.kind === 'entity' && first.entity.mechanism?.type === 'security-camera';
     // A control R-01's hand works goes on a wall, not on the door leaf that fills the middle (FINITION-6).
     const control = first?.kind === 'entity' && first.entity.mechanism?.type !== 'speaker' && handGesture(first.entity) !== undefined;
+    // OUTILS-CTRL (greg 2026-12-31): a loudspeaker, a spot or a target lay on the floor as well.
+    const upright = control || (first?.kind === 'entity' && !first.entity.backstage && UPRIGHT.has(first.entity.mechanism?.type ?? ''));
     const onDoor = (px: number, py: number) => hitAt(px, py)?.entity.mechanism?.type === 'door';
-    if (mount === 'any' && !camera && !(control && onDoor(x, middle)) && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    if (mount === 'any' && !camera && !(upright && (onDoor(x, middle) || onRoomFloor(x, middle))) && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    // How high it hangs once on its wall: where the catalogue draws it (a poster at 1.3 m, a loudspeaker at 1.6 m).
+    const height = first?.kind === 'entity' && editor.document ? hangingHeight(createPiece(editor.document, choice)) : 0;
     let foot: [number, number] | undefined;
     // Finer steps: from afar, 24 px of screen can jump over the whole reach of R-01.
     for (let y = middle; y >= rect.top + 8; y -= foot ? 3 : 24) {
       const proposal = propose(choice, x, y);
-      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5) || (control && onDoor(x, y))) continue;
+      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5) || (upright && onDoor(x, y))) continue;
       // LIENS-8: the first wall point met is its foot; a control goes up to R-01's hands (docs/140).
-      if ((mount !== 'wall' && !camera && !control) || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
+      if (proposal.kind !== 'entity' || hitAt(x, y)!.normal[1] < -0.5) return [x, y];
       const up = heightAbove(proposal.entity);
+      if (!control && !camera) {
+        // The wall the author looks at takes it there; found further up, it hangs at its own height.
+        if (y === middle || up >= height) return [x, y];
+        foot = [x, y];
+        continue;
+      }
       // A camera goes as high as the wall lets it, up to where it watches from.
       if (camera) {
         if (up >= WATCH_HEIGHT) return [x, y];
         foot = [x, y];
         continue;
       }
-      const inHands = (entity: Entity, height: number) => height >= HAND_HEIGHT && handGets('tall', HULL, height - entity.size[1] / 2, height + entity.size[1] / 2);
       if (inHands(proposal.entity, up)) return [x, y];
       // The middle of the view already aims above R-01's hands: down the same wall to them (FINITION-6).
       if (!foot && up >= HAND_HEIGHT) {
@@ -473,14 +536,14 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     /** Updates the drop preview for the element being dragged; returns whether a drop is possible. */
     preview(choice: string, x: number, y: number) {
       if (!editor.editing) return false;
-      const proposal = propose(choice, x, y);
+      const proposal = proposeDrop(choice, x, y);
       show(proposal);
       return proposal !== undefined;
     },
     drop(choice: string, x: number, y: number, fromTile = false) {
       if (!editor.editing) return false;
       session().edit.ghost();
-      const proposal = propose(choice, x, y);
+      const proposal = proposeDrop(choice, x, y);
       return proposal ? apply(fromTile ? tileNamed(choice, proposal) : proposal) : false;
     },
     /**

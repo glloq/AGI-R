@@ -432,7 +432,8 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
   if (['switch', 'lamp', 'decal', 'text-plain', 'spot-light', 'light-sensor', 'document', 'photo', 'lever', 'crank', 'valve-turns', 'two-hands', 'gear', 'timed-button', 'counter', 'selector', 'step-button', 'keypad',
     'receiver', 'laser-target', 'facing-sensor', 'security-camera', 'speaker', 'kit:photo-sensor', 'and', 'or', 'xor', 'not', 'latch', 'signal-timer', 'sequence', 'compare', 'sum', 'number-select', 'to-number', 'count', 'game-state'].includes(choice)) return 'any';
   if (['poster', 'painting', 'plan', 'poster-banner', 'poster-boxed', 'poster-alert', 'poster-info'].includes(choice) || choice.startsWith('poster:')) return 'wall';
-  if (choice === 'sheet-a4') return 'any';
+  // OUTILS-CTRL: these texts could only lie on the floor, never on a wall.
+  if (['sheet-a4', 'poster-title', 'poster-notice', 'poster-sign', 'post-it', 'screen-text', 'kit:pa-horn', 'kit:handwheel', 'kit:din-breaker', 'kit:panel-lamp', 'kit:count-display'].includes(choice)) return 'any';
   if (choice.startsWith('board-') || choice.startsWith('sign-')) return 'wall';
   if (choice === 'plate-wall' || choice === 'plate-door') return 'wall';
   if (choice === 'desk-tent' || choice === 'desk-tilted' || choice === 'stand-a4' || choice === 'rollup') return 'floor';
@@ -462,7 +463,7 @@ export function pieceMount(choice: string): 'floor' | 'wall' | 'ceiling' | 'any'
     'kit:switch-box', 'kit:timer-button', 'kit:step-button-panel', 'kit:wall-lever', 'kit:wall-crank', 'kit:selector-knob', 'kit:aim-target',
     'kit:card-reader', 'kit:fuse-box', 'kit:keyhole', 'kit:counter-button', 'kit:pull-handle', 'kit:thumbwheel',
     'kit:eye-board', 'kit:race-clock'].includes(choice)) return 'wall';
-  if (['kit:mirror-ball', 'kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera', 'kit:ptz-dome',
+  if (['kit:mirror-ball', 'kit:cable-tray', 'kit:girder', 'kit:hanging-cables', 'kit:truss-beam', 'kit:duct-straight', 'kit:duct-elbow', 'kit:hanging-neon', 'kit:ceiling-projector', 'kit:grow-lamp', 'kit:dome-camera', 'kit:ptz-dome', 'kit:ceiling-speaker',
     'kit:chain-hoist', 'kit:led-panel', 'kit:downlight', 'kit:cage-lamp', 'kit:neon-tube', 'kit:twin-tube', 'kit:lamp-strip', 'kit:lamp-bulb',
     'kit:pendant-cone', 'kit:pendant-globe', 'kit:pendant-dish', 'kit:pendant-batten'].includes(choice)) return 'ceiling';
   return 'floor';

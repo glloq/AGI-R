@@ -33,6 +33,20 @@ export function mountEquipmentSide(host: EquipmentHost) {
   element.dataset.equipmentSide = '';
   /** The list of the game's posters stays open from one render to the next. */
   let postersOpen = false;
+  /** A tile dragged into the view: a model or a poster of the game. */
+  function carry(button: HTMLButtonElement, value: string) {
+    button.ondragstart = event => {
+      event.dataTransfer?.setData('application/x-agir', value);
+      event.dataTransfer?.setData('text/plain', button.textContent ?? value);
+      if (event.dataTransfer) {
+        event.dataTransfer.effectAllowed = 'copy';
+        const image = button.querySelector('img');
+        if (image?.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, PICTURE_SIZE / 2, PICTURE_SIZE / 2);
+      }
+      host.dragStart?.(value);
+    };
+    button.ondragend = () => host.dragEnd?.();
+  }
   function render(room: Parameters<typeof equipmentOf>[0], family: EquipmentFamily) {
     const spec = EQUIPMENT[family];
     const items = equipmentOf(room, family);
@@ -62,25 +76,18 @@ ${family === 'light' ? `
       if (!library.open || grid.childElementCount) return;
       void import('../content/poster-library').then(({ posters, posterUrl }) => {
         library.querySelector('summary')!.textContent = `Affiches du jeu (${posters.length})`;
-        grid.innerHTML = posters.map(poster => `<button type="button" data-equipment-poster="poster:${poster.id.replace(/^img-poster-/, '')}:${poster.width}x${poster.height}" title="${escape(poster.label)} : ajouter au centre de la vue"><img src="${posterUrl(poster.id) ?? ''}" alt="${escape(poster.label)}" loading="lazy" width="40" height="${Math.round(40 * poster.height / poster.width)}"></button>`).join('');
-        for (const button of grid.querySelectorAll<HTMLButtonElement>('[data-equipment-poster]')) button.onclick = () => host.add?.(button.dataset.equipmentPoster!);
+        grid.innerHTML = posters.map(poster => `<button type="button" draggable="true" data-equipment-poster="poster:${poster.id.replace(/^img-poster-/, '')}:${poster.width}x${poster.height}" title="${escape(poster.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img draggable="false" src="${posterUrl(poster.id) ?? ''}" alt="${escape(poster.label)}" loading="lazy" width="40" height="${Math.round(40 * poster.height / poster.width)}"></button>`).join('');
+        for (const button of grid.querySelectorAll<HTMLButtonElement>('[data-equipment-poster]')) {
+          button.onclick = () => host.add?.(button.dataset.equipmentPoster!);
+          carry(button, button.dataset.equipmentPoster!);
+        }
       });
     };
     const models = [...element.querySelectorAll<HTMLButtonElement>('[data-equipment-model]')];
     for (const button of models) {
       const value = button.dataset.equipmentModel!;
       button.onclick = () => host.add?.(value);
-      button.ondragstart = event => {
-        event.dataTransfer?.setData('application/x-agir', value);
-        event.dataTransfer?.setData('text/plain', button.textContent ?? value);
-        if (event.dataTransfer) {
-          event.dataTransfer.effectAllowed = 'copy';
-          const image = button.querySelector('img');
-          if (image?.complete && image.naturalWidth) event.dataTransfer.setDragImage(image, PICTURE_SIZE / 2, PICTURE_SIZE / 2);
-        }
-        host.dragStart?.(value);
-      };
-      button.ondragend = () => host.dragEnd?.();
+      carry(button, value);
     }
     // The pictures the catalogue draws, for the models still without one (lazily, the Studio only).
     const missing = models.map(button => button.dataset.equipmentModel!).filter(value => !pictures.has(value));

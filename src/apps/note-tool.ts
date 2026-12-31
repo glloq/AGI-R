@@ -249,7 +249,7 @@ export function mountNoteTool(stage: HTMLElement, host: NoteHost) {
     doneField.checked = note.done === true;
     card.querySelector('[data-note-signature]')!.textContent = noteSignature(note);
     const object = note.on ? host.room()?.entities.find(entity => entity.id === note.on) : undefined;
-    card.querySelector('[data-note-on]')!.textContent = object ? `Suit « ${object.label} ».` : 'Reste à cette place.';
+    card.querySelector('[data-note-on]')!.textContent = `${object ? `Suit « ${object.label} ».` : 'Reste à cette place.'}${note === draft ? ' Écrivez son texte : elle entre alors dans le niveau.' : ''}`;
   }
 
   function renderList() {

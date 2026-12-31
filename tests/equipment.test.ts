@@ -1,6 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { equipmentOf, equipmentTie } from '../src/content/equipment';
+import { EQUIPMENT, equipmentOf, equipmentTie, type EquipmentFamily } from '../src/content/equipment';
+import { createPiece, pieceMount } from '../src/content/pieces';
+import { insertPrefab } from '../src/content/prefabs';
+import { createClosedRoom } from '../src/content/room-builder';
 
 const room = JSON.parse(readFileSync('tests/e2e/fixtures/salles/haut-parleurs.json', 'utf8'));
 
@@ -179,5 +182,29 @@ describe('Industrie et plateformes (CO-5, CO-4)', () => {
       { id: 'bloc' },
     ] };
     expect(equipmentOf(room as never, 'stairs').map(item => item.id)).toEqual(['marches', 'pente']);
+  });
+});
+
+describe('Tout ce qu’un outil pose est dans sa liste (CONTROLE-1)', () => {
+  const empty = createClosedRoom('vide', 'Vide', { width: 8, depth: 8, height: 3 });
+  const posed = (key: string) => insertPrefab(empty, key, [0, 0, 0]).entities.filter(item => !item.structure);
+  for (const [family, spec] of Object.entries(EQUIPMENT) as [EquipmentFamily, (typeof EQUIPMENT)[EquipmentFamily]][]) {
+    it(spec.name, () => {
+      const missing = spec.models.filter(({ value }) => {
+        if (/^(?:ambience|projector|zia|form):/.test(value)) return false;
+        const entities = value.startsWith('prefab:') ? posed(value.slice(7)) : [createPiece(empty, value)];
+        return !equipmentOf({ entities } as never, family).length;
+      }).map(model => model.label);
+      expect(missing).toEqual([]);
+    });
+  }
+  it('le toboggan est une plateforme, pas un escalier', () => {
+    const slide = { entities: posed('slide') } as never;
+    expect(equipmentOf(slide, 'stairs')).toEqual([]);
+    expect(equipmentOf(slide, 'platform')).toHaveLength(1);
+  });
+  it('affiches, panneaux et écran à texte se posent aussi sur un mur', () => {
+    for (const choice of ['poster-title', 'poster-notice', 'poster-sign', 'post-it', 'sheet-a4', 'screen-text']) expect(pieceMount(choice), choice).toBe('any');
+    expect(pieceMount('kit:ceiling-speaker')).toBe('ceiling');
   });
 });

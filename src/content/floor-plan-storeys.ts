@@ -507,14 +507,27 @@ export function cutSlab(entity: Entity, hole: Rect, idOf: (index: number) => str
 /** Whether an entity is a duct's own: a hole in the building's slabs leaves its floor whole where it goes across (lot CONDUITS-15). */
 const ofDuct = (entity: Entity) => entity.id.startsWith('plan-duct-');
 
+/** Names for the pieces of slabs cut: the usual one, or the next number free where another hole cut the same slab before. */
+function pieceNames(entities: readonly Entity[]) {
+  const used = new Set(entities.map(entity => entity.id));
+  return (id: string, mark: string, index: number) => {
+    if (!index) return id;
+    let number = index + 1;
+    while (used.has(`${id}-${mark}${number}`)) number++;
+    used.add(`${id}-${mark}${number}`);
+    return `${id}-${mark}${number}`;
+  };
+}
+
 /** Floors and ceilings between `bottom` and `top` cut around a hole (they stay whole elsewhere). */
 export function cutSlabs(entities: readonly Entity[], hole: Rect, top: number, bottom: number, tag = 'o'): Entity[] {
   const cut: Entity[] = [];
+  const name = pieceNames(entities);
   for (const entity of entities) {
     const y = entity.position[1];
     const h = entity.size[1];
     const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && !ofDuct(entity) && y - h / 2 < top && y + h / 2 > bottom + 0.01;
-    const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-${tag}${tag === 'o' ? '' : '-'}${index + 1}` : entity.id) : undefined;
+    const pieces = slab ? cutSlab(entity, hole, index => name(entity.id, tag === 'o' ? tag : `${tag}-`, index)) : undefined;
     if (!pieces) {
       cut.push(entity);
       continue;
@@ -531,11 +544,12 @@ export function withStoreyFalls(plan: FloorPlan, entities: Entity[]): Entity[] {
   for (const fall of falls) {
     const { hole, top, bottom } = fall;
     const cut: Entity[] = [];
+    const name = pieceNames(all);
     for (const entity of all) {
       const y = entity.position[1];
       const h = entity.size[1];
       const slab = (entity.structure === 'floor' || entity.structure === 'ceiling') && !entity.shape && !entity.mechanism && y - h / 2 < top + 0.02 && y + h / 2 > bottom + 0.01;
-      const pieces = slab ? cutSlab(entity, hole, index => index ? `${entity.id}-f${index + 1}` : entity.id) : undefined;
+      const pieces = slab ? cutSlab(entity, hole, index => name(entity.id, 'f', index)) : undefined;
       if (!pieces) {
         cut.push(entity);
         continue;

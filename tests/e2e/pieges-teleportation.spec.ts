@@ -24,6 +24,7 @@ test('Pièges de téléportation : posé dans le passage, arrivée cliquée, tou
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'teleport');
   const side = left.locator('[data-teleport-side]');
+  const sheet = page.locator('[data-teleport-inspector]');
   await expect(side).toBeVisible();
   await expect(left.locator('[data-route-family]')).toHaveText('Pièges de téléportation');
 
@@ -37,13 +38,13 @@ test('Pièges de téléportation : posé dans le passage, arrivée cliquée, tou
   const [[tx, ty]] = await screen(view, [[2, 0, 3]]) as [[number, number]];
   await page.mouse.click(tx, ty);
   await expect(view).toHaveAttribute('data-teleport-traps', /^piege-1 z[+-] 2(\.\d+)?,0,3(\.\d+)? 0$/);
-  await expect(side.locator('[data-teleport-target]')).toContainText('Arrivée');
+  await expect(sheet.locator('[data-teleport-target]')).toContainText('Arrivée');
 
   const before = (await view.getAttribute('data-teleport-traps'))!.split(' ')[1];
-  await side.locator('[data-teleport-turn]').selectOption('2');
+  await sheet.locator('[data-teleport-turn]').selectOption('2');
   await expect(view).toHaveAttribute('data-teleport-traps', / 2$/);
-  await side.locator('[data-teleport-flip]').click();
+  await sheet.locator('[data-teleport-flip]').click();
   await expect(view).not.toHaveAttribute('data-teleport-traps', new RegExp(` ${before!.replace('+', '\\+')} `));
-  await side.locator('[data-teleport-remove]').click();
+  await sheet.locator('[data-teleport-remove]').click();
   await expect(view).toHaveAttribute('data-teleport-traps', '');
 });

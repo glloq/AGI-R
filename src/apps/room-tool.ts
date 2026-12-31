@@ -22,7 +22,7 @@ import type { PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
 import { partitionHeight, rebuiltByPlan, checkFloorPlan, movePillar, moveWall, roomAt, MAX_ELEVATION, MAX_ROOM_HEIGHT, ROOM_ELEVATIONS, ROOM_HEIGHTS, ROOM_RAISES, roomHeight, roomRaise, leadsNowhere, restyleDoor, roomRects, wallAt, withRoomHeight, withRoomRaise, type WallRun } from '../content/floor-plan';
 import { addStoreyOnTop, glueRoomMove, MAX_STOREYS, nearCorner, planOutline, rectBetween, wallPreview, removeTopStorey, removeWall, roomBeside, roomsOfWall, snapToWalls, wallRooms, type RoomLink } from '../content/rooms-in-view';
-import type { PlanElement } from '../content/floor-plan-element';
+import { planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { planFromShell, withFloorPlan } from '../content/plan-from-shell';
 import { stackRoom } from '../content/room-stack';
 import { movedPart, roomLevelsNote, roomTopStorey, setRoomCeiling, setRoomElevation, setStoreyHeight, storeyAtHeight } from '../content/room-levels';
@@ -182,6 +182,43 @@ export function autoDirection(storeyOnly: FloorPlan, x: number, z: number): Dire
   const centre = alongX ? inside.x + inside.width / 2 : inside.z + inside.depth / 2;
   return alongX ? (x <= centre ? '+x' : '-x') : (z <= centre ? '+z' : '-z');
 }
+/**
+ * What reaches the storey above, laid from the top one (CONTROLE-1): that storey is added with it, over
+ * the room clicked, in one step of undo, as « Cage d’escalier » already does; nothing when it is refused.
+ */
+export function withStoreyAbove<T extends { plan: FloorPlan }>(whole: FloorPlan, storey: number, x: number, z: number, lay: (whole: FloorPlan) => T | { reason: string }): T | { reason: string } {
+  const under = storey + 1 < storeyCount(whole) ? undefined : roomAt(storeyPlan(whole, storey), x, z);
+  if (!under) return lay(whole);
+  const up = addStoreyOnTop(whole, under.id);
+  return 'reason' in up ? up : lay(up.plan);
+}
+/** Simple stairs laid in the whole plan, its storey above added when missing. */
+export function addStairsUp(whole: FloorPlan, storey: number, x: number, z: number, steps: 'human' | 'robot' = 'human', towards?: Direction): { plan: FloorPlan; id: string } | { reason: string } {
+  return withStoreyAbove(whole, storey, x, z, all => {
+    const made = addStairs(all, storey, storeyPlan(all, storey), x, z, steps, towards);
+    return 'reason' in made ? made : { plan: withStorey(all, storey, made.plan), id: made.id };
+  });
+}
+/**
+ * Where simple stairs go for a click (CONTROLE-1): there and along their room, else the nearest place
+ * and way the plan takes, up to 2.5 m back; a click near the middle was refused with room enough
+ * beside. `towards`: the way the author turned them, kept. Nothing fits: the click itself, said refused.
+ */
+export function stairsSpot(whole: FloorPlan, storey: number, x: number, z: number, steps: 'human' | 'robot' = 'human', towards?: Direction): { x: number; z: number; direction: Direction } | undefined {
+  const along = autoDirection(storeyPlan(whole, storey), x, z);
+  if (!along) return undefined;
+  const ways = towards ? [towards] : [along, ...(['+x', '-x', '+z', '-z'] as const).filter(way => way !== along)];
+  // The storey above, when it has to come with them, is the same for every try.
+  const under = storey + 1 < storeyCount(whole) ? undefined : roomAt(storeyPlan(whole, storey), x, z);
+  const up = under ? addStoreyOnTop(whole, under.id) : undefined;
+  const all = up && 'plan' in up ? up.plan : whole;
+  for (let back = 0; back <= 2.5; back += 0.5) for (const direction of ways) {
+    const shift = direction[0] === '+' ? -back : back;
+    const spot = { x: fixed(direction[1] === 'x' ? x + shift : x), z: fixed(direction[1] === 'z' ? z + shift : z), direction };
+    if ('id' in addStairs(all, storey, storeyPlan(all, storey), spot.x, spot.z, steps, direction)) return spot;
+  }
+  return { x, z, direction: ways[0]! };
+}
 const DIRECTION_NAMES: Record<Direction, string> = { '+x': 'vers l’est', '-x': 'vers l’ouest', '+z': 'vers le sud', '-z': 'vers le nord' };
 
 /**
@@ -224,6 +261,10 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   /** The pillar and the wall chosen in the view (PIECES-10). */
   let chosenPillar: string | undefined;
   let chosenWall: WallRun | undefined;
+  /** A lift, a hole or a hatch of the plan (CONTROLE-1), « lift ascenseur-1 »: set in the inspector like the rest. */
+  let chosenPart: string | undefined;
+  /** What was just laid: chosen at the next refresh. */
+  const choosePart = (kind: 'lift' | 'well' | 'hatch', id: string | undefined) => { chosenPart = id && `${kind} ${id}`; };
   /** The opening chosen in the view (PIECES-21). */
   let chosenDoor: string | undefined;
   /** The corners of a room drawn angle by angle (PIECES-11), and the next one under the pointer. */
@@ -330,14 +371,15 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     </section>
     <section class="route-list" data-room-list-box><h4 data-room-title></h4><ul data-room-list></ul></section>
     <section class="route-list" data-room-cores-box hidden><h4>Cages d’escalier</h4><ul data-room-cores></ul></section>
-    <section class="route-list" data-room-lifts-box hidden><h4>Ascenseurs entre étages</h4><ul data-room-lifts></ul></section>
-    <section class="route-list" data-room-wells-box hidden><h4>Trémies (trous dans le sol)</h4><ul data-room-wells></ul></section>
-    <section class="route-list" data-room-hatches-box hidden><h4>Trappes vers l’étage du dessous</h4><ul data-room-hatches></ul></section>`;
+    <section class="route-list" data-room-parts-box hidden><h4 data-room-parts-title></h4><ul data-room-parts></ul></section>
+    <section class="room-chosen" data-room-lifts-box hidden><h4>Ascenseur choisi</h4><div class="room-part-sheet" data-room-lifts></div></section>
+    <section class="room-chosen" data-room-wells-box hidden><h4>Trémie choisie</h4><p class="room-size">Un trou ouvert dans le sol : R-01 qui y passe tombe à l’étage du dessous.</p><div class="room-part-sheet" data-room-wells></div></section>
+    <section class="room-chosen" data-room-hatches-box hidden><h4>Trappe choisie</h4><p class="room-size">Elle s’ouvre quand R-01 reste 1 s dessus et le laisse tomber à l’étage du dessous.</p><div class="room-part-sheet" data-room-hatches></div></section>`;
   // What is chosen is set in the inspector, like any object (docs/103 § 1); the tool keeps what creates.
   const inspector = document.createElement('div');
   inspector.className = 'room-side';
   inspector.dataset.roomInspector = '';
-  for (const box of element.querySelectorAll('[data-room-chosen], [data-room-stairs-box], [data-room-partition-box]')) inspector.append(box);
+  for (const box of element.querySelectorAll('[data-room-chosen], [data-room-stairs-box], [data-room-partition-box], [data-room-lifts-box], [data-room-wells-box], [data-room-hatches-box]')) inspector.append(box);
   if (!host.inspect) element.append(inspector);
   /** What the inspector shows (« room piece-2 »), so that it changes only with the choice. */
   let inspected = '';
@@ -779,6 +821,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   const snapped = (point: Point): Point => [fixed(snapTo(point[0], step())), fixed(snapTo(point[1], step()))];
   const drawing = () => mode === 'room' || mode === 'zone' || mode === 'shape' || mode === 'partition' || mode === 'core';
   /** What a click at this ground point would lay (ESC-2): simple stairs or a stair core, seen before. */
+  let spotTimer: number | undefined;
+  let spotFound: { key: string; room: unknown; spot: ReturnType<typeof stairsSpot> } | undefined;
   function previewAt(at: Point): typeof hoverShape {
     const whole = plan();
     const sp = level();
@@ -789,12 +833,23 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return { rect, direction: core.direction, ok: !overlapsRooms(sp, rect) };
     }
     if (mode !== 'stairs') return undefined;
-    const [x, z] = [fixed(snapTo(at[0], step() / 2)), fixed(snapTo(at[1], step() / 2))];
-    const direction = stairDirection ?? autoDirection(sp, x, z) ?? '+x';
+    const [px, pz] = [fixed(snapTo(at[0], step() / 2)), fixed(snapTo(at[1], step() / 2))];
     const steps = newSteps === 'robot' ? 'robot' : 'human';
+    // The same place: what was found stands, not looked for again at each move of the pointer.
+    const key = `${storey} ${px} ${pz} ${steps} ${stairDirection ?? ''}`;
+    const found = spotFound?.key === key && spotFound.room === host.room() ? spotFound.spot : undefined;
+    const { x, z, direction } = found ?? { x: px, z: pz, direction: stairDirection ?? autoDirection(sp, px, pz) ?? '+x' as const };
     const cage = newSteps === 'spiral' || newSteps === 'switchback';
     const shape = stairsShape(whole, { id: 'apercu', ...(storey ? { storey } : {}), x, z, direction, width: 1, steps: cage ? newSteps : steps, ...(cage ? { turns: 2 } : {}) } as FloorPlan['stairs'][number]);
-    const ok = 'id' in addStairs(whole, storey, sp, x, z, steps, direction);
+    const ok = 'id' in addStairsUp(whole, storey, x, z, steps, direction);
+    // Refused there: the nearest place that fits is looked for once the pointer rests (up to 0.2 s in a large plan).
+    window.clearTimeout(spotTimer);
+    if (!ok && !found && roomAt(sp, px, pz)) spotTimer = window.setTimeout(() => {
+      if (!open || drag || mode !== 'stairs' || lastHover !== at) return;
+      spotFound = { key, room: host.room(), spot: stairsSpot(whole, storey, px, pz, steps, stairDirection) };
+      hoverShape = previewAt(at);
+      guides();
+    }, 120);
     return { rect: shape.rect, direction, ok };
   }
   /** The corner of the storey's rooms near a ground point (PIECES-17), within a step or 30 cm. */
@@ -848,7 +903,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   /** Hands what is chosen to the inspector, once per choice: an object chosen since then keeps it. */
   function inspect() {
     const key = !open ? '' : selected ? `room ${selected}` : chosenStairs ? `stairs ${chosenStairs}` : chosenPartition ? `partition ${chosenPartition}`
-      : chosenPillar ? `pillar ${chosenPillar}` : chosenDoor ? `door ${chosenDoor}` : chosenWall ? 'wall' : '';
+      : chosenPillar ? `pillar ${chosenPillar}` : chosenDoor ? `door ${chosenDoor}` : chosenWall ? 'wall' : chosenPart ?? '';
     if (key === inspected) return;
     inspected = key;
     host.inspect?.(key ? inspector : undefined);
@@ -863,8 +918,25 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     storey = base.storey ?? 0;
   }
 
+  /** One thing of the plan at a time (CONTROLE-1): the last chosen, else its card came above the others'. */
+  let seen: readonly unknown[] = [];
+  function oneChosen() {
+    const now = [selected, chosenStairs, chosenPartition, chosenPillar, chosenDoor, chosenWall, chosenPart];
+    const last = now.findIndex((item, index) => item !== undefined && item !== seen[index]);
+    if (last >= 0 && now.filter(item => item !== undefined).length > 1) {
+      if (last !== 0) selected = undefined;
+      if (last !== 1) chosenStairs = undefined;
+      if (last !== 2) chosenPartition = undefined;
+      if (last !== 3) chosenPillar = undefined;
+      if (last !== 4) chosenDoor = undefined;
+      if (last !== 5) chosenWall = undefined;
+      if (last !== 6) chosenPart = undefined;
+    }
+  }
+
   function refresh() {
     if (!open) return;
+    oneChosen();
     chooseWhole();
     const whole = plan();
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-room-mode]')) {
@@ -1046,6 +1118,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const middle = (run.from + run.to) / 2;
       chosenWall = run.axis === 'x' ? wallAt(sp, middle, run.line, 0.05) : wallAt(sp, run.line, middle, 0.05);
     }
+    seen = [selected, chosenStairs, chosenPartition, chosenPillar, chosenDoor, chosenWall, chosenPart];
     parts.setNewVisible(mode === 'pillar');
     const opening = chosenDoor ? sp?.doors.find(item => item.id === chosenDoor) : undefined;
     if (!opening) chosenDoor = undefined;
@@ -1064,24 +1137,42 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       chosenPartition = undefined;
       chosenPillar = undefined;
       chosenWall = undefined;
+      chosenPart = undefined;
+      say(undefined);
+      refresh();
+    };
+    // Lifts, holes and hatches: named in the tool, the one chosen set in the inspector (CONTROLE-1).
+    const named = [
+      ...(whole?.lifts ?? []).map(item => ({ key: `lift ${item.id}`, climb: true, name: numberedName('Ascenseur', item.id), where: `${storeyLabel(whole!, liftFrom(item))} ↔ ${storeyLabel(whole!, item.storey)}` })),
+      ...(whole?.wells ?? []).map(item => ({ key: `well ${item.id}`, climb: false, name: numberedName('Trémie', item.id), where: storeyLabel(whole!, item.storey) })),
+      ...(whole?.hatches ?? []).map(item => ({ key: `hatch ${item.id}`, climb: false, name: numberedName('Trappe', item.id), where: storeyLabel(whole!, item.storey) })),
+    ];
+    if (!named.some(item => item.key === chosenPart)) chosenPart = undefined;
+    const listed = named.filter(item => item.climb === (section === 'climb'));
+    q<HTMLElement>('[data-room-parts-box]').hidden = !listed.length;
+    q<HTMLElement>('[data-room-parts-title]').textContent = section === 'climb' ? `Ascenseurs entre étages (${listed.length})` : `Trémies et trappes de sol (${listed.length})`;
+    q<HTMLElement>('[data-room-parts]').innerHTML = listed.map(item => `<li><button type="button" class="route-item" data-room-part="${escape(item.key)}" aria-pressed="${item.key === chosenPart}"><span class="route-item-name">${escape(item.name)}<small>${escape(item.where)}</small></span></button></li>`).join('');
+    for (const button of element.querySelectorAll<HTMLButtonElement>('[data-room-part]')) button.onclick = () => {
+      chosenPart = button.dataset.roomPart;
       say(undefined);
       refresh();
     };
     // The lifts between storeys (PIECES-8): how each moves, removed.
-    const lifts = whole?.lifts ?? [];
-    q<HTMLElement>('[data-room-lifts-box]').hidden = section !== 'climb' || !lifts.length;
-    const liftList = q<HTMLUListElement>('[data-room-lifts]');
+    const lifts = (whole?.lifts ?? []).filter(item => chosenPart === `lift ${item.id}`);
+    q<HTMLElement>('[data-room-lifts-box]').hidden = !lifts.length;
+    const liftList = q<HTMLElement>('[data-room-lifts]');
     liftList.innerHTML = lifts.map(item => {
       // ESC-3: the storeys it stops at on its way (checked: served), the floors of its panel out of reach.
       const between = Array.from({ length: Math.max(0, item.storey - liftFrom(item) - 1) }, (_, index) => liftFrom(item) + 1 + index);
       const served = new Set(servedStoreys(item));
-      return `<li class="room-hatch room-lift"><span>${escape(numberedName('Ascenseur', item.id))} <small>${escape(storeyLabel(whole!, liftFrom(item)))} ↔ ${escape(storeyLabel(whole!, item.storey))}</small></span>
-      <select data-room-lift-mode="${escape(item.id)}" aria-label="Mouvement : ${escape(numberedName('Ascenseur', item.id))}"><option value="cycle">va-et-vient</option><option value="auto">à la demande (R-01 dessus, panneau d’étages)</option></select>
-      <button type="button" data-room-lift-remove="${escape(item.id)}" title="Retirer l’ascenseur">Retirer</button>
-      ${between.length ? `<span class="room-lift-stops">Arrêts : ${between.map(storey => `<label><input type="checkbox" data-room-lift-stop="${escape(item.id)}" value="${storey}"${served.has(storey) ? ' checked' : ''}> ${escape(storeyLabel(whole!, storey))}</label>`).join('')}</span>` : ''}
-      <label class="room-lift-fake" title="Étages affichés sur son panneau mais jamais desservis : le bâtiment paraît plus grand. Séparés par des virgules, 8 au plus, du bas vers le haut ; « -1 », « Sous-sol » se rangent sous les étages desservis, les autres au-dessus.">Faux étages <input type="text" maxlength="140" placeholder="-2, -1, Toit" data-room-lift-fake="${escape(item.id)}" value="${escape((item.fake ?? []).join(', '))}"></label>
-      ${item.core && item.mode === 'auto' ? `<span class="room-lift-cabin"><label title="Bas des parois de la cabine, jusqu’à 1 m">Habillage <select data-room-lift-trim="${escape(item.id)}">${(['wood', 'metal', 'plastic'] as const).map(trim => `<option value="${trim}"${(item.trim ?? 'wood') === trim ? ' selected' : ''}>${{ wood: 'bois', metal: 'métal', plastic: 'plastique noir' }[trim]}</option>`).join('')}</select></label>
-      <label title="Les portes se referment seules après ce temps ; un appel à l’étage les rouvre, jamais sur R-01">Portes ouvertes <input type="number" min="2" max="60" step="1" value="${item.doorTime ?? DOOR_TIME}" data-room-lift-door-time="${escape(item.id)}"> s</label></span>` : ''}</li>`;
+      return `<p class="room-size">${escape(numberedName('Ascenseur', item.id))} · ${escape(storeyLabel(whole!, liftFrom(item)))} ↔ ${escape(storeyLabel(whole!, item.storey))}</p>
+      <label>Mouvement <select data-room-lift-mode="${escape(item.id)}"><option value="cycle">va-et-vient</option><option value="auto">à la demande</option></select></label>
+      <p class="room-size">${item.mode === 'auto' ? 'Part quand R-01 est dessus ; un bouton d’appel à chaque étage, un panneau d’étages.' : 'Monte et descend sans arrêt.'}</p>
+      ${between.length ? `<div class="room-lift-stops"><span>Arrêts</span>${between.map(storey => `<label class="room-check"><input type="checkbox" data-room-lift-stop="${escape(item.id)}" value="${storey}"${served.has(storey) ? ' checked' : ''}> ${escape(storeyLabel(whole!, storey))}</label>`).join('')}</div>` : ''}
+      <label title="Étages affichés sur son panneau mais jamais desservis : le bâtiment paraît plus grand. Séparés par des virgules, 8 au plus, du bas vers le haut ; « -1 », « Sous-sol » se rangent sous les étages desservis, les autres au-dessus.">Faux étages <input type="text" maxlength="140" placeholder="-2, -1, Toit" data-room-lift-fake="${escape(item.id)}" value="${escape((item.fake ?? []).join(', '))}"></label>
+      ${item.core && item.mode === 'auto' ? `<label title="Bas des parois de la cabine, jusqu’à 1 m">Habillage <select data-room-lift-trim="${escape(item.id)}">${(['wood', 'metal', 'plastic'] as const).map(trim => `<option value="${trim}"${(item.trim ?? 'wood') === trim ? ' selected' : ''}>${{ wood: 'bois', metal: 'métal', plastic: 'plastique noir' }[trim]}</option>`).join('')}</select></label>
+      <label title="Les portes se referment seules après ce temps ; un appel à l’étage les rouvre, jamais sur R-01">Portes ouvertes (s) <input type="number" min="2" max="60" step="1" value="${item.doorTime ?? DOOR_TIME}" data-room-lift-door-time="${escape(item.id)}"></label>` : ''}
+      <div class="room-free"><button type="button" data-room-lift-remove="${escape(item.id)}" title="Supprimer l’ascenseur (Suppr)">Supprimer l’ascenseur</button></div>`;
     }).join('');
     const liftEdit = (id: string | undefined, patch: (item: NonNullable<FloorPlan['lifts']>[number]) => NonNullable<FloorPlan['lifts']>[number], done: string) => {
       if (id && editWhole(all => checked(all, floorPlanSchema.parse({ ...all, lifts: (all.lifts ?? []).map(item => (item.id === id ? patch(item) : item)) })))) say(done, 'info');
@@ -1147,14 +1238,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       refresh();
     };
     // The holes in the floors (PIECES-15): size, guard rail, removed.
-    const wells = whole?.wells ?? [];
-    q<HTMLElement>('[data-room-wells-box]').hidden = section !== 'rooms' || !wells.length;
-    const wellList = q<HTMLUListElement>('[data-room-wells]');
-    wellList.innerHTML = wells.map(item => `<li class="room-hatch room-well"><span>${escape(numberedName('Trémie', item.id))} <small>${escape(storeyLabel(whole!, item.storey))}</small></span>
-      <input type="number" min="0.6" max="12" step="0.1" value="${item.width}" aria-label="Largeur : ${escape(numberedName('Trémie', item.id))} (m)" title="Largeur (m)" data-room-well-width="${escape(item.id)}">
-      <input type="number" min="0.6" max="12" step="0.1" value="${item.depth}" aria-label="Profondeur : ${escape(numberedName('Trémie', item.id))} (m)" title="Profondeur (m)" data-room-well-depth="${escape(item.id)}">
-      <label class="room-check" title="Garde-corps d’1 m autour du trou"><input type="checkbox" data-room-well-rail="${escape(item.id)}"${item.rail ? ' checked' : ''}> garde-corps</label>
-      <button type="button" data-room-well-remove="${escape(item.id)}" title="Refermer le sol">Retirer</button></li>`).join('');
+    const wells = (whole?.wells ?? []).filter(item => chosenPart === `well ${item.id}`);
+    q<HTMLElement>('[data-room-wells-box]').hidden = !wells.length;
+    const wellList = q<HTMLElement>('[data-room-wells]');
+    wellList.innerHTML = wells.map(item => `<p class="room-size">${escape(numberedName('Trémie', item.id))} · ${escape(storeyLabel(whole!, item.storey))}</p>
+      <label>Largeur (m) <input type="number" min="0.6" max="12" step="0.1" value="${item.width}" data-room-well-width="${escape(item.id)}"></label>
+      <label>Profondeur (m) <input type="number" min="0.6" max="12" step="0.1" value="${item.depth}" data-room-well-depth="${escape(item.id)}"></label>
+      <label class="room-check" title="Garde-corps d’1 m autour du trou"><input type="checkbox" data-room-well-rail="${escape(item.id)}"${item.rail ? ' checked' : ''}> Garde-corps</label>
+      <div class="room-free"><button type="button" data-room-well-remove="${escape(item.id)}" title="Refermer le sol (Suppr)">Supprimer la trémie</button></div>`).join('');
     const wellEdit = (id: string | undefined, patch: (item: (typeof wells)[number]) => (typeof wells)[number] | undefined, done: string) => {
       if (id && editWhole(all => {
         const rest = (all.wells ?? []).flatMap(item => (item.id === id ? patch(item) ?? [] : [item]));
@@ -1178,10 +1269,11 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     }, box.checked ? 'Garde-corps posé autour de la trémie.' : 'Garde-corps retiré : attention à la chute.');
     for (const button of wellList.querySelectorAll<HTMLButtonElement>('[data-room-well-remove]')) button.onclick = () => wellEdit(button.dataset.roomWellRemove, () => undefined, 'Trémie retirée : le sol est refermé (Ctrl+Z pour revenir).');
     // The floor hatches of the plan (PIECES-2), each with its way out.
-    const hatches = whole?.hatches ?? [];
-    q<HTMLElement>('[data-room-hatches-box]').hidden = section !== 'rooms' || !hatches.length;
-    const hatchList = q<HTMLUListElement>('[data-room-hatches]');
-    hatchList.innerHTML = hatches.map(item => `<li class="room-hatch"><span>${escape(item.id)} <small>${escape(storeyLabel(whole!, item.storey))} · ${String(item.x).replace('.', ',')} ; ${String(item.z).replace('.', ',')}</small></span> <button type="button" data-room-hatch-remove="${escape(item.id)}" title="Retirer la trappe">Retirer</button></li>`).join('');
+    const hatches = (whole?.hatches ?? []).filter(item => chosenPart === `hatch ${item.id}`);
+    q<HTMLElement>('[data-room-hatches-box]').hidden = !hatches.length;
+    const hatchList = q<HTMLElement>('[data-room-hatches]');
+    hatchList.innerHTML = hatches.map(item => `<p class="room-size">${escape(numberedName('Trappe', item.id))} · ${escape(storeyLabel(whole!, item.storey))} · x ${metres(item.x)} m, z ${metres(item.z)} m</p>
+      <div class="room-free"><button type="button" data-room-hatch-remove="${escape(item.id)}" title="Supprimer la trappe (Suppr)">Supprimer la trappe</button></div>`).join('');
     for (const button of hatchList.querySelectorAll<HTMLButtonElement>('[data-room-hatch-remove]')) button.onclick = () => {
       const id = button.dataset.roomHatchRemove;
       if (editWhole(whole => ({ plan: floorPlanSchema.parse({ ...whole, hatches: (whole.hatches ?? []).filter(item => item.id !== id) }) }))) say('Trappe retirée (Ctrl+Z pour revenir).', 'info');
@@ -1244,7 +1336,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     if (mode === 'core') core.direction = nextDirection(core.direction, step);
     else {
       const sp = level();
-      const from = stairDirection ?? (lastHover && sp ? autoDirection(sp, lastHover[0], lastHover[1]) : undefined) ?? '+x';
+      const from = stairDirection ?? hoverShape?.direction ?? (lastHover && sp ? autoDirection(sp, lastHover[0], lastHover[1]) : undefined) ?? '+x';
       stairDirection = nextDirection(from, step);
     }
     const direction = mode === 'core' ? core.direction : stairDirection!;
@@ -1272,8 +1364,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         : mode === 'zone' ? 'Glissez sur le sol d’une pièce : la zone prend ce rectangle.'
         : mode === 'partition' ? 'Glissez dans une pièce : une cloison droite ; d’un mur au mur d’en face, la pièce est coupée en deux. Ou cliquez angle par angle : un mur en ligne brisée (Entrée pour finir).'
           : mode === 'well' ? 'Cliquez dans une pièce d’étage : un trou ouvert s’y perce dans le sol, garde-corps autour ; R-01 qui y passe tombe à l’étage du dessous.'
-          : mode === 'lift' ? 'Cliquez dans une pièce : un ascenseur de 1,2 × 1,2 m y monte à l’étage du dessus (depuis le dernier étage : il descend). Le tank replié le prend aussi.'
-          : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus, tel qu’il se voit sous le pointeur. Molette : le tourner.' : undefined, 'info');
+          : mode === 'lift' ? 'Cliquez dans une pièce : un ascenseur de 1,2 × 1,2 m y monte à l’étage du dessus, ajouté s’il manque (depuis le dernier de plusieurs étages : il descend). Le tank replié le prend aussi.'
+          : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus (ajouté s’il manque), tel qu’il se voit sous le pointeur. Molette : le tourner.' : undefined, 'info');
     refresh();
   };
   /** A change of the chosen stairs, the room rebuilt (one step of undo). */
@@ -1317,6 +1409,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       chosenPartition = undefined;
       chosenPillar = undefined;
       chosenWall = undefined;
+      chosenPart = undefined;
       say('Cloison supprimée (Ctrl+Z pour revenir).', 'info');
     }
     refresh();
@@ -1385,6 +1478,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     chosenDoor = found.id;
     selected = chosenStairs = chosenPartition = chosenPillar = undefined;
     chosenWall = undefined;
+    chosenPart = undefined;
     say('Ouverture choisie : changez-la ou supprimez-la dans l’inspecteur.', 'info');
   }
   function dropDoor() {
@@ -1417,6 +1511,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       return made;
     })) {
       chosenWall = undefined;
+      chosenPart = undefined;
       selected = kept;
       say('Mur supprimé : ses deux pièces n’en font plus qu’une (Ctrl+Z pour revenir).', 'info');
     }
@@ -1713,6 +1808,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       inspected = '';
       selected = chosenStairs = chosenPartition = chosenPillar = chosenDoor = undefined;
       chosenWall = undefined;
+      chosenPart = undefined;
       host.inspect?.(undefined);
       refresh();
     },
@@ -1824,44 +1920,62 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         if (mode === 'lift') {
           const [x, z] = snapped(at);
           const level = storey;
-          if (editWhole(all => addLift(all, level, x, z, used => nextId('ascenseur', used)))) say('Ascenseur posé : il va et vient entre les deux étages (réglages dans la liste ci-dessous).', 'info');
+          const add = (all: FloorPlan) => addLift(all, level, x, z, used => nextId('ascenseur', used));
+          // From the top storey a lift goes down; with one storey only, the one above comes with it.
+          const alone = storeyCount(whole) < 2;
+          if (editWhole(all => (alone ? withStoreyAbove(all, level, x, z, add) : add(all)))) {
+            choosePart('lift', plan()?.lifts?.at(-1)?.id);
+            say(`Ascenseur posé${alone ? `, avec « ${storeyLabel(plan()!, 1)} » au-dessus` : ''} : il va et vient entre les deux étages. Réglez-le dans l’inspecteur.`, 'info');
+          }
           refresh();
           return true;
         }
         if (mode === 'well') {
           const [x, z] = snapped(at);
           const level = storey;
-          if (editWhole(all => addWell(all, level, x, z, nextId('tremie', all.wells ?? [])))) say('Trémie posée : le sol est ouvert sur l’étage du dessous, garde-corps autour (réglages dans la liste ci-dessous).', 'info');
+          if (editWhole(all => addWell(all, level, x, z, nextId('tremie', all.wells ?? [])))) {
+            choosePart('well', plan()?.wells?.at(-1)?.id);
+            say('Trémie posée : le sol est ouvert sur l’étage du dessous, garde-corps autour. Réglez-la dans l’inspecteur.', 'info');
+          }
           refresh();
           return true;
         }
         if (mode === 'hatch') {
           const [x, z] = snapped(at);
           const level = storey;
-          if (editWhole(whole => addHatch(whole, level, x, z))) say('Trappe posée : R-01 qui reste 1 s dessus tombe à l’étage du dessous.', 'info');
+          if (editWhole(whole => addHatch(whole, level, x, z))) {
+            choosePart('hatch', plan()?.hatches?.at(-1)?.id);
+            say('Trappe posée : R-01 qui reste 1 s dessus tombe à l’étage du dessous.', 'info');
+          }
           refresh();
           return true;
         }
         if (mode === 'stairs') {
-          const [x, z] = [fixed(snapTo(at[0], step() / 2)), fixed(snapTo(at[1], step() / 2))];
+          const [px, pz] = [fixed(snapTo(at[0], step() / 2)), fixed(snapTo(at[1], step() / 2))];
+          const spot = stairsSpot(whole, storey, px, pz, newSteps === 'robot' ? 'robot' : 'human', stairDirection);
+          const { x, z } = spot ?? { x: px, z: pz };
           const level = storey;
-          const all = whole;
+          const count = storeyCount(whole);
           let made: string | undefined;
           const cage = newSteps === 'spiral' || newSteps === 'switchback';
-          if (edit(sp => {
-            const result = addStairs(all, level, sp, x, z, newSteps === 'robot' ? 'robot' : 'human', stairDirection);
+          if (editWhole(all => {
+            const result = addStairsUp(all, level, x, z, newSteps === 'robot' ? 'robot' : 'human', spot?.direction ?? stairDirection);
             if ('id' in result) made = result.id;
             return result;
           })) {
             // A stairwell of the tank is set from stairs laid there (it needs room before its way in).
             const laid = made && plan()?.stairs.find(item => item.x === x && item.z === z && (item.storey ?? 0) === level);
             if (laid && cage && !editWhole(whole => setStairsType(whole, laid.id, newSteps))) say(`Cage du tank refusée ici (${message ?? 'pas la place'}) : posé en marches humaines.`);
-            else say(cage ? 'Cage du tank posée : elle monte à l’étage du dessus. Réglez-la dans l’inspecteur.' : 'Escalier posé : il monte à l’étage du dessus. Réglez-le dans l’inspecteur, glissez-le pour le déplacer.', 'info');
+            else {
+              const now = plan()!, above = storeyCount(now) > count ? `« ${storeyLabel(now, count)} », ajouté au-dessus` : 'l’étage du dessus';
+              say(cage ? `Cage du tank posée : elle monte à ${above}. Réglez-la dans l’inspecteur.` : `Escalier posé : il monte à ${above}. Réglez-le dans l’inspecteur, glissez-le pour le déplacer.`, 'info');
+            }
             if (laid) {
               chosenStairs = laid.id;
               chosenPartition = undefined;
               chosenPillar = undefined;
               chosenWall = undefined;
+              chosenPart = undefined;
               selected = undefined;
             }
           }
@@ -1922,6 +2036,15 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       chosenPartition = undefined;
       chosenPillar = undefined;
       chosenWall = undefined;
+      chosenPart = undefined;
+      const made = planElementOf(whole, hit.entity);
+      if (made?.kind === 'lift' || made?.kind === 'hatch') {
+        choosePart(made.kind, made.id);
+        selected = undefined;
+        say(undefined);
+        refresh();
+        return true;
+      }
       if (hit.entity.structure === 'pillar') {
         const id = hit.entity.id.replace(/^plan-pillar-/, '');
         if (sp.pillars.some(item => item.id === id)) {
@@ -2073,15 +2196,16 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
           return true;
         }
       }
-      if ((event.key === 'Delete' || event.key === 'Backspace') && !drag && (chosenStairs || chosenPartition || chosenPillar || chosenWall || chosenDoor) && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) {
+      if ((event.key === 'Delete' || event.key === 'Backspace') && !drag && (chosenStairs || chosenPartition || chosenPillar || chosenWall || chosenPart || chosenDoor) && !(event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement)) {
         if (chosenDoor) dropDoor();
         else if (chosenStairs) dropStairs();
         else if (chosenPartition) dropPartition();
         else if (chosenPillar) dropPillar();
+        else if (chosenPart) inspector.querySelector<HTMLButtonElement>('[data-room-lift-remove], [data-room-well-remove], [data-room-hatch-remove]')?.click();
         else dropWall();
         return true;
       }
-      if (event.key === 'Escape' && (drag || mode !== 'pick' || selected || chosenStairs || chosenPartition || chosenPillar || chosenWall || chosenDoor)) {
+      if (event.key === 'Escape' && (drag || mode !== 'pick' || selected || chosenStairs || chosenPartition || chosenPillar || chosenWall || chosenPart || chosenDoor)) {
         if (drag) drag = undefined;
         else if (mode !== 'pick') mode = 'pick';
         else {
@@ -2090,6 +2214,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
           chosenPartition = undefined;
           chosenPillar = undefined;
           chosenWall = undefined;
+          chosenPart = undefined;
           chosenDoor = undefined;
         }
         say(undefined);
@@ -2109,7 +2234,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       if (!whole) return;
       const own = element.kind === 'room' ? whole.rooms.find(item => item.id === element.id)
         : element.kind === 'pillar' ? whole.pillars.find(item => item.id === element.id)
-          : element.kind === 'partition' ? whole.partitions.find(item => item.id === element.id) : undefined;
+          : element.kind === 'partition' ? whole.partitions.find(item => item.id === element.id)
+            : element.kind === 'stairs' ? whole.stairs.find(item => item.id === element.id) : element.kind === 'hatch' ? whole.hatches?.find(item => item.id === element.id) : undefined;
       storey = own?.storey ?? 0;
       if (!own) for (let next = 1; next < storeyCount(whole); next++) if (y >= storeyElevation(whole, next) - 0.01) storey = next;
       mode = 'pick';
@@ -2117,7 +2243,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       chosenPillar = element.kind === 'pillar' ? element.id : undefined;
       chosenPartition = element.kind === 'partition' ? element.id : undefined;
       chosenWall = element.kind === 'wall' ? element.run : undefined;
-      chosenStairs = chosenDoor = undefined;
+      chosenStairs = element.kind === 'stairs' ? element.id : undefined;
+      choosePart(element.kind === 'hatch' ? 'hatch' : 'lift', element.kind === 'lift' || element.kind === 'hatch' ? element.id : undefined);
+      chosenDoor = undefined;
       say(undefined);
       refresh();
     },
