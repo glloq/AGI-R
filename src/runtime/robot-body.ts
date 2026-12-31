@@ -221,6 +221,14 @@ export class RobotBody {
     return true;
   }
 
+  /** A blow takes `share` (0 to 1) of a full battery, whatever the posture; false without battery rule. */
+  hurt(share: number) {
+    if (this.charge === null || share <= 0) return false;
+    this.charge = Math.max(0, this.charge - this.battery!.capacity * share);
+    if (this.charge < 1e-6) this.charge = 0;
+    return true;
+  }
+
   /** Once per tick: `power` follows what was spent since the last one. */
   powerStep(seconds: number) {
     if (seconds <= 0) return;

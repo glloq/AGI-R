@@ -51,11 +51,39 @@ describe('Les canons laser du slime (SLIME-4)', () => {
     expect(heard(w).filter(event => event === 'fires').length).toBeGreaterThan(length);
   });
 
-  it('« Ultra hard core » : un tir reçu et la partie est perdue', () => {
+  it('chaque tir reçu prend sa part de batterie, sans perdre la partie avant qu’elle soit vide', () => {
+    const level = (it: Entity) => new World({ ...room([], it), battery: { capacity: 200, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0 } });
+    const hits = (w: World) => heard(w).filter(event => event === 'hits').length;
+    for (const [it, share] of [[armed('stun'), 0.1], [armed('deadly'), 0.25], [armed('stun', { damage: 40 }), 0.4], [armed('deadly', { damage: 0 }), 0]] as const) {
+      const w = level(it);
+      put(w, 2.5, 5.5);
+      for (let i = 0; i < 300 && !hits(w); i++) w.step(0, 0, 1 / 30);
+      expect(hits(w)).toBe(1);
+      // Both cannons, one hit; the form of R-01 does not count.
+      expect(w.body.level).toBeCloseTo(1 - share);
+      expect(w.failure).toBeUndefined();
+      expect(World.restore(w.room, JSON.parse(JSON.stringify(w.snapshot())))!.body.level).toBeCloseTo(1 - share);
+    }
+    const w = level(armed('deadly'));
+    const left: number[] = [];
+    w.body.lamp = true;
+    for (let i = 0; i < 1500 && !w.body.empty; i++) {
+      put(w, 2.5, 5.5);
+      w.step(0, 0, 1 / 30);
+      if (left.at(-1) !== w.body.level) left.push(w.body.level);
+    }
+    expect(left.map(value => Math.round(value * 100))).toEqual([100, 75, 50, 25, 0]);
+    expect(w.body.lamp).toBe(false);
+    expect(w.apply({ type: 'lamp', on: true } as never)).toBe(false);
+  });
+
+  it('sans batterie dans le niveau, un tir sonne seulement', () => {
     const w = new World(room([], armed('deadly')));
     put(w, 2.5, 5.5);
     run(w, 5);
-    expect(w.snapshot()).toMatchObject({ failure: 'Touché par le laser d’un slime' });
+    expect(heard(w)).toContain('hits');
+    expect(w.failure).toBeUndefined();
+    expect(w.body.empty).toBe(false);
   });
 
   it('se déplacer au dernier moment fait rater le tir ; se cacher avant l’annule', () => {
@@ -65,7 +93,7 @@ describe('Les canons laser du slime (SLIME-4)', () => {
     // At R-01's own speed, across the shot.
     for (let i = 0; i < 12; i++) { put(dodge, 2.5, 5.5 - 0.043 * (i + 1)); dodge.step(0, 0, 1 / 30); }
     expect(heard(dodge)).toContain('fires');
-    expect(dodge.failure).toBeUndefined();
+    expect(heard(dodge)).not.toContain('hits');
     const hide = new World(room([], armed('deadly')));
     put(hide, 2.5, 5.5);
     for (let i = 0; i < 300 && gun(hide).charge < 10; i++) hide.step(0, 0, 1 / 30);
@@ -107,7 +135,7 @@ describe('Les canons laser du slime (SLIME-4)', () => {
     expect(labels(armed(undefined))).not.toContain('tire au laser');
     expect(cuesOf(armed('stun')).map(cue => usageOf(armed('stun'), cue)).slice(-2)).toEqual(['Quand il vise R-01', 'Quand il tire']);
     expect(cuesOf(armed(undefined))).toHaveLength(4);
-    expect(builtinBehaviours([armed('deadly')], id => id)[0]!.sentences.join()).toContain('R-01 perd la partie');
+    expect(builtinBehaviours([armed('deadly')], id => id)[0]!.sentences.join()).toContain('perd 25 % de batterie');
     expect(familiesOf({ entities: [armed('stun')] })).toContain('laser');
     expect(familiesOf({ entities: [armed(undefined)] })).not.toContain('laser');
     const w = new World(room([{ id: 'r', label: 'R', when: [{ on: 'slime', entity: 's', event: 'hits' }], do: [{ do: 'lose', text: 'Touché' }] }], armed('stun')));
