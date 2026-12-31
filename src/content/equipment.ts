@@ -2,6 +2,7 @@
  * Equipment of the « Tracés » rail (lots CO-7 and CO-8, docs/67): speakers and cameras already
  * in the engine, listed with how each is tied to the logic of the level (wires or reactions).
  */
+import { damageWords } from './laser-damage';
 import { shownText } from './live-text';
 import { lineName } from './conveyor-line';
 import { reactionEntities, type Reaction } from './reactions';
@@ -428,7 +429,7 @@ export function equipmentOf(room: EquipmentRoom | undefined, family: EquipmentFa
       : mechanism.type === 'elevator' ? { signal: 'Attend une commande', cycle: 'Va et vient seul', auto: 'Part quand R-01 est dessus' }[mechanism.mode ?? 'cycle'] : undefined;
     // FINITION-9: a character acts by itself; nothing to tie before it is worth placing.
     const reacts = family !== 'enemy' || entity.slime || robot ? undefined : entity.model !== 'quadruped' || entity.companion ? 'Réagit seul à R-01' : 'Ne réagit pas à R-01';
-    const shoots = entity.slime?.laser ? (entity.slime.laser === 'deadly' ? 'Touché, R-01 perd la partie' : 'Touché, R-01 est sonné') : undefined;
+    const shoots = entity.slime?.laser ? (damageWords(entity.slime) ? `Touché, R-01 perd ${damageWords(entity.slime)}` : 'Touché, R-01 est sonné') : undefined;
     const message = (ambience ?? puzzle ?? mechanism.message ?? shown ?? motion ?? robot ?? platform ?? spring ?? slime)?.trim();
     const label = (id: string) => { const found = room.entities.find(other => other.id === id); return found ? `« ${found.label || found.id} »` : undefined; };
     const kind = entity.mechanism?.type === 'item' ? 'item' as const : entity.mechanism?.type === 'socket' ? 'socket' as const : undefined;

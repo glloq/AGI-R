@@ -1709,7 +1709,8 @@ button:has(> .icon) { display: inline-flex; align-items: center; gap: 6px; }
 .player-battery[data-level="low"] { color: var(--cap-active); }
 .player-battery[data-level="critical"] { color: var(--cap-fault); animation: player-battery-blink 1s steps(2) infinite; }
 @keyframes player-battery-blink { 50% { opacity: .45; } }
-@media (prefers-reduced-motion: reduce) { .player-battery[data-level="critical"] { animation: none; } }
+.player-battery[data-blow] { color: var(--cap-fault); animation: player-battery-blink .25s steps(2) 4; }
+@media (prefers-reduced-motion: reduce) { .player-battery[data-level="critical"], .player-battery[data-blow] { animation: none; } }
 .player-pop {
   position: absolute; right: 0; top: 48px; width: 270px; padding: 12px 14px; border-radius: 10px; color: #e6f2ee;
   background: #15201e; box-shadow: inset 0 0 0 1px #35524a, 0 8px 28px rgba(0, 0, 0, .6); font: .84rem/1.35 system-ui, sans-serif;
