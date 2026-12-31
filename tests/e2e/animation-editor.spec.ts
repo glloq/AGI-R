@@ -905,6 +905,9 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     if (width < 1100) {
       await expect(page.locator('.studio-shell')).toHaveAttribute('data-hide-left', '');
       await page.locator('[data-toggle-panel="left"]').click();
+      // The objects first (CHOIX-30), the animations beside them.
+      await expect(page.locator('[data-tree-filter]')).toBeVisible();
+      await page.locator('[data-left-tab="animations"]').click();
       await expect(page.locator('[data-anim-clip-row]').first()).toBeVisible();
       await page.locator('[data-toggle-panel="left"]').click();
     }

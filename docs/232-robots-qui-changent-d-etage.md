@@ -24,8 +24,8 @@ Deux événements de plus dans « Quand » : il **attend un ascenseur**, il **a 
 
 ## Limites
 
-- Ni rampe ni marches : ses roues resteraient à plat dans la pente.
-- L'ascenseur doit être à moins de 6,4 m du robot, et l'endroit visé à moins de 6,4 m de la sortie. Pour suivre R-01, le robot va d'abord jusqu'où R-01 est passé.
+- Rampes et marches : depuis ROBOTS-7, il les prend aussi ([docs/217](217-robots-qui-contournent.md)).
+- L'ascenseur doit être à moins de 12,8 m du robot, et l'endroit visé à moins de 12,8 m de la sortie. Pour suivre R-01, le robot va d'abord jusqu'où R-01 est passé.
 - L'ascenseur doit être aussi large que le robot et sa caisse (0,6 m pour l'AGV seul). Pour monter avec R-01, compter 1,1 m au moins.
 
 ## Dans le code

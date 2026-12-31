@@ -55,7 +55,7 @@ test('réactions : liste par énigme, fiche lue en phrase, nouvelle réaction de
   // 2. « + Réaction » starts from the object selected in the view.
   await selectEntity(page, 'free-switch');
   await page.locator('[data-rx-new]').click();
-  await expect(status).toContainText('Réaction « Quand Interrupteur libre » créée');
+  await expect(status).toContainText(/quand on actionne Interrupteur libre » créée/i);
   await expect(sentence).toContainText('Quand on actionne « Interrupteur libre » :');
   // The action: an object first, then its verb; the change is stored at once.
   await card.locator('[data-key="do.0.subject"]').selectOption('e:free-door');
@@ -208,7 +208,7 @@ test('réactions : sélection, « + action » à sa place, dupliquer, glisser, i
   await selectEntity(page, 'free-lamp');
   await banner.locator('[data-rx-new-do]').click();
   await expect(sentence).toContainText(': Allumer « Voyant libre ».');
-  await expect(card.locator('[data-key="label"]')).toHaveValue('Commander Voyant libre');
+  await expect(card.locator('[data-key="label"]')).toHaveValue(/^Allumer Voyant libre quand /);
 
   // 2. « + action » with the selection first; an action inserted under another; one duplicated.
   await card.locator('[data-key="do.add"]').click();
@@ -273,9 +273,8 @@ test('réactions : sélection, « + action » à sa place, dupliquer, glisser, i
   await selectEntity(page, 'hall-door');
   const inspector = page.locator('[data-object-reactions]');
   await expect(inspector).toContainText('Ouvrir le sas — est commandé');
-  // Its input is held by the reaction: no wire is offered for it.
-  await expect(page.locator('[data-connection-input="in"]')).toContainText('← réaction « Ouvrir le sas »');
-  await expect(page.locator('[data-connection-input="in"] select')).toHaveCount(0);
+  // Its input is held by the reaction, named once: no wire is offered for it (docs/246).
+  await expect(page.locator('[data-connection-input="in"]')).toHaveCount(0);
   await shot(page, testInfo, 'reactions-inspecteur');
   await inspector.locator('[data-open-reaction="open-hall"]').click();
   await expect(page.locator('.studio-shell')).toHaveAttribute('data-automate', 'edit', { timeout: 20_000 });

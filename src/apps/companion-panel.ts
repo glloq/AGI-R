@@ -5,6 +5,19 @@ import { el } from './dom';
 
 const metres = (value: number) => `${String(value).replace('.', ',')} m`;
 
+/** Of a character in Construire: what it does with R-01, set in Personnages only (CHOIX-30, greg 2026-12-30). */
+export function companionLine(entity: Entity, open?: () => void): HTMLElement | undefined {
+  if (!canMind(entity)) return undefined;
+  const { companion } = entity;
+  const go = el('button', { type: 'button', className: 'link-button' }, 'Avec R-01, dans Personnages ›');
+  go.dataset.companionOpen = '';
+  go.onclick = () => open?.();
+  const line = el('section', {}, el('h3', {}, 'Avec R-01'),
+    el('p', { className: 'hint' }, companion ? `Il voit R-01 à moins de ${metres(companion.range)}.` : 'Il ne réagit pas à R-01.'), ...(open ? [go] : []));
+  line.dataset.companionLine = companion ? 'on' : 'off';
+  return line;
+}
+
 /**
  * « Avec R-01 » of a quadruped (lot CHIEN-1, docs/201): whether it minds R-01, from how far, what it
  * does by itself. Its gestures are under it, as for CLERK (`clerk-panel.ts`).

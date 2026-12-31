@@ -93,7 +93,7 @@ import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
-import type { OwnMood } from '../content/robot-moods';
+import { moodGesture } from '../content/robot-moods';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
@@ -121,7 +121,7 @@ const PIVOT_LINGER = 1000;
 export function startSession(
   host: HTMLElement, input: unknown, model?: RoomModel, onExit?: (id: string) => void, photo = robotPhoto(),
   options: {
-    kit?: KitPack; continuous?: boolean; editable?: boolean;
+    kit?: KitPack; models?: ImportedModels; continuous?: boolean; editable?: boolean;
     /** R-01 boots at the start (RB-2): the game and the player pages, not the Lab's tests. */
     robotBoot?: boolean;
     /** A photo recorded on a photo floppy (the campaign saves it with the visit). */
@@ -205,7 +205,7 @@ export function startSession(
   const { signal } = controller;
   // Pictures (bundled images, imported textures) load only when a room actually uses one.
   const view = new View(host, world, photo, model, options.kit, (id, small) => import('../loading/pictures').then(pictures => pictures.pictureImage(id, small)),
-    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile));
+    options.editable, options.profile === undefined ? undefined : graphicsProfileOf(options.profile), options.models);
   // Floor lines (docs/54): their module on demand. The game loads it before the visit (`player.ts`);
   // elsewhere a room with lines draws them as soon as it arrives, a frame or two later.
   if (world.room.routes?.length && !visuals.loaded('lines')) {
@@ -444,7 +444,13 @@ export function startSession(
     const made = id && world.room.animations?.gestures?.find(item => item.id === id);
     return made ? { id: made.id, seconds: gestureDuration(made), pose: (at: number) => gesturePose(made, at), sounds: (from: number, to: number) => gestureSounds(made, from, to) } : undefined;
   };
-  mood.own = id => playOf(world.room.settings?.robotMoods?.[id as OwnMood]);
+  // docs/245: what it does of them on its two legs, loaded with a level that lets it stand.
+  mood.legs = visuals.loaded('standing');
+  if (moods && !mood.legs && visuals.usedBy(world.room).includes('standing')) void visuals.loadOne('standing').then(part => { mood.legs = part; }, () => undefined);
+  /** The arms of R-01 standing, for its moods; undefined: a tank, or on the steps of a flight (their own gait). */
+  const standingArms = () => (world.body.mode !== 'humanoid' || world.stairsUnder() ? undefined
+    : world.straitjacket || world.heldObject || world.dragged || !world.can('gripper') ? 'none' : world.arms ? 'out' : 'in');
+  mood.own = id => playOf(moodGesture(world.room.settings, id, world.body.mode === 'humanoid'));
   const gesture = (id: string) => {
     const play = moods && !firstPerson && playOf(id);
     if (play) mood.perform(play, seconds());
@@ -820,7 +826,7 @@ export function startSession(
       host.append(jumpLayer);
     }
     jumpLayer.replaceChildren();
-    jumpLabels = links.map(link => {
+    jumpLabels = links.filter(link => link.label).map(link => {
       const element = document.createElement('span');
       element.className = 'jump-label';
       element.dataset.jumpLabel = link.to;
@@ -1832,7 +1838,7 @@ export function startSession(
     const edge = mood.waiting(now) && !world.airborne && world.dropAhead() > EDGE_DROP;
     mood.update({ now, edge, airborne: world.airborne, height: world.player[1], leap: world.jumpRise(), empty: world.body.empty, bumped, straining: world.straining, riding: world.riding,
       perched: !edge && !world.airborne && world.player[1] > PERCHED_HEIGHT, listening: listening(),
-      low: world.room.battery !== undefined && world.body.level < LOW_BATTERY, incline: inclineOf(world.groundPitch()) });
+      low: world.room.battery !== undefined && world.body.level < LOW_BATTERY, incline: inclineOf(world.groundPitch()), standing: standingArms() });
     // T10: driving from a lit place into the dark, lamp off; the neck pulls in, the head sweeps.
     const [x, , z] = world.player;
     if (!shade || shade.lamp !== world.body.lamp || Math.hypot(x - shade.x, z - shade.z) >= DARK_STEP) {
@@ -2827,6 +2833,8 @@ export function startSession(
         };
         const [x, y] = [canvas.width / clientWidth, canvas.height / clientHeight], pose = editPose;
         before();
+        // A picture never catches R-01 between two of its shapes.
+        view.settleRobot(world);
         view.setInset(camera, { left: 0, top: 0, width: target.width, height: target.height });
         try {
           shoot();

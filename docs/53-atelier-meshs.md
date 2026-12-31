@@ -557,7 +557,7 @@ Les quantités de la barre du haut sont gardées par le navigateur (`localStorag
 ## 12. Échanges GLB et Blender
 
 - **Exporter GLB** : un nœud par élément (noms, transformations), la source complète dans les *extras* (propriétés personnalisées dans Blender), libellés gardés (`agirLabel`).
-- **Importer GLB** : si le fichier porte une source Meshs, elle est reprise exactement (en **copie**, nouvel identifiant) ; sinon les meshes sont soudés et retransformés en quads, couleurs et matériaux repris, place conservée (transformation monde décomposée). **Refusés** : squelettes (`SkinnedMesh`) et morph targets — leur topologie ne peut pas changer sans casser poids ou formes : ils restent des modèles importés. **Signalés** : images reprises ([docs/225](225-textures-des-modeles-blender.md)) et ce qui est laissé de côté, animations ignorées.
+- **Importer GLB** : si le fichier porte une source Meshs, elle est reprise exactement (en **copie**, nouvel identifiant) ; sinon les meshes sont soudés et retransformés en quads, couleurs et matériaux repris, place conservée (transformation monde décomposée). Un squelette est gardé à côté de la forme, avec ses animations. **Refusés** : morph targets (ils restent des modèles importés). **Signalés** : images, reliefs et squelette repris ([docs/225](225-textures-des-modeles-blender.md)) et ce qui est laissé de côté ; animations ignorées sans squelette.
 - Pas d'import `.blend`.
 
 ## 13. Budgets par famille

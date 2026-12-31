@@ -1,5 +1,5 @@
 import {
-  handlingOf, handlingRefusals, HANDLING_HELP, HANDLING_LABELS, handlings, handlingSummary, leftBehind, raisedOn, usualHandling, usualMass, withHandling, withRiders, type Handling,
+  handlingOf, handlingRefusals, HANDLING_HELP, HANDLING_LABELS, handlings, handlingSummary, leftBehind, movedOtherwise, raisedOn, usualHandling, usualMass, withHandling, withRiders, type Handling,
 } from '../content/handling';
 import { canThrow } from '../content/hand-traits';
 import { withPhysics } from '../content/physics-authoring';
@@ -47,7 +47,7 @@ export function mountHandlingPanel(section: HTMLDetailsElement, editor: ReturnTy
 
   function render(force = false) {
     const room = editor.editing ? editor.document : undefined;
-    const entities = room ? outermost(selection(), room).filter(entity => handlingRefusals(entity, room)) : [];
+    const entities = room ? outermost(selection(), room).filter(entity => handlingRefusals(entity, room) && !(handlingOf(entity) === 'fixed' && movedOtherwise(entity, room))) : [];
     const active = entities[0];
     section.hidden = !active;
     if (!room || !active) {

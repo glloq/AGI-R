@@ -1,6 +1,7 @@
 import { mechanismNames } from '../content/inspector-profile';
-import { signalKind, type Room } from '../content/room';
 import { levelRoute, markAt, planMarks } from '../content/plan-wiring';
+import { goalWords } from '../content/reaction-words';
+import { signalKind, type Entity, type Mechanism, type Room } from '../content/room';
 import { button, el, field, hint } from './dom';
 import { mountPlanPanel } from './plan/plan-panel';
 
@@ -14,6 +15,14 @@ export function without<T extends object, K extends keyof T>(object: T, key: K):
   return copy as Omit<T, K>;
 }
 
+/** How a number of an object reads (as « Pourquoi ? » shows it): its verb, its unit, and what the author's number is worth. */
+function numberWords(type: Mechanism['type'] | undefined): { readonly verb: string; readonly unit: string; readonly scale: number } {
+  if (type === 'lever' || type === 'crank' || type === 'selector' || type === 'step-button') return { verb: 'est au cran', unit: '', scale: 1 };
+  if (type === 'mirror' || type === 'lens' || type === 'splitter' || type === 'prism') return { verb: 'est tourné à', unit: '°', scale: Math.PI / 180 };
+  if (type === 'slider' || type === 'aperture') return { verb: 'est à', unit: '%', scale: 0.01 };
+  return { verb: 'vaut', unit: '', scale: 1 };
+}
+
 /**
  * « Objectifs » of the level settings (docs/engine/19-objectifs-de-niveau.md): the signals a
  * solved room must have shown. Each step names an object of the room and the value expected of
@@ -24,11 +33,23 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
   const current: Objectives = room.objectives ?? { order: 'sequence', steps: [] };
   // Every object that gives a signal: what the room waits for first (exits, doors), then the rest.
   const rank = (type: string) => type === 'exit' ? 0 : type === 'door' ? 1 : 2;
-  const sources = room.entities.filter(entity => entity.mechanism && signalKind(entity.mechanism))
+  // An end of the level that nothing locks never gives a yes: a step on it would wait for ever.
+  const silent = (entity: Entity) => entity.mechanism?.type === 'exit' && !entity.mechanism.locked && !room.links.some(link => link.to === entity.id);
+  const sources = room.entities.filter(entity => entity.mechanism && signalKind(entity.mechanism) && (!silent(entity) || current.steps.some(step => step.signal === entity.id)))
     .sort((a, b) => rank(a.mechanism!.type) - rank(b.mechanism!.type));
+  const memories = room.memories ?? [];
   const kindOf = (id: string) => {
     const mechanism = sources.find(entity => entity.id === id)?.mechanism;
-    return mechanism && signalKind(mechanism);
+    const memory = memories.find(item => item.id === id);
+    return mechanism ? signalKind(mechanism) : memory && (memory.kind === 'flag' ? 'boolean' : 'number');
+  };
+  // An object goes by its name; what it is, then its identifier, only tell namesakes apart.
+  const namesakes = (entity: Entity) => sources.filter(item => item.label === entity.label);
+  const nameOf = (entity: Entity) => {
+    const same = namesakes(entity);
+    if (same.length === 1) return entity.label;
+    const kind = mechanismNames[entity.mechanism!.type];
+    return same.filter(item => item.mechanism!.type === entity.mechanism!.type).length === 1 ? `${entity.label} · ${kind}` : `${entity.label} (${entity.id})`;
   };
   const save = (next: Objectives) => commit(next.steps.length ? next : undefined);
   const replace = (index: number, step: Step) => save({ ...current, steps: current.steps.map((item, at) => at === index ? step : item) });
@@ -48,7 +69,9 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
       const rest = without(step, 'label');
       replace(index, label.value.trim() ? { ...rest, label: label.value.trim() } : rest);
     };
-    const signal = el('select', {}, ...sources.map(entity => new Option(`${entity.label} · ${mechanismNames[entity.mechanism!.type]} (${entity.id})`, entity.id)));
+    const signal = el('select', {}, ...sources.map(entity => new Option(nameOf(entity), entity.id)),
+      ...(memories.length ? [el('optgroup', { label: 'Mémoires' }, ...memories.map(memory => new Option(memory.label, memory.id)))] : []));
+    signal.setAttribute('aria-label', 'Objet observé');
     signal.value = step.signal;
     signal.dataset.objectiveSignal = '';
     signal.onchange = () => {
@@ -57,24 +80,34 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
       const rest = without(step, 'tolerance');
       replace(index, { ...rest, signal: signal.value, expected: number ? (typeof step.expected === 'number' ? step.expected : 0) : (typeof step.expected === 'boolean' ? step.expected : true) });
     };
-    const fields: Node[] = [field('Libellé', label), field('Objet observé', signal)];
+    // CHOIX-30: the step reads as one sentence, « Réussie quand [Porte] [est ouverte] ».
+    const source = sources.find(entity => entity.id === step.signal);
+    const sentence = el('div', { className: 'level-goal' }, el('span', {}, 'Réussie quand'), signal);
+    const fields: Node[] = [sentence];
     if (typeof step.expected === 'number') {
-      const expected = el('input', { type: 'number', step: 'any', value: String(step.expected) });
+      const { verb, unit, scale } = numberWords(source?.mechanism?.type);
+      const shown = (value: number) => String(Number((value / scale).toFixed(3)));
+      const expected = el('input', { type: 'number', step: 'any', value: shown(step.expected) });
+      expected.setAttribute('aria-label', 'Valeur attendue');
       expected.dataset.objectiveExpected = '';
-      expected.onchange = () => { if (Number.isFinite(expected.valueAsNumber)) replace(index, { ...step, expected: expected.valueAsNumber }); };
-      const tolerance = el('input', { type: 'number', step: 'any', min: '0', value: step.tolerance === undefined ? '' : String(step.tolerance), placeholder: '0,001' });
+      expected.onchange = () => { if (Number.isFinite(expected.valueAsNumber)) replace(index, { ...step, expected: expected.valueAsNumber * scale }); };
+      sentence.append(el('span', {}, verb), expected, ...(unit ? [el('span', {}, unit)] : []));
+      const tolerance = el('input', { type: 'number', step: 'any', min: '0', value: step.tolerance === undefined ? '' : shown(step.tolerance), placeholder: scale === 1 ? '0,001' : 'Aucun' });
       tolerance.onchange = () => {
         const rest = without(step, 'tolerance');
-        replace(index, Number.isFinite(tolerance.valueAsNumber) && tolerance.valueAsNumber >= 0 ? { ...rest, tolerance: tolerance.valueAsNumber } : rest);
+        replace(index, Number.isFinite(tolerance.valueAsNumber) && tolerance.valueAsNumber >= 0 ? { ...rest, tolerance: tolerance.valueAsNumber * scale } : rest);
       };
-      fields.push(field('Valeur attendue', expected), field('Tolérance', tolerance));
+      fields.push(field(unit ? `Écart accepté (${unit})` : 'Écart accepté', tolerance));
     } else {
-      const expected = el('select', {}, new Option('Oui (actif, ouvert, allumé)', 'true'), new Option('Non (inactif, fermé, éteint)', 'false'));
+      const expected = el('select', {}, ...goalWords(source).map((words, at) => new Option(words, String(at === 0))));
+      expected.setAttribute('aria-label', 'Valeur attendue');
       expected.value = String(step.expected);
       expected.dataset.objectiveExpected = '';
       expected.onchange = () => replace(index, { ...step, expected: expected.value === 'true' });
-      fields.push(field('Valeur attendue', expected));
+      sentence.append(expected);
     }
+    if (source && silent(source)) fields.push(hint('Rien ne verrouille cette fin de niveau : cette étape ne sera jamais obtenue. Observez plutôt ce que R-01 doit faire avant.'));
+    fields.push(field('Libellé', label));
     const up = button('Monter', () => {
       const steps = [...current.steps];
       [steps[index - 1], steps[index]] = [steps[index]!, steps[index - 1]!];
@@ -86,13 +119,21 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
     return row;
   });
 
-  const add = button('Ajouter une étape', () => {
-    const first = sources[0];
-    if (!first) return;
+  const ends = (id: string | undefined) => sources.some(entity => entity.id === id && entity.mechanism?.type === 'exit');
+  /** One more step: last, but before the end of the level when it closes the list (NOUVEL-AUTEUR). */
+  const watch = (signal: string) => {
     let number = current.steps.length + 1;
     while (current.steps.some(step => step.id === `etape-${number}`)) number++;
-    save({ ...current, steps: [...current.steps, { id: `etape-${number}`, signal: first.id, expected: kindOf(first.id) === 'number' ? 0 : true }] });
-  }, 'Une étape de plus à la fin');
+    const steps = [...current.steps];
+    steps.splice(ends(steps.at(-1)?.signal) && !ends(signal) ? steps.length - 1 : steps.length, 0,
+      { id: `etape-${number}`, signal, expected: kindOf(signal) === 'number' ? 0 : true });
+    save({ ...current, steps });
+  };
+  const add = button('Ajouter une étape', () => {
+    // Not one that a step already watches, as long as there is another.
+    const next = sources.find(entity => !current.steps.some(step => step.signal === entity.id)) ?? sources[0];
+    if (next) watch(next.id);
+  }, 'Une étape de plus, avant la fin du niveau si elle est la dernière');
   add.dataset.objectiveAdd = '';
   add.disabled = !sources.length || current.steps.length >= 24;
 
@@ -159,9 +200,7 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
           return;
         }
         if (current.steps.length >= 24) return;
-        let number = current.steps.length + 1;
-        while (current.steps.some(step => step.id === `etape-${number}`)) number++;
-        save({ ...current, steps: [...current.steps, { id: `etape-${number}`, signal: mark.id, expected: kindOf(mark.id) === 'number' ? 0 : true }] });
+        watch(mark.id);
       },
       tip(x, z, storey) {
         const mark = markAt(marks, storey, x, z);
@@ -183,7 +222,7 @@ export function objectivesTab(room: Room, commit: (objectives: Room['objectives'
   };
 
   return [
-    hint('Ce que le niveau résolu doit avoir montré : pour chaque étape, un objet du niveau et la valeur attendue de son signal. En essai, « Pourquoi ? » montre les étapes obtenues et ce qui bloque la suivante. Un objectif n’ouvre rien : ce qui ouvre une porte reste dans le câblage.'),
+    hint('Ce que le niveau résolu doit avoir montré : pour chaque étape, un objet du niveau et ce qu’il doit être devenu. En essai, « Pourquoi ? » montre les étapes obtenues et ce qui bloque la suivante. Un objectif n’ouvre rien : ce qui ouvre une porte reste dans le câblage.'),
     ...(sources.length ? [] : [hint('Aucun objet de ce niveau ne donne de signal : posez d’abord une commande, un capteur ou une porte.')]),
     ...(route ? [hint('Sur le plan : D le départ, puis l’objet de chaque étape. Un clic sur un objet gris (il donne un signal) l’ajoute comme étape.'), route] : []),
     ...(current.steps.length ? [field('Ordre des étapes', order)] : []),

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { addClip, newClip } from '../src/content/animation/edit';
 import { firstPlay, playsOf, removeMove, playTriggers, setPlay } from '../src/content/character-plays';
 import { objectTriggers } from '../src/content/reaction-words';
-import { addMode, layModes, modePassages, modePlay, modesOf, removeMode, renameMode, setModePlay, setPassage, startMode, withTraits } from '../src/content/character-modes';
+import { addMode, layModes, modePassages, modePlay, modesOf, nextPassage, removeMode, renameMode, setModePlay, setPassage, startMode, withTraits } from '../src/content/character-modes';
 import { momentChoice, setMoment } from '../src/content/clerk-moments';
 import { limitsIn } from '../src/content/mode-traits';
 import { complexeRoom } from '../src/content/maps/complexe';
@@ -32,7 +32,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const room = valid(angry());
     expect(modesOf(room, dog(room))).toEqual({ memory: 'chien-modes', names: ['Normal', 'Furieux'], start: 'Normal' });
     expect(modesOf(kennel(), dog(kennel()))).toBeUndefined();
-    expect(addMode(room, 'chien')!.mode).toBe('Mode 3');
+    expect(addMode(room, 'chien')!.mode).toBe('Humeur 3');
     expect(copyEntities([dog(room)], new Set(['chien']), 1).copies[0]!.modes).toBeUndefined();
   });
 
@@ -80,7 +80,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const held = { ...room, reactions: [...room.reactions!, { id: 'main', label: 'À la main', when: [{ on: 'level-starts' as const }], do: [{ do: 'set-memory' as const, memory: 'chien-modes', value: 'Enragé' }, { do: 'wait' as const, seconds: 1 }], rerun: 'ignore' as const }] };
     expect(removeMode(held, 'chien', 'Enragé')).toEqual({ uses: ['À la main'] });
     const three = removeMode(valid(addMode(room, 'chien')!.room), 'chien', 'Enragé');
-    expect('room' in three && modesOf(valid(three.room), dog(three.room))!.names).toEqual(['Normal', 'Mode 3']);
+    expect('room' in three && modesOf(valid(three.room), dog(three.room))!.names).toEqual(['Normal', 'Humeur 3']);
   });
 
   it('un degré de liberté d’un mode suit le mode pendant le jeu', () => {
@@ -206,6 +206,26 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
     const far = (start: string) => { const world = new World(startMode(room, 's', start)); let most = 0; for (let t = 0; t < 300; t++) { world.step(0, 0, 1 / 30); most = Math.max(most, world.position(world.room.entities[1]!)[0]); } return most; };
     expect(far('Normal')).toBeLessThan(0.1);
     expect(far('Garde')).toBeGreaterThan(1.5);
+  });
+
+  it('un boss fait de zéro : chaque humeur ajoutée part de la précédente, à un tir ; le boss tout prêt reçoit de quoi tirer', () => {
+    const base = roomSchema.parse({
+      schemaVersion: complexeRoom().schemaVersion, id: 'zero', title: 'Zéro', spawn: [0, 0, 4], links: [], settings: { capabilities: { laser: 'start' } },
+      entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [16, 0.2, 16] },
+        { id: 's', label: 'S', solid: true, color: '#aa3333', position: [0, 0.3, -4], size: [0.6, 0.6, 0.6], slime: { temper: 'curious', sight: 2, speed: 1 } }],
+    });
+    const slime = (room: Room) => room.entities[1]!;
+    let room: Room = base;
+    for (const [name, before] of [['Humeur 2', 'Normal'], ['Humeur 3', 'Humeur 2'], ['Humeur 4', 'Humeur 3']] as const) {
+      room = addMode(room, 's')!.room;
+      const next = nextPassage(room, slime(room), modesOf(room, slime(room))!, name);
+      expect(next).toEqual({ from: before, to: name, when: objectTriggers(slime(room), room).find(({ value }) => value === 'shot')!.make() });
+      room = setPassage(room, 's', next);
+    }
+    expect(modePassages(valid(room), 's-modes').passages).toHaveLength(3);
+    const ready = slime(valid(layModes(base, 's', 'boss')));
+    expect(ready.slime!.laser).toBe('stun');
+    expect(['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'].map(name => ready.modeTraits![name]!.laser)).toEqual([false, undefined, undefined, false]);
   });
 
   it('le mode de départ joue ses animations dès le début du niveau, et son délai part aussitôt', () => {

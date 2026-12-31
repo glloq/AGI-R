@@ -14,6 +14,7 @@ import { platformFold, platformPathGroup, platformRampsGroup, type RoomEdit } fr
 import { PLATFORM_RAIL_PRESETS, railOf, railPreset, withRail, withRailRefit } from '../content/platform-rails';
 import { barrierPicture } from './barrier-pictures';
 import { presetSwatch } from './route-tool';
+import { choiceFold } from './choice-fold';
 import { el } from './dom';
 import { JACK_ANGLE, JACK_ANGLE_STEP, JACK_DIALS, JACK_MODES, JACK_MOTION_LABELS, JACK_MOTIONS, JACK_PACES, JACK_PERIOD, reachedAngle, type JackDial, type Jacks } from '../content/jacks';
 
@@ -146,8 +147,8 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
 
   section.append(group('Forme', 'kind', PLATFORM_KINDS.map((kind, index) =>
     choiceButton(KINDS[kind].label, svg(KINDS[kind].icon), choice.kind === kind, () => set('kind', index), { platformKind: kind }))));
-  section.append(group('Style', 'style', PLATFORM_STYLES.map((style, index) =>
-    choiceButton(STYLES[style].label, `<span class="platform-swatch" style="background:${STYLES[style].colour};border-color:${STYLES[style].accent}"></span>`, choice.style === style, () => set('style', index), { platformStyle: style }))));
+  const styles = group('Style', 'style', PLATFORM_STYLES.map((style, index) =>
+    choiceButton(STYLES[style].label, `<span class="platform-swatch" style="background:${STYLES[style].colour};border-color:${STYLES[style].accent}"></span>`, choice.style === style, () => set('style', index), { platformStyle: style })));
   // A railing of the « Rambardes » tool stands in for the platform's own (its `edge` is then « none »).
   const worn = edit && room && choice.kind === 'square' ? railPreset(railOf(room, entity.id)) : undefined;
   /** Puts the tool's railing `preset` around it, or takes it off and gives the platform `edge`. */
@@ -204,10 +205,11 @@ export function platformSection(entity: Entity, update: Update, room?: Room, edi
       section.append(el('label', { className: 'settings-slider form-param' }, 'Suspentes', rods, output));
     }
   }
-  section.append(group('Couleur', 'tint', PLATFORM_TINTS.map((tint, index) => {
+  const tints = group('Couleur', 'tint', PLATFORM_TINTS.map((tint, index) => {
     const colour = tint === undefined ? STYLES[choice.style].colour : hex(tint);
     return choiceButton(TINT_NAMES[index]!, `<span class="platform-swatch" style="background:${colour}${tint === undefined ? `;border-color:${STYLES[choice.style].accent}` : ''}"></span>`, choice.tint === index, () => set('tint', index), { platformTint: String(index) });
-  })));
+  }));
+  section.append(choiceFold('platform-look', 'Style et couleur', `${STYLES[choice.style].label}${choice.tint ? `, ${TINT_NAMES[choice.tint]!.toLowerCase()}` : ''}`, styles, tints));
   section.append(el('p', { className: 'hint' }, choice.edge === 'rail'
     ? `La rambarde (${human ? '1 m' : '50 cm'}) arrête R-01 ; l’avant reste ouvert pour monter.`
     : 'Collisions : le plateau (et ses marches ou ses pieds), sans les détails du style.'));
@@ -418,7 +420,7 @@ export function movementSection(entity: Entity, update: Update, room: Room | und
     return { ...current, points: [...current.points, next] };
   });
   box.append(el('p', { className: 'hint' }, robot
-    ? 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer. Il s’arrête devant R-01 ou une caisse.'
+    ? `Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer. Il s’arrête devant R-01 ou une caisse.${mobileRobot(entity)?.flies ? '' : ' Une rampe ou un escalier sur son chemin : il le monte, puis roule à l’étage.'}`
     : 'Tirez un point bleu dans la vue ou une de ses flèches X, Y, Z (Maj : en hauteur), un « + » pour en ajouter un, Suppr pour le retirer.'), add);
   figures.append(el('p', { className: 'hint' }, 'En mètres depuis sa place : x gauche-droite, haut, z avant-arrière. Vitesse et attente vides : celles du trajet.'), list);
 

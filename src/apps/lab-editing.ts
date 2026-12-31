@@ -160,7 +160,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     ...(lab.resources ? { resources: lab.resources } : {}),
     openRobot: () => editor.selectRobot(),
     openLogic,
-    addPiece: value => catalogAdd(value),
+    addPiece,
   })));
   let disposed = false;
   const releasePresses = keepPresses(document);
@@ -224,7 +224,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   });
   host.querySelector<HTMLButtonElement>('[data-open-level]')!.onclick = () => void openLevel();
   let sounds: SoundEditor | undefined;
-  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic })));
+  const soundsLoading = lazyPart('Atelier Sons', () => import('./sound-editor').then(({ mountSoundEditor }) => mountSoundEditor({ host, editor, openLogic, openObjectives: () => void openLevel('objectives') })));
   // Mode « Animer » (docs/39): dock, library and inspector of the animations, loaded on first use.
   let animation: AnimationEditor | undefined;
   // Each atelier loads on first use; a failed load is forgotten and told (lab-outdated.ts).
@@ -307,11 +307,15 @@ export function mountLabEditing(lab: LabEditingHost) {
           await new Promise(requestAnimationFrame);
           const lines = host.querySelector(`[data-object-settings] [data-character-${target.part}="${CSS.escape(target.entity)}"]`);
           if (!lines) continue;
+          // Folded at first (docs/246): what the author came for is open.
+          for (const fold of lines.querySelectorAll<HTMLDetailsElement>('details[data-section-fold], details[data-choice-fold]')) fold.open = true;
           lines.scrollIntoView({ block: 'start' });
           break;
         }
-      } else if (target.at === 'character') await (await charactersMode())?.open(target.entity, target.clip);
-      else if (target.at === 'animation') {
+      } else if (target.at === 'character') {
+        await (await charactersMode())?.open(target.entity, target.clip);
+        if (target.part) host.querySelector<HTMLButtonElement>(`[data-character-behaviour="@${target.part}"]`)?.click();
+      } else if (target.at === 'animation') {
         const mode = await animationMode();
         if (!mode) return;
         await mode.setOn(true);
@@ -405,7 +409,11 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (loaded) animation = loaded;
       return disposed ? undefined : loaded;
     },
-    addStation: () => catalogAdd('capsule-station'),
+    // Nothing is put in the room from « Personnages »: « Construire » opens, with the station placed and chosen.
+    addStation: () => void leaveAteliers().then(() => {
+      host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
+      catalogAdd('capsule-station');
+    }),
   })));
   async function charactersMode() {
     const latest = await leaveAteliers('characters');
@@ -434,10 +442,10 @@ export function mountLabEditing(lab: LabEditingHost) {
         openTool('rooms');
         editor.showInRooms(focus, y);
       }
-    }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, handlingSlot: host.querySelector<HTMLElement>('[data-handling-more]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
-    addPiece: value => catalogAdd(value),
+    addPiece,
     // « Modifier les points » of a belt drawn by points (TAPIS-3): Outils › Plateformes › Tapis, that belt chosen.
     openBelt: line => {
       if (!editor.editing) return;
@@ -458,6 +466,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       return;
     }
     tools.add(value, ...tools.centre(value), tile);
+  }
+  /** A piece the review asks for: the end of the level goes to its last room, anything else to the centre of the view. */
+  function addPiece(value: string) {
+    if (value !== 'exit' || !editor.editing || !tools.addEnd()) catalogAdd(value);
   }
   let dragged: string | undefined;
   /** The dragged element comes from a tile of « Outils », whose name it takes. */

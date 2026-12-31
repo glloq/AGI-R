@@ -425,7 +425,8 @@ function collapse(face: MeshFace, map: (v: number) => number): MeshFace | undefi
  * index order and each joins the first earlier vertex in reach: deterministic. Faces that lose a
  * side become smaller polygons; faces left with fewer than three corners are removed.
  */
-export function mergeByDistance(mesh: EditableMesh, distance: number, only?: Iterable<number>): { mesh: EditableMesh; merged: number } {
+/** `apart`: points of different marks stay apart, however close. */
+export function mergeByDistance(mesh: EditableMesh, distance: number, only?: Iterable<number>, apart?: ArrayLike<number>): { mesh: EditableMesh; merged: number } {
   const limit = Math.max(distance, 0);
   const count = vertexCount(mesh);
   const allowed = only ? new Set(only) : undefined;
@@ -442,6 +443,7 @@ export function mergeByDistance(mesh: EditableMesh, distance: number, only?: Ite
     for (let dx = -1; dx <= 1 && found < 0; dx++) for (let dy = -1; dy <= 1 && found < 0; dy++) for (let dz = -1; dz <= 1 && found < 0; dz++) {
       for (const other of grid.get(`${c[0]! + dx},${c[1]! + dy},${c[2]! + dz}`) ?? []) {
         const q = vertex(mesh, other);
+        if (apart && apart[v] !== apart[other]) continue;
         if (Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]) <= limit) { found = other; break; }
       }
     }

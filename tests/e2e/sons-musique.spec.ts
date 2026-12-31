@@ -77,6 +77,22 @@ test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique 
   const right = page.locator('[data-panel="right"]');
   await expect(right.locator('.music-title')).toHaveText('La ronde de nuit');
   await expect(right.locator('[data-music-loop]')).toHaveValue('loop');
+  // What it is there for comes first; the objectives it may follow open from here (NOUVEL-AUTEUR).
+  await expect(right.locator('[data-music-play]')).toBeInViewport();
+  await right.locator('[data-music-follow]').selectOption('objectives');
+  await right.locator('[data-music-objectives]').click();
+  const settings = page.locator('dialog.level-dialog');
+  const steps = settings.locator('[data-objective-signal]');
+  await expect(settings.locator('[data-objective-add]')).toBeVisible();
+  const before = await steps.count();
+  await settings.locator('[data-objective-add]').click();
+  await settings.locator('[data-objective-add]').click();
+  await expect(steps).toHaveCount(before + 2);
+  const watched = await steps.evaluateAll(all => all.map(item => (item as HTMLSelectElement).value));
+  expect(new Set(watched).size).toBe(watched.length);
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await right.locator('[data-music-follow]').selectOption('off');
   await expect(dock.locator('.sound-pins button[data-kind="continuous"][aria-pressed="true"]')).toHaveCount(1);
   for (const [i, id] of ['violoncelle', 'clarinette-basse', 'piano-prepare'].entries()) {
     await right.locator(`[data-music-instrument="${i}"]`).selectOption(id);
@@ -213,6 +229,14 @@ test('Sons › Musique : une musique par couches, ses pistes entrent avec un ava
   await panel.locator('[data-music-stage="1"]').click();
   await expect(panel.locator('[data-music-stage="1"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
+
+  // The other levels of the game may count too, and the measure is the author's.
+  await panel.locator('[data-music-follow]').selectOption('whole');
+  await expect(panel.locator('[data-music-from="3"]')).toHaveValue('3');
+  await panel.locator('[data-music-bar]').fill('3');
+  await panel.locator('[data-music-bar]').press('Tab');
+  await expect(panel.locator('[data-music-bar]')).toHaveValue('3');
+  await panel.locator('[data-music-follow]').selectOption('objectives');
 
   // Too far for this level: it says so, and one undo takes it back.
   const last = panel.locator('[data-music-from="3"]');

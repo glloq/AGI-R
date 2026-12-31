@@ -1,4 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { musicOf, readMidi } from '../src/apps/sound-editor/midi-file';
 import { following, layerWarning, progressOf, sameSteps, steady, stepsOf } from '../src/apps/sound-editor/music-layers';
 import { MusicEngine } from '../src/audio/music/engine';
 import { PcmCache } from '../src/audio/pcm-cache';
@@ -9,6 +11,9 @@ import { AUDIO_PROFILES } from '../src/content/audio-profiles';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { campaignRooms } from '../src/content/campaign';
+import manifest from '../src/content/connection-campaign.json';
+import { Journey } from '../src/runtime/journey';
 import { World } from '../src/runtime/world';
 import { fakeAudioContext } from './fake-audio';
 
@@ -59,12 +64,87 @@ test('le moteur ne joue pas les notes d’une piste qui attend, puis la fait ent
   expect(alone).toBeLessThanOrEqual(6);
   const { builds } = cache.stats();
   music.update(level(3));
-  run(4);
+  // They wait for the next measure, then play it whole.
+  run(8);
   expect(music.notes - alone).toBeGreaterThanOrEqual(12);
   // Its instruments were ready: nothing is made when a track enters.
   expect(cache.stats().builds).toBe(builds);
   expect(music.current).toBe('radio');
   music.dispose();
+});
+
+test('une piste entre et sort au début d’une mesure, à la longueur que dit le morceau', async () => {
+  const fake = fakeAudioContext(22050);
+  const context = new fake.FakeContext();
+  const cache = new PcmCache(AUDIO_PROFILES.balanced.pcmBytes);
+  const music = new MusicEngine(context as unknown as AudioContext, () => context.destination as unknown as AudioNode, cache, () => Promise.resolve());
+  const starts: number[] = [];
+  const make = context.createBufferSource;
+  context.createBufferSource = () => {
+    const node = make();
+    const start = node.start.bind(node);
+    node.start = (when = 0, offset?: number, duration?: number) => { starts.push(when); start(when, offset, duration); };
+    return node;
+  };
+  const run = (seconds: number) => { for (let t = 0; t < seconds; t += 0.25) { fake.advance(0.25); vi.advanceTimersByTime(250); } };
+  // Twelve beats in measures of three: a bass on each beat, a flute that waits.
+  const notes = (pitch: number) => writeNotes(Array.from({ length: 12 }, (_, at) => ({ at, pitch, velocity: 0.8, length: 0.5 })));
+  const piece: Music = { tempo: 60, beats: 12, bar: 3, loop: true, tracks: [{ instrument: 'basse', notes: notes(40) }, { instrument: 'flute', from: 1, notes: notes(72) }] };
+  expect(musicSchema.safeParse(piece).success).toBe(true);
+  const level = (stage: number) => ({ id: 'radio', music: piece, gain: 1, muffled: false, at: 0, stage });
+  music.update(level(0));
+  for (let k = 0; k < 400; k++) await Promise.resolve();
+  const zero = starts[0]!;
+  /** Beats of the piece on which two notes sound. */
+  const both = () => [...new Set(starts.map(at => Math.round(at - zero)))].filter(at => starts.filter(other => Math.round(other - zero) === at).length === 2);
+  run(3.75);
+  music.update(level(1));
+  run(4);
+  // Asked during the second measure: the flute starts with the third, on its first beat.
+  expect(both()[0]).toBe(6);
+  music.update(level(0));
+  run(8);
+  expect(both()).toEqual([6, 7, 8]);
+  // Back before the measure came: nothing changes.
+  music.update(level(1));
+  music.update(level(0));
+  run(6);
+  expect(both()).toEqual([6, 7, 8]);
+  music.dispose();
+});
+
+test('avec toute la partie, les objectifs des autres niveaux comptent, aussi après une reprise', () => {
+  const rooms = campaignRooms.map(room => ({ ...(room as object), ...((room as Room).id === 'reference' ? { objectives: { order: 'any', steps: [{ id: 'lit', signal: 'control', expected: true }] } } : {}) }));
+  const journey = new Journey(rooms, manifest);
+  journey.active.player.splice(0, 3, 1.075, 0, 0.85);
+  expect(journey.active.interact('control')).toBe(true);
+  expect(journey.active.musicStage({ whole: true })).toBe(1);
+  journey.active.player.splice(0, 3, 0, 0, -1.4);
+  expect(journey.enter('annex-exit')?.room.id).toBe('annex');
+  expect(journey.active.musicStage({})).toBe(0);
+  expect(journey.active.musicStage({ whole: true })).toBe(1);
+  const again = new Journey(rooms, manifest);
+  expect(again.restore(journey.checkpoint())).toBe(true);
+  expect(again.active.musicStage({ whole: true })).toBe(1);
+  // A new attempt in this level keeps what the others brought.
+  expect(again.restartActive().musicStage({ whole: true })).toBe(1);
+
+  const whole = following(FOUR, undefined, none, true);
+  expect(whole).toMatchObject({ whole: true });
+  expect(musicSchema.safeParse(whole).success).toBe(true);
+  expect(layerWarning(whole, whole.tracks[3]!, none)).toBeUndefined();
+  expect(sameSteps(FOUR, whole)).toEqual(whole);
+  expect(steady(whole)).toEqual(FOUR);
+});
+
+test('un MIDI dit la longueur de sa mesure, et la boucle finit sur une mesure entière', () => {
+  const read = (name: string) => musicOf(readMidi(readFileSync(`tools/music-midi/catalogue/16-couches/${name}.mid`)));
+  expect(read('quart-de-nuit-z4').bar).toBeUndefined();
+  for (const name of ['bascule-entrainante', 'contretemps', 'bureau-des-anomalies']) {
+    const piece = read(name);
+    expect(piece.bar).toBe(3);
+    expect(piece.beats % 3).toBe(0);
+  }
 });
 
 test('un compteur du niveau fait avancer la musique, et Orchestrer sait qu’elle le lit', () => {

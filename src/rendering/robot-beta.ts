@@ -1496,6 +1496,11 @@ export class BetaRobot implements RobotRig {
     this.chassis.position.x += mood.shift * free;
     this.chassis.rotation.x += mood.pitch * free;
     this.chassis.rotation.z += mood.roll * free;
+    // On its legs, the lean of the mood is its own (docs/245): about its feet, the knees follow.
+    if (mood.standing) {
+      this.chassis.rotation.x += mood.standing.pitch * this.pose.stand;
+      this.chassis.rotation.z += mood.standing.roll * this.pose.stand;
+    }
     // Dizzy (RIG-16), the standing body sways above its feet too; the arms flail at the next image.
     this.stagger = mood.stagger;
     if (mood.stagger) {

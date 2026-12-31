@@ -32,6 +32,10 @@ import { roomSchema } from '../content/room-migrations';
 import { createPiece, isAmbiencePoint } from '../content/pieces';
 import { entityKind, foldedAtFirst, foldKind, inspectorProfile, isConstruction, materialRefusal } from '../content/inspector-profile';
 import { entityConnections, signalName } from '../content/connections';
+import { logicMechanisms } from '../content/asset-kit';
+import { particlesOf } from '../content/particle-looks';
+import { commandWords, TARGET_GROUPS, targetGroup, targetVerb } from '../content/link-words';
+import { notesSuccess, rewardable, rewardsOf, rewardTargets, wiredTarget, withoutReward, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import type { PlanElement } from '../content/floor-plan-element';
 import { rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
@@ -73,6 +77,7 @@ import { reroute } from '../content/floor-line-avoid';
 import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
 import { cameraAimSegments } from '../content/camera-aim';
+import { rollingStops } from '../content/rolling-stops';
 import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
@@ -128,25 +133,31 @@ const metres = (value: number) => String(Number(value.toFixed(3))).replace('.', 
  * convenience: never required, and silently ignored where storage is unavailable.
  */
 const foldKey = (fold: HTMLDetailsElement, kind: string) => `agi-r.inspector.${fold.dataset.remember}.${kind}`;
-function rememberFolds(root: HTMLElement, kind: () => string) {
+/** Keeps a fold the author just moved, for the kind of object it is shown for. */
+function keepFold(fold: HTMLDetailsElement, kind: string) {
+  // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
+  if (fold.dataset.applied === undefined || fold.dataset.applied === String(fold.open)) return;
+  fold.dataset.applied = String(fold.open);
+  try {
+    localStorage.setItem(foldKey(fold, kind), fold.open ? 'open' : 'closed');
+  } catch {
+    // Not remembered: nothing else depends on it.
+  }
+}
+/** The kind of object whose folds the panel shows. */
+const shownKind = (root: HTMLElement) => root.dataset.foldKind?.split('|')[0] ?? '';
+function rememberFolds(root: HTMLElement) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
     fold.dataset.defaultOpen = String(fold.open);
-    fold.addEventListener('toggle', () => {
-      // A fold set by `applyFolds` (its toggle event comes later) is not the author's choice.
-      if (fold.dataset.applied === String(fold.open)) return;
-      fold.dataset.applied = String(fold.open);
-      try {
-        localStorage.setItem(foldKey(fold, kind()), fold.open ? 'open' : 'closed');
-      } catch {
-        // Not remembered: nothing else depends on it.
-      }
-    });
+    fold.addEventListener('toggle', () => keepFold(fold, shownKind(root)));
   }
   // The first selection shown (`showSections`) applies the folds of its kind.
 }
 /** The folds of one kind of object: as the author left them, or their default. */
 function applyFolds(root: HTMLElement, kind: string, folded: readonly string[]) {
   for (const fold of root.querySelectorAll<HTMLDetailsElement>('details[data-remember]')) {
+    // On a busy page the toggle event of a click comes after the next selection: kept now, for the object left.
+    keepFold(fold, shownKind(root));
     let open = fold.dataset.defaultOpen === 'true' && !folded.includes(fold.dataset.remember!);
     try {
       const saved = localStorage.getItem(foldKey(fold, kind));
@@ -257,15 +268,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   assemblyPanel.className = 'assembly-panel';
   assemblyPanel.dataset.assemblyPanel = '';
   assemblyPanel.hidden = true;
-  q<HTMLElement>('[data-entity-kind]').before(assemblyPanel);
-  // « Garniture » (outil Déco, greg 2026-12-21): how the chosen furniture is filled, above its assembly.
+  const head = q<HTMLElement>('[data-inspector-head]');
+  head.before(assemblyPanel);
+  // « Garniture » (outil Déco, greg 2026-12-21): how the chosen furniture is filled, under its name and model.
   const garnishPanel = document.createElement('div');
   garnishPanel.className = 'garnish-panel';
   garnishPanel.dataset.garnishPanel = '';
   garnishPanel.hidden = true;
-  assemblyPanel.before(garnishPanel);
+  head.after(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
-  rememberFolds(panel, () => foldKind(prop()));
+  rememberFolds(panel);
   let textures: Choice[] = [];
   const fields = mountEntityFields(form, () => textures, () => (draft?.entities ?? [])
     .filter(entity => entity.mechanism?.type === 'light').map(entity => ({ id: entity.id, label: entity.label })), () => draft?.memories ?? []);
@@ -819,17 +831,19 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
     const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale, driveShares(draft!.settings?.robotDrive, startRobotMode(draft!.settings?.robotModes)));
     // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
-    const stops = way ? routeStops(way) : [];
+    const drawn = way ? routeStops(way) : [], rolled = way && !main!.slime ? rollingStops(main!, drawn, draft!.entities, way.closed) : drawn.slice(1).map(stop => [stop]);
+    const stops = [[0, 0, 0] as [number, number, number], ...rolled.map(part => part.at(-1)!)];
     const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
-    const route = stops.slice(1).map((stop, index) => ({
-      from: lift(stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
-      label: index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}`,
-    }));
+    const route = rolled.flatMap((part, index) => part.map((stop, k) => ({
+      from: lift(k ? part[k - 1]! : stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
+      // Over a slope, one line for each part of the way; its name once.
+      label: k ? '' : index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}${k ? `-${k}` : ''}`,
+    })));
     session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
     // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
     const points = way?.points ?? [];
     // None while the way is being traced: the clicks are for the next points.
-    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime) } : undefined);
+    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime), raised: points.map((point, index) => stops[index + 1]![1] - point[1]) } : undefined);
   }
 
   /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
@@ -874,6 +888,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const wayTool = mountWayTool(stage, {
     ray: (x, y) => host.session().edit.ray(x, y),
     grid: () => Number(gridStep.value) || 0.05,
+    height: (id, points) => {
+      const item = draft?.entities.find(other => other.id === id), last = points.at(-1)?.[1] ?? 0;
+      return item && !item.slime ? rollingStops(item, [[0, 0, 0], ...points], draft!.entities).at(-1)?.at(-1)?.[1] ?? last : last;
+    },
     preview: (id, points) => {
       const item = draft?.entities.find(other => other.id === id);
       routeDrag = item && points ? { id, route: { points: [...points], ...(wayOf(item)?.closed ? { closed: true as const } : {}) } } : undefined;
@@ -1001,8 +1019,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const folded = foldedAtFirst(current, Boolean(draft?.floorPlan), draft?.entities);
     const foldState = `${kindOfFolds}|${folded.join(',')}`;
     if (panel.dataset.foldKind !== foldState) {
-      panel.dataset.foldKind = foldState;
       applyFolds(panel, kindOfFolds, folded);
+      panel.dataset.foldKind = foldState;
     }
     const appearance = q<HTMLElement>('[data-appearance]');
     q<HTMLElement>('[data-color-label]').hidden = !profile?.color;
@@ -1023,7 +1041,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     if (decal.parentElement !== displayHome) {
       if (displayHome === interactions) {
         interactions.querySelector('summary')!.after(decal);
-        decal.prepend(colorLabel);
+        // The words first, then their colour.
+        decal.querySelector('[data-decal-group="content"]')!.append(colorLabel);
       } else {
         appearance.querySelector('summary')!.after(colorLabel);
         q<HTMLElement>('[data-surface-fields]').after(decal);
@@ -1034,16 +1053,16 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const modelChoice = q<HTMLElement>('[data-model-choice-label]');
     // A piece of a belt laid by points is made again by its line: another model would not stay.
     if (current && draft && lineOfPiece(draft, current)) modelChoice.hidden = true;
-    const modelHome = current && !construction ? openMeshes.parentElement! : appearance;
+    const modelHome = current && !construction ? head.parentElement! : appearance;
     if (modelChoice.parentElement !== modelHome) {
       if (modelHome === appearance) colorLabel.after(modelChoice);
-      else openMeshes.after(modelChoice);
+      else head.after(modelChoice);
     }
     // Quick settings for a published model live beside its shortcut to the full Meshs atelier.
     const modelGrain = q<HTMLElement>('[data-model-grain-box]');
     if (modelGrain.parentElement !== modelHome) {
       if (modelHome === appearance) modelChoice.after(modelGrain);
-      else openMeshes.after(modelGrain);
+      else head.after(modelGrain);
     }
     appearance.hidden = !profile || !construction || (!profile.color && !profile.material && !profile.marking);
     const kindText = current ? entityKind(current) : '';
@@ -1101,6 +1120,44 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // The reading view (object-panel.ts) fills its slot after the selection: shown once it is there.
     const current = prop();
     q<HTMLElement>('[data-reading-group]').hidden = !current || !inspectorProfile(current).reading || !q<HTMLElement>('[data-reading-slot]').childElementCount;
+    showExtras();
+  }
+  /**
+   * What few objects have (particles, a movement in a loop, a text to read): one line « Ajouter »
+   * until the author wants it, then its own fold (docs/246).
+   */
+  const extras: readonly { box: string; label: string; title: string; has(room: Room, entity: Entity): boolean; start(box: HTMLDetailsElement): void }[] = [
+    { box: '[data-object-particles]', label: '+ Particules', title: 'Fumée, étincelles, gouttes… qui sortent de l’objet', has: (_room, item) => particlesOf(item).length > 0,
+      start: box => box.querySelector<HTMLElement>('[data-particles-add]')?.click() },
+    { box: '[data-object-ambiance]', label: '+ Mouvement en boucle', title: 'Il tourne, se balance, clignote… avec le niveau', has: (room, item) => ambianceOf(room, item.id) !== undefined,
+      start: box => box.querySelector<HTMLElement>('select')?.focus() },
+    { box: '[data-reading-group]', label: '+ Texte à lire', title: 'Un texte ou une image que le joueur lit en gros plan avec E', has: (_room, item) => item.inspect !== undefined,
+      start: box => box.querySelector<HTMLElement>('input, textarea')?.focus() },
+  ];
+  /** The folds asked for on the object shown, still empty. */
+  let wantedExtras: { id?: string; boxes: Set<string> } = { boxes: new Set() };
+  function showExtras() {
+    const current = prop();
+    const line = q<HTMLElement>('[data-extras]');
+    if (wantedExtras.id !== current?.id) wantedExtras = { ...(current ? { id: current.id } : {}), boxes: new Set() };
+    const offered = extras.flatMap(extra => {
+      const box = q<HTMLDetailsElement>(extra.box);
+      const away = Boolean(draft && current) && !box.hidden && !extra.has(draft!, current!) && !wantedExtras.boxes.has(extra.box);
+      box.toggleAttribute('data-empty', away);
+      if (!away) return [];
+      const add = document.createElement('button');
+      Object.assign(add, { type: 'button', textContent: extra.label, title: extra.title });
+      add.dataset.addExtra = extra.box.slice(1, -1).replace('data-', '');
+      add.onclick = () => {
+        wantedExtras.boxes.add(extra.box);
+        showExtras();
+        box.open = true;
+        extra.start(box);
+      };
+      return [add];
+    });
+    line.hidden = !offered.length;
+    line.replaceChildren(line.firstElementChild!, ...offered);
   }
   new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-object-settings]'), { childList: true });
   new MutationObserver(syncFunction).observe(q<HTMLElement>('[data-reading-slot]'), { childList: true });
@@ -1303,7 +1360,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     row.className = 'connection-create';
     row.dataset.connectionCreate = '';
     const title = document.createElement('span');
-    title.textContent = 'Créer et relier';
+    title.textContent = 'ou créer';
     const make = (label: string, hint: string, key: string, go: () => void) => {
       const node = document.createElement('button');
       Object.assign(node, { type: 'button', textContent: label, title: hint });
@@ -1341,7 +1398,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     row.className = 'connection-create';
     row.dataset.connectionCreateSource = '';
     const title = document.createElement('span');
-    title.textContent = 'Créer sa commande';
+    title.textContent = 'ou créer';
     const make = (label: string, hint: string, piece: 'switch' | 'plate', mount: 'wall' | 'floor') => {
       const node = document.createElement('button');
       Object.assign(node, { type: 'button', textContent: label, title: hint });
@@ -1375,13 +1432,34 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** Inputs an author rarely wires (way, speed, pause…): folded under « Autres entrées ». */
   const spareInputs: ReadonlySet<string> = new Set(['reverse', 'speed', 'pause', 'enable', 'progress']);
   let spareOpen = false;
+  /** The commanded object whose « Commander un autre objet » is open. */
+  let outputOpen: string | undefined;
+  const linkInView = q<HTMLButtonElement>('[data-tool-link]');
+  const linksHome = linkInView.parentElement!;
+  /** The success of a puzzle, kept as a state of the logic that reactions read (lot E-8). */
+  function successNote(current: Entity) {
+    const label = document.createElement('label');
+    const note = Object.assign(document.createElement('input'), { type: 'checkbox', checked: Boolean(draft && notesSuccess(draft, current.id)) });
+    note.dataset.puzzleSuccess = '';
+    note.onchange = () => {
+      if (draft && commit(withSuccessNote(draft, current.id, note.checked), current.id)) {
+        message.textContent = note.checked ? `État « Réussi : ${current.label} » ajouté à la Logique (Ctrl+Z pour revenir).` : 'État de réussite retiré.';
+      }
+    };
+    label.append(note, 'Retenir qu’elle est réussie');
+    label.title = 'Ajoute à la logique du niveau un état « Réussi », que les réactions peuvent lire';
+    return label;
+  }
   function showLinks() {
     const current = prop();
     const wiring = draft && current ? entityConnections(draft, current.id) : undefined;
     // The plan wires a door to its second leaf, and rewrites it: not a link of the author's.
-    const targets = (wiring?.output?.targets ?? []).filter(target => !current!.id.startsWith('plan-door-') || target.id !== current!.id.replace('plan-door-', 'plan-leaf-'));
+    const ownLeaf = current?.id.startsWith('plan-door-') ? current.id.replace('plan-door-', 'plan-leaf-') : undefined;
+    const targets = (wiring?.output?.targets ?? []).filter(target => target.id !== ownLeaf);
     const rows: HTMLElement[] = [];
     const spare: HTMLElement[] = [];
+    /** Objects it commands, however they listen. */
+    let driven = 0;
     // TAPIS-4: a piece of a belt line takes its orders from the first one; its own inputs would only repeat them.
     const lead = draft && current ? leadOfBelt(draft, current) : undefined;
     if (lead) {
@@ -1394,18 +1472,22 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       rows.push(row);
     }
     for (const input of lead ? [] : wiring?.inputs ?? []) {
-      const name = input.name === 'in' ? 'Entrée' : `Entrée « ${inputName(input.name)} »`;
+      // The main input reads as what the object does (« S’allume quand… », docs/246); the others by their name.
+      const source = input.source && draft ? entity(input.source.id) : undefined;
+      const words = input.name === 'in' ? commandWords(current!, source) : { before: `« ${inputName(input.name)} » suit`, after: '', none: undefined };
       let row: HTMLElement;
       // An input held by reactions has them as its only master: no wire is offered (docs/45, ADR 0078).
       const masters = draft && current && !input.source ? reactionsCommanding(draft, current.id, input.name) : [];
+      // They are named under « Réactions », once.
+      if (masters.length && host.reactions) continue;
       if (masters.length) {
         row = document.createElement('div');
         row.className = 'connection-row';
         const text = document.createElement('span');
-        text.append(`${name} (${signalName(input.type)}) ← `, ...masters.flatMap((reaction, index) => [...(index ? [', '] : []), openReaction(reaction.id, `réaction « ${reaction.label} »`)]));
+        text.append('Commandé par ', ...masters.flatMap((reaction, index) => [...(index ? [', '] : []), openReaction(reaction.id, `réaction « ${reaction.label} »`)]));
         row.append(text);
       } else if (input.source) {
-        row = linkRow('div', [`${name} (${signalName(input.type)}) ← `, goTo(input.source.id, input.source.label)],
+        row = linkRow('div', [`${words.before} `, goTo(input.source.id, input.source.label), words.after],
           button('×', `Déconnecter ${input.source.label} → ${current!.label}`, () => removeLink(input.source!.index)));
       } else {
         row = document.createElement('div');
@@ -1414,7 +1496,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
         // A yes/no input may also follow a number « at step… »: a comparator is added between them (docs/35).
         const numbers = input.type === 'boolean' && draft
           ? draft.entities.filter(item => item.id !== current!.id && item.mechanism && ports[item.mechanism.type].output === 'number') : [];
-        choose.add(new Option(input.candidates.length || numbers.length ? 'Choisir une source…' : 'Aucune source compatible', ''));
+        choose.add(new Option(input.candidates.length || numbers.length ? 'choisir une commande…' : 'aucune commande possible dans ce niveau', ''));
+        choose.dataset.connectionSource = input.name;
         for (const candidate of input.candidates) choose.add(new Option(candidate.label, candidate.id));
         if (numbers.length) {
           const group = document.createElement('optgroup');
@@ -1437,8 +1520,15 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
           commit({ ...draft, links: [...draft.links, { from: choose.value, to: current.id, input: input.name }] });
         };
         const label = document.createElement('label');
-        label.append(`${name} (${signalName(input.type)}) ← commandée par`, choose);
+        label.append(words.before, choose);
+        label.title = `Signal attendu : ${signalName(input.type)}`;
         row.append(label);
+        if (words.none) {
+          const none = document.createElement('p');
+          none.className = 'hint';
+          none.textContent = words.none;
+          row.append(none);
+        }
       }
       row.dataset.connectionInput = input.name;
       (!masters.length && !input.source && spareInputs.has(input.name) ? spare : rows).push(row);
@@ -1457,26 +1547,61 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       more.append(title, ...spare);
       rows.push(more);
     }
-    if (wiring?.output) {
-      const output = wiring.output;
-      for (const target of targets) {
-        const row = linkRow('div', [`Sortie (${signalName(output.type)}) → `, goTo(target.id, target.input === 'in' ? target.label : `${target.label} (${inputName(target.input)})`)], button('×', `Déconnecter ${current!.label} → ${target.label}`, () => removeLink(target.index)));
-        row.dataset.connectionTarget = target.id;
-        rows.push(row);
-      }
+    // Its button waits here when nothing goes out.
+    linkInView.hidden = true;
+    linksHome.append(linkInView);
+    if (wiring?.output && draft && current) {
+      const room = draft;
+      const { output } = wiring;
       const number = output.type === 'number';
+      const out: HTMLElement[] = [];
+      // What goes by the signal of its trap or its trip, or through a gate « ET » of the machines (docs/73, TABLES-2).
+      const unwired = number ? [] : rewardsOf(room, current.id).map(id => entity(id)!).filter(item => item.id !== ownLeaf && !targets.some(target => target.id === item.id));
+      const gates = new Set(unwired.flatMap(item => room.links.filter(link => link.to === item.id).map(link => link.from)));
+      const shown = targets.filter(target => !gates.has(target.id));
+      for (const target of shown) {
+        const item = entity(target.id)!;
+        const verb = target.input === 'in' ? targetVerb(item) : 'Commande';
+        const row = linkRow('div', [`${verb} `, goTo(target.id, target.label), ...(target.input === 'in' ? [] : [` (${inputName(target.input)})`])],
+          button('×', `Déconnecter ${current.label} → ${target.label}`, () => removeLink(target.index)));
+        row.dataset.connectionTarget = target.id;
+        out.push(row);
+      }
+      for (const item of unwired) {
+        const row = linkRow('div', [`${targetVerb(item)} `, goTo(item.id, item.label)],
+          button('×', `Déconnecter ${current.label} → ${item.label}`, () => { if (draft) commit(withoutReward(draft, current.id, item.id), current.id); }));
+        row.dataset.connectionTarget = item.id;
+        out.push(row);
+      }
+      driven = out.length;
       // LIENS-28: a number commands a yes/no at one of its steps, and what is commanded already takes a second command.
-      const direct = output.candidates.filter(item => !draft!.entities.find(other => other.id === item.value.split('/')[0])?.backstage);
-      const free = number && draft ? freeTargets(draft, current!.id) : [];
-      const shared = draft ? sharedTargets(draft, current!.id) : [];
-      const none = !direct.length && !free.length && !shared.length;
+      const direct = output.candidates.filter(item => !entity(item.value.split('/')[0]!)?.backstage);
+      const free = number ? freeTargets(room, current.id) : [];
+      const shared = sharedTargets(room, current.id);
+      // Platforms follow a signal without a wire: offered beside the rest (« Récompense », before docs/246).
+      const signalled = number ? [] : rewardTargets(room, current.id).filter(target => !wiredTarget(entity(target.id)!) && !unwired.some(item => item.id === target.id));
+      const none = !direct.length && !free.length && !shared.length && !signalled.length;
       const choose = document.createElement('select');
-      choose.add(new Option(none ? 'Aucune entrée libre compatible' : 'Choisir une destination…', ''));
-      for (const candidate of [...free, ...direct]) choose.add(new Option(candidate.label, candidate.value));
+      choose.add(new Option(none ? 'Rien à commander dans ce niveau' : 'Commander…', ''));
+      choose.setAttribute('aria-label', `Commander un objet avec « ${current.label} »`);
+      const offers = [...[...free, ...direct].map(({ value }) => {
+        const [id, port] = value.split('/');
+        const item = entity(id!)!;
+        return { value, group: port === 'in' ? targetGroup(item) : 'Autres' as const, label: port === 'in' ? item.label : `${item.label} (${inputName(port!)})` };
+      }), ...signalled.map(({ id }) => { const item = entity(id)!; return { value: `${id}/@signal`, group: targetGroup(item), label: item.label }; })];
+      for (const name of TARGET_GROUPS) {
+        const inside = offers.filter(offer => offer.group === name);
+        if (!inside.length) continue;
+        const group = document.createElement('optgroup');
+        group.label = name;
+        group.append(...inside.map(offer => new Option(offer.label, offer.value)));
+        choose.append(group);
+      }
       if (shared.length) {
         const group = document.createElement('optgroup');
         group.label = 'Déjà commandé : ajouter une condition';
-        for (const { entity: id, input, label, by } of shared) {
+        for (const { entity: id, input, by } of shared) {
+          const label = `${entity(id)!.label}${input === 'in' ? '' : ` (${inputName(input)})`}`;
           group.append(new Option(`${label} : avec « ${by} », les deux`, `${id}/${input}/and`), new Option(`${label} : avec « ${by} », l’un ou l’autre`, `${id}/${input}/or`));
         }
         choose.append(group);
@@ -1485,7 +1610,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       choose.dataset.connectionAdd = '';
       choose.onchange = () => {
         const [to, port, join] = choose.value.split('/');
-        if (!draft || !current || !to || !port) return;
+        if (!draft || !to || !port) return;
+        if (port === '@signal') return void commit(withReward(draft, current.id, to), current.id);
         if (!join && !free.some(item => item.value === choose.value)) return void commit({ ...draft, links: [...draft.links, { from: current.id, to, input: port }] });
         const made = commandFrom(draft, current.id, to, port, { value: commandStep(current), ...(join ? { join: join as 'and' | 'or' } : {}) });
         if ('refusal' in made) {
@@ -1493,23 +1619,37 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
           choose.value = '';
         } else if (commit(made.room, current.id)) message.textContent = `${made.text} (Ctrl+Z pour revenir).`;
       };
-      const label = document.createElement('label');
-      label.append(number ? 'Relier à' : `Relier la sortie (${signalName(output.type)}) à`, choose);
-      if (number) rows.push(stepChoice(current!));
-      rows.push(label);
-      if (host.addItem) rows.push(createTargets(current!));
+      const add = document.createElement('div');
+      add.className = 'connection-add';
+      linkInView.hidden = false;
+      add.append(choose, linkInView);
+      if (number) out.push(stepChoice(current));
+      out.push(add);
+      if (host.addItem) out.push(createTargets(current));
+      if (rewardable(current)) out.push(successNote(current));
+      // An object that is commanded first (a door, a belt, a loudspeaker) seldom commands another: one line until it does.
+      if (wiring.inputs.length && !driven && !logicMechanisms.includes(current.mechanism!.type)) {
+        const more = document.createElement('details');
+        more.className = 'spare-inputs';
+        more.dataset.spareOutput = '';
+        more.open = outputOpen === current.id;
+        more.ontoggle = () => { if (more.isConnected) outputOpen = more.open ? current.id : undefined; };
+        const title = document.createElement('summary');
+        title.textContent = 'Commander un autre objet';
+        more.append(title, ...out);
+        rows.push(more);
+      } else rows.push(...out);
     }
     connections.replaceChildren(...rows);
-    // A slime, a robot dog have reactions but nothing to wire.
-    q<HTMLElement>('[data-tool-link]').hidden = Boolean(current && !wiring?.inputs.length && !wiring?.output);
     showReactions(current);
     // How many links it has, readable while the fold is closed.
-    const count = (wiring ? wiring.inputs.filter(input => input.source).length + targets.length : 0)
+    const count = (wiring ? wiring.inputs.filter(input => input.source).length + driven : 0)
       + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
     q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
     showParticles(current);
     showSounds(current);
     showAmbiance(current);
+    showExtras();
     // « Pourquoi ? » of the selection, at the level's start: computed only while it is open.
     why.hidden = !wiring?.inputs.some(input => input.source);
     void showWhy();
@@ -2273,8 +2413,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // docs/140): the button that made the change, a tab, a node, a box to tick. Dialogs keep their own.
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
       && event.target instanceof Element && !!event.target.closest('.studio-shell') && !event.target.closest(`${TYPED_IN}, dialog, [role="dialog"], [data-mini-stage]`);
-    // The tile just clicked keeps the focus: Échap lets go of the object it placed (FINITION-2).
-    const letGo = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('[data-equipment-model], [data-catalog-item], [data-equipment-item]');
+    // The tile just clicked keeps the focus: Échap lets go of the object it placed (FINITION-2). So does « Éditer ».
+    const letGo = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('[data-equipment-model], [data-catalog-item], [data-equipment-item], [data-edit-mode]');
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history && !letGo)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;

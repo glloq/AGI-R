@@ -12,6 +12,8 @@ export type Offset = [number, number, number];
 export interface WayHost {
   ray(x: number, y: number): { origin: readonly number[]; direction: readonly number[] };
   grid(): number;
+  /** The height its last point is reached at, over its place: a robot rolls up the slopes on its way (docs/217). */
+  height?(id: string, points: readonly Offset[]): number;
   /** The points under way, the one under the pointer last; none: the tracing is over. */
   preview(id: string, points: readonly Offset[] | undefined): void;
   commit(id: string, points: readonly Offset[]): void;
@@ -90,8 +92,18 @@ export function mountWayTool(stage: HTMLElement, host: WayHost) {
   function pointAt(event: MouseEvent): Offset | undefined {
     if (!current) return undefined;
     const { origin, direction } = host.ray(event.clientX, event.clientY);
-    const at = onLevel(origin as Vec3, direction as Vec3, current.plane + current.level, Math.max(0.05, host.grid()));
-    return at && [clamp(at[0] - current.place[0], 20), current.level, clamp(at[1] - current.place[2], 20)];
+    const { id, plane, level, place, points } = current;
+    // Aimed at the floor it will be on there: past a ramp, the one above.
+    let found: Offset | undefined, high = points.length ? host.height?.(id, points) ?? level : level;
+    for (let turn = 0; turn < 4; turn++) {
+      const at = onLevel(origin as Vec3, direction as Vec3, plane + high, Math.max(0.05, host.grid()));
+      if (!at) return found;
+      found = [clamp(at[0] - place[0], 20), level, clamp(at[1] - place[2], 20)];
+      const next = host.height?.(id, [...points, found]) ?? level;
+      if (Math.abs(next - high) < 0.005) break;
+      high = next;
+    }
+    return found;
   }
 
   return {

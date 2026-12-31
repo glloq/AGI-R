@@ -197,6 +197,7 @@ export function mount(host: HTMLElement) {
     try {
       room = await openScene(selected, station);
       await sceneResources(selected.key);
+      models.prepare(room as Room);
       // Before the view, which would otherwise build parts of its picture twice (docs/162).
       await loadRoomLots([room as Room]);
     } catch (error) {
@@ -227,7 +228,7 @@ export function mount(host: HTMLElement) {
       const parsedId = (room as { id?: unknown }).id;
       if (roomModel && roomModel.roomId !== parsedId) dropModel();
       expectLabLoad(loadKey);
-      session = startSession(stage, room, roomModel?.model, undefined, undefined, { profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => (notedRoom && notedRoom === session.world.room.id ? rebuild(session.world.room, false) : void reset()) });
+      session = startSession(stage, room, roomModel?.model, undefined, undefined, { models: models.current, profile: profile.value, robotBoot: labRobotBoot(), onRestart: () => (notedRoom && notedRoom === session.world.room.id ? rebuild(session.world.room, false) : void reset()) });
       active = true;
       if (debugLayers.physics || debugLayers.colliders || debugLayers.zones) setDebug({});
       const pack = activeKit();
@@ -281,7 +282,7 @@ export function mount(host: HTMLElement) {
     lent = ready;
     playedFrom = editable ? undefined : start;
     session = startSession(stage, ready ?? room, roomModel?.model, undefined, undefined, {
-      editable, profile: profile.value, robotBoot: !ready && labRobotBoot(), ...(start ? { start } : {}),
+      editable, models: models.current, profile: profile.value, robotBoot: !ready && labRobotBoot(), ...(start ? { start } : {}),
       // Game over in play: the same level again, from zero.
       ...(editable ? {} : { onRestart: () => rebuild(session.world.room, false, start) }),
     });
@@ -484,6 +485,11 @@ export function mount(host: HTMLElement) {
           images[index] = written;
           if (written.reduced) reduced.push(`${written.label} ${written.reduced.from.join('×')} → ${written.reduced.to.join('×')}`);
         }
+      }
+      // Nor the editable sources of its models: only Meshs reads them (docs/225).
+      if (game && stored.length) {
+        const { withoutAuthorSource } = await import('../content/model-source');
+        for (const [index, model] of stored.entries()) stored[index] = { ...model, bytes: withoutAuthorSource(model.bytes) };
       }
       // A level alone carries the notice to AIs at its head (q. 770): the game's ZIP has AI_README.md.
       const file = levelFile(withAiNotice(room), images, stored, shipped);

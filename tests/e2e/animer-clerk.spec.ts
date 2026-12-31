@@ -3,6 +3,7 @@
 // tournée au curseur, la pose vue tout de suite.
 import { expect, test } from '@playwright/test';
 import { openTestRoom, fixtureRoom } from './helpers';
+import { openChoice } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -16,7 +17,11 @@ test('CLERK : un geste choisi dans sa fiche, puis changé articulation par artic
   await page.locator('[data-tree-item="clerk"]').first().click();
   const gestures = page.locator('[data-puppet-gestures]');
   const denied = gestures.locator('[data-puppet-moment="denied"]');
+  // Eight moments: the ones that play their own way wait in a fold; the one chosen comes out of it (docs/246).
+  await expect(denied).toBeHidden();
+  await openChoice(gestures, 'moments');
   await denied.selectOption('g:shrug');
+  await expect(gestures.locator('[data-choice-fold] [data-puppet-moment="denied"]')).toHaveCount(0);
   await expect(denied).toHaveValue('g:shrug');
 
   // ✎ : the gesture becomes an animation of the level, opened in « Personnages » (docs/238).

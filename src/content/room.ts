@@ -35,7 +35,7 @@ import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DEL
 import { handGesture } from './hand-traits';
 import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
 import { robotDriveSchema } from './robot-drive';
-import { robotMoodsSchema } from './robot-moods';
+import { robotMoodsSchema, standingMoodsSchema } from './robot-moods';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -150,8 +150,9 @@ const mechanisms = z.discriminatedUnion('type', [
    * The way out of a level. `walk` (SORTIE-1, docs/183): taken by driving onto it, without E, a floor
    * hatch at the end of a duct for instance. `note` and `answer`: what the end-of-level table says
    * before its counters, a line then a word in large (the solution the next level asks for).
+   * `mark` (CHOIX-30, greg 2026-12-30): a point « Fin du niveau » shows a green target on its floor in play.
    */
-  z.strictObject({ type: z.literal('exit'), locked: flag(false), walk: z.optional(z.literal(true)), note: z.optional(text(1, EXIT_NOTE)), answer: z.optional(text(1, EXIT_ANSWER)) }),
+  z.strictObject({ type: z.literal('exit'), locked: flag(false), walk: z.optional(z.literal(true)), note: z.optional(text(1, EXIT_NOTE)), answer: z.optional(text(1, EXIT_ANSWER)), mark: z.optional(z.literal(true)) }),
   z.strictObject({
     type: z.literal('door'), travel: position,
     /**
@@ -1732,6 +1733,8 @@ export const roomDocumentSchema = z.strictObject({
     robotDrive: z.optional(robotDriveSchema),
     /** The gestures of the level R-01 plays in place of its own reactions (docs/238 § 4). Absent: its own. */
     robotMoods: z.optional(robotMoodsSchema),
+    /** The same for the humanoid alone (docs/245). Absent: those of all its shapes, else its own. */
+    robotMoodsStanding: z.optional(standingMoodsSchema),
     /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
     hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**

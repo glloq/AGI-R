@@ -3,6 +3,7 @@ import type { Entity } from '../content/room';
 import { kitAssetFor } from '../content/asset-kit';
 import { collisionBodies } from '../content/collision-bodies';
 import { localSize, visualQuarterTurns } from '../content/room-edit';
+import { unseenVolume } from '../content/unseen-volumes';
 import { kitFootprint, type FootprintPart } from './kit/footprint';
 
 /**
@@ -26,7 +27,7 @@ export interface ContactPatch {
   readonly angle: number;
 }
 
-const LIFT = 0.004;
+export const LIFT = 0.004;
 /** Larger slabs (floors, ceilings, platforms) never get a patch of their own. */
 const MAX_AREA = 6;
 /** Below this share of its box on the ground, a model stands on legs: its box shades lightly too. */
@@ -124,9 +125,8 @@ export function castPatch(base: ContactPatch, height: number, light: { x: number
   };
 }
 
-/** `plain`: every object counts as its whole box, unturned (what moves keeps one simple patch). */
-function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boolean, plain: boolean, towards?: TowardsLight): { id: string; patch: ContactPatch }[] {
-  // Sorted into one-metre strips along X: a large level asks for what is under hundreds of parts.
+/** The solid bodies in one-metre strips along X: a large level asks for what is under hundreds of parts. */
+export function bodyStrips(entities: readonly Entity[]) {
   const strips = new Map<number, ReturnType<typeof collisionBodies>[number][]>();
   for (const body of collisionBodies(entities.filter(entity => entity.solid && entity.mechanism?.type !== 'decal'))) {
     const last = Math.floor(body.position[0] + body.size[0] / 2);
@@ -136,6 +136,43 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
       else strips.set(strip, [body]);
     }
   }
+  return strips;
+}
+
+/** Whether an entity can have a contact shadow at all: not a print, a slope, a slab nor a speck. */
+function shadesGround(entity: Entity) {
+  const { mechanism, structure, shape, size: [w, h, d] } = entity;
+  // A lintel spans its doorway between the walls: no shadow on the door under it (greg, RENDU-1b).
+  return !NO_PATCH.has(mechanism?.type ?? '') && !unseenVolume(entity) && structure !== 'lintel' && shape !== 'ramp' && shape !== 'stairs' && shape !== 'curve'
+    && w * d <= MAX_AREA && h >= 0.03 && Math.min(w, d) >= 0.02;
+}
+
+/** The patches of an entity around the centre of its box, at height 0, with its free angle: light shade under legs, then each part. */
+export function ownPatches(entity: Entity, plain = false): { shade?: ContactPatch; parts: ContactPatch[] } {
+  const [w, h, d] = entity.size;
+  const { parts, cover } = standingParts(entity, plain);
+  const angle = plain ? 0 : (entity.angle ?? 0) * Math.PI / 180;
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  // Taller objects hide more of the sky from the ground around them: darker, and further out.
+  const darkness = Math.min(0.62, 0.3 + 0.32 * Math.min(1, h / 1.2));
+  const margin = 0.04 + 0.16 * Math.min(1.2, h);
+  const legs = cover < LEGS_COVER;
+  return {
+    // Light shade under the box of a model on legs (table top, tank on its feet).
+    ...(legs ? { shade: { x: 0, y: 0, z: 0, width: w, depth: d, opacity: 0.2, margin: Math.min(0.12, margin), round: 0, angle } } : {}),
+    parts: parts.map(part => ({
+      x: part.x * cos + part.z * sin, y: 0, z: -part.x * sin + part.z * cos, width: part.width, depth: part.depth, round: part.round, angle,
+      opacity: legs ? Math.max(darkness, 0.5) : darkness,
+      // A thin leg keeps a narrow penumbra: a wide halo would read as a stain.
+      margin: legs ? Math.min(margin, 0.03 + 0.6 * Math.min(part.width, part.depth)) : margin,
+    })),
+  };
+}
+
+/** `plain`: every object counts as its whole box, unturned. */
+function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boolean, plain: boolean, towards?: TowardsLight): { id: string; patch: ContactPatch }[] {
+  const strips = bodyStrips(entities);
   /** Top of the highest solid body under (x, z) at or below `y` (the surface something rests on). */
   const support = (x: number, z: number, y: number, ignore: string) => {
     let best = -Infinity;
@@ -154,37 +191,26 @@ function patchesOf(entities: readonly Entity[], include: (entity: Entity) => boo
   };
   const patches: { id: string; patch: ContactPatch }[] = [];
   for (const entity of entities) {
-    // A lintel spans its doorway between the walls: no shadow on the door under it (greg, RENDU-1b).
-    if (NO_PATCH.has(entity.mechanism?.type ?? '') || entity.structure === 'lintel' || entity.shape === 'ramp' || entity.shape === 'stairs' || entity.shape === 'curve' || !include(entity)) continue;
+    if (!shadesGround(entity) || !include(entity)) continue;
     const [w, h, d] = entity.size;
-    if (w * d > MAX_AREA || h < 0.03 || Math.min(w, d) < 0.02) continue;
     const [x, y, z] = entity.position;
     const bottom = y - h / 2;
     // Hanging or floating: no contact, no patch (checked first: most wall decor stops here).
     const under = support(x, z, bottom, entity.id);
     const rests = Number.isFinite(under) && bottom - under <= 0.03;
-    const { parts, cover } = standingParts(entity, plain);
-    const angle = plain ? 0 : (entity.angle ?? 0) * Math.PI / 180;
-    const cos = Math.cos(angle);
-    const sin = Math.sin(angle);
-    // Taller objects hide more of the sky from the ground around them: darker, and further out.
-    const darkness = Math.min(0.62, 0.3 + 0.32 * Math.min(1, h / 1.2));
-    const margin = 0.04 + 0.16 * Math.min(1.2, h);
-    const legs = cover < LEGS_COVER;
-    // Light shade under the box of a model on legs (table top, tank on its feet).
-    if (legs && rests) patches.push({ id: entity.id, patch: { x, y: under + LIFT, z, width: w, depth: d, opacity: 0.2, margin: Math.min(0.12, margin), round: 0, angle } });
+    const { shade, parts } = ownPatches(entity, plain);
+    if (shade && rests) patches.push({ id: entity.id, patch: { ...shade, x, y: under + LIFT, z } });
     for (const part of parts) {
-      const px = x + part.x * cos + part.z * sin;
-      const pz = z - part.x * sin + part.z * cos;
+      const px = x + part.x;
+      const pz = z + part.z;
       const below = parts.length === 1 && !part.x && !part.z ? under : support(px, pz, bottom, entity.id);
       if (!Number.isFinite(below) || bottom - below > 0.03) continue;
-      // A thin leg keeps a narrow penumbra: a wide halo would read as a stain.
-      const spread = legs ? Math.min(margin, 0.03 + 0.6 * Math.min(part.width, part.depth)) : margin;
-      patches.push({ id: entity.id, patch: { x: px, y: below + LIFT, z: pz, width: part.width, depth: part.depth, opacity: legs ? Math.max(darkness, 0.5) : darkness, margin: spread, round: part.round, angle } });
+      patches.push({ id: entity.id, patch: { ...part, x: px, y: below + LIFT, z: pz } });
     }
     // Stretched away from the closest lit lamp: the whole box of a solid block (legs: what is above them).
-    const light = towards && rests && !legs && !entity.structure && !wallLike(w, h, d) ? towards([x, bottom + h / 2, z]) : undefined;
-    const cast = light && castPatch({ x, y: under + LIFT, z, width: w, depth: d, opacity: darkness, margin, round: 0, angle }, h, light);
+    const light = towards && rests && !shade && !entity.structure && !wallLike(w, h, d) ? towards([x, bottom + h / 2, z]) : undefined;
+    const base = parts[0];
+    const cast = light && base && castPatch({ ...base, x, y: under + LIFT, z, width: w, depth: d, round: 0 }, h, light);
     if (cast) patches.push({ id: entity.id, patch: cast });
   }
   return patches;
@@ -201,50 +227,23 @@ export function standingDecor(entities: readonly Entity[]): Entity[] {
   return [...candidates.values()].filter(entity => ids.has(entity.id));
 }
 
-/** Moving solids whose soft shadow follows them: pushed blocks, lifts, doors and slides. */
-const MOVERS = new Set(['push-block', 'elevator', 'door', 'slider']);
-/** Carried, printed or articulated: where they are is not where the room data puts them. */
-const DISPLACED = new Set([...MOVERS, 'item', 'photo-clue', 'articulated']);
+/** Mechanisms that leave their place: pushed, lifted, opened, taken; their shadow follows them (moving-contacts.ts). */
+const DISPLACED = new Set(['push-block', 'elevator', 'door', 'slider', 'item', 'photo-clue', 'articulated']);
+
+/** Goes about the level by itself or in R-01's hands, wherever it is at the start (a drone in the air, a key on a hook). */
+export const roams = (entity: Entity) => Boolean(entity.grippable || entity.slime || entity.route || entity.companion || entity.courier) || entity.mechanism?.type === 'item' || entity.mechanism?.type === 'push-block';
 
 /**
  * True for an object that stays where the room puts it for the whole game: its contact shadow can
  * join the merged patches. Props, and the mechanisms that never leave their place (terminal,
- * switch, socket, floor lamp…); not what R-01 carries or pushes, nor what an animation moves.
+ * switch, socket, floor lamp…); not a character, what R-01 carries or pushes, nor what an animation moves.
  */
 export function staysPut(entity: Entity) {
-  return !entity.grippable && !entity.backstage && !entity.jacks && !DISPLACED.has(entity.mechanism?.type ?? '');
+  return !roams(entity) && !entity.backstage && !entity.jacks && entity.mount === undefined && !DISPLACED.has(entity.mechanism?.type ?? '');
 }
 
-/** A moving object's patch at rest: footprint, darkness and the bottom it rests at. */
-export interface ContactMover {
-  readonly id: string;
-  /** Footprint and penumbra, as in a ContactPatch. */
-  readonly width: number;
-  readonly depth: number;
-  readonly margin: number;
-  readonly opacity: number;
-  /** Bottom of the object at rest and the top of what it stands on. */
-  readonly rest: number;
-  readonly support: number;
-  /** Always resting on something (a pushed block, even after a fall): the patch sits under it. */
-  readonly rests: boolean;
-}
-
-/** Moving objects that stand on something (floating ones have no contact shadow). */
-export function contactMovers(entities: readonly Entity[]): ContactMover[] {
-  const movers = new Map(entities.filter(entity => entity.solid && MOVERS.has(entity.mechanism?.type ?? '')).map(entity => [entity.id, entity]));
-  // The whole box follows the object: a moving leaf or platform is a plain volume.
-  return patchesOf(entities, entity => movers.get(entity.id) === entity, true).map(({ id, patch }) => {
-    const entity = movers.get(id)!;
-    return { id, width: patch.width, depth: patch.depth, margin: patch.margin, opacity: patch.opacity, rest: entity.position[1] - entity.size[1] / 2, support: patch.y - LIFT, rests: entity.mechanism?.type === 'push-block' };
-  });
-}
-
-/**
- * Darkness of a mover's patch when its bottom is `lift` metres above where it rests: a door that
- * rises or a lift that climbs leaves a fading shadow, gone 1.5 m up.
- */
-export const moverOpacity = (opacity: number, lift: number) => opacity * Math.max(0, 1 - Math.max(0, lift) / 1.5);
+/** Whether something that moves can have a shadow that follows it (a platform on jacks leans: none). */
+export const shadesMoving = (entity: Entity) => shadesGround(entity) && !entity.backstage && !entity.jacks;
 
 /** Height of R-01 casting its soft shadow (head down, as a mean). */
 const ROBOT_HEIGHT = 0.36;
@@ -361,18 +360,17 @@ export function patchGeometry(patches: readonly ContactPatch[], origin: readonly
 }
 
 /**
- * All patches of a room in one mesh and one draw call, plus the robot's own patch that follows
- * it. Never casts or receives shadows, writes no depth, never hides a clue (it only darkens).
+ * All patches of a room in one mesh and one draw call, one more for all that moves, plus the
+ * robot's own patch that follows it. Never casts or receives shadows, writes no depth, never hides a clue (it only darkens).
  */
 export class ContactShadows {
   readonly group = new T.Group();
-  private readonly material = patchMaterial();
+  /** Shared with the shadows of what moves (moving-contacts.ts). */
+  readonly material = patchMaterial();
   private statics: T.Mesh | undefined;
   private readonly robot: T.Mesh;
   /** Soft shadow cast by the robot away from the key light (no shadow map, follows every frame). */
   private readonly cast: T.Mesh;
-  /** Patches of moving objects (blocks, lifts, doors), one small mesh each, moved every frame. */
-  private movers: { mover: ContactMover; mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial> }[] = [];
 
   constructor() {
     users++;
@@ -424,55 +422,11 @@ export class ContactShadows {
     this.cast.scale.set(0.42 * scale, 1, shadow.length);
   }
 
-  /** Moving objects of the room (room load, or an edit in the Studio). */
-  setMovers(movers: readonly ContactMover[]) {
-    for (const { mesh } of this.movers) {
-      mesh.geometry.dispose();
-      mesh.material.dispose();
-      mesh.removeFromParent();
-    }
-    this.movers = movers.map(mover => {
-      // Same program as the merged patches; its own darkness (it fades as the object rises).
-      const mesh = new T.Mesh(patchGeometry([{ x: 0, y: 0, z: 0, width: mover.width, depth: mover.depth, opacity: 1, margin: mover.margin, round: 0, angle: 0 }]), patchMaterial());
-      mesh.material.uniforms.opacity!.value = mover.opacity;
-      mesh.renderOrder = 1;
-      mesh.name = `contact:${mover.id}`;
-      this.group.add(mesh);
-      return { mover, mesh };
-    });
-  }
-
-  /**
-   * Places the moving patches under their objects (`bottom`: centre x, bottom y, centre z, and the
-   * turn about the vertical of a pushed block that pivoted, ADR 0151); returns whether one changed.
-   */
-  moveMovers(bottom: (id: string) => readonly number[] | undefined) {
-    let changed = false;
-    for (const { mover, mesh } of this.movers) {
-      const at = bottom(mover.id);
-      if (!at) continue;
-      const opacity = mover.rests ? mover.opacity : moverOpacity(mover.opacity, at[1]! - mover.rest);
-      const y = (mover.rests ? at[1]! : mover.support) + LIFT;
-      const yaw = at[3] ?? 0;
-      if (mesh.position.x !== at[0] || mesh.position.y !== y || mesh.position.z !== at[2] || mesh.rotation.y !== yaw || mesh.material.uniforms.opacity!.value !== opacity) changed = true;
-      mesh.position.set(at[0]!, y, at[2]!);
-      mesh.rotation.y = yaw;
-      mesh.material.uniforms.opacity!.value = opacity;
-      mesh.visible = opacity > 0.01;
-    }
-    return changed;
-  }
-
-  get movingCount() {
-    return this.movers.length;
-  }
-
   get count() {
     return (this.statics?.geometry.index?.count ?? 0) / 6;
   }
 
   dispose() {
-    this.setMovers([]);
     this.statics?.geometry.dispose();
     this.robot.geometry.dispose();
     (this.robot.material as T.Material).dispose();

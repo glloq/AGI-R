@@ -106,6 +106,7 @@ function castIcon(who: AiCastId, ready: () => void) {
       const canvas = document.createElement('canvas');
       canvas.width = 96;
       canvas.height = 66;
+      canvas.getContext('2d', { willReadFrequently: true });
       return paintCastFace(canvas, id).then(() => { castIcons.set(id, canvas.toDataURL()); });
     })).then(ready, () => undefined);
   }
@@ -914,7 +915,11 @@ function renderNode(dialogue: Dialogue, node: DialogueNode, state: DialogueEdito
         // docs/108 § 4: free text or one of the typical replies, said in the voice of who speaks.
         field('Ce qu’elle dit', choice([['', 'texte libre'], ...ziaReplyChoices(host.room()?.ziaReplies)], node.say ?? '', value => {
           const copy = { ...node } as Record<string, unknown>;
-          if (value) { copy.say = value; delete copy.text; } else { delete copy.say; copy.text = node.text ?? '…'; }
+          if (value) { copy.say = value; delete copy.text; } else {
+            // The typical reply stays as a start, chosen in its field: typing replaces it (NOUVEL-AUTEUR).
+            delete copy.say; copy.text = node.text ?? ziaSays(node.say!, node.mood ?? 'neutral', 0, host.room()?.ziaReplies, node.direction, speaker)?.text.slice(0, 200) ?? '…';
+            editChosen = true;
+          }
           set(copy as DialogueNode);
         }, 'Réplique type', 'dlg-say')),
         ...node.say !== undefined

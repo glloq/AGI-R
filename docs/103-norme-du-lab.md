@@ -26,18 +26,20 @@ du titre (`.summary-detail`). Un bloc sans objet pour la sélection est caché. 
 
 | Ordre | Bloc | Contenu | Par défaut |
 | --- | --- | --- | --- |
-| 0 | En-tête | Nom, sorte, « Ouvrir dans Meshs › », réglages du plan ou de la forme, coût | Toujours visible |
+| 0 | En-tête | Nom ; sorte et « Meshs › », « Remplacer… » sur une ligne ; réglages du plan ou de la forme | Toujours visible |
 | 1 | Réglages de l'objet (« Fonctionnement ») | Ce qui fait l'objet : écran, interrupteur, lampe, porte… | Ouvert |
-| 1 ter | Porter, traîner, pousser | Ce que R-01 fait de l'objet : fixe, poussé, traîné, porté ; sa masse, sa prise (docs/193) | Ouvert, caché si la question ne se pose pas |
+| 1 ter | Porter, traîner, pousser | Ce que R-01 fait de l'objet : fixe, poussé, traîné, porté ; sa masse, sa prise, puis « Réglages de la poussée » repliés (docs/193) | Ouvert, caché si la question ne se pose pas |
 | 2 | Contenu | Texte, image, qui s'affiche, score | Ouvert |
-| 3 | Liens | Connexions, récompense, « Pourquoi ? » | Ouvert |
+| 3 | Liens | Ce qui le commande, ce qu'il commande, ses réactions : une ligne par liaison, en mots, jamais répétée ailleurs ; « Pourquoi ? » (docs/246) | Ouvert |
 | 4 | Apparence | Couleur, matériau, finition | Ouvert |
-| 4 bis | Particules | Ce qui sort de l'objet, d'où et quand (docs/175) | Ouvert seulement si l'auteur en a mis |
+| 4 bis | Particules | Ce qui sort de l'objet, d'où et quand (docs/175) | Caché sans particules, proposé par « Ajouter » |
 | 5 | Son | Ce que l'objet joue et quand ; le reste dans Sons (LIENS-26) | Fermé |
-| 5 bis | Ambiance | Animation en boucle avec le niveau | Ouvert seulement si l'objet en a une |
-| 6 | Lecture (E) | Ce que R-01 lit | Ouvert seulement si l'objet se lit |
+| 5 bis | Mouvement en boucle | Animation en boucle avec le niveau | Caché sans mouvement, proposé par « Ajouter » |
+| 6 | Lecture (E) | Ce que R-01 lit | Caché sans texte, proposé par « Ajouter » |
+| 6 bis | Ajouter | Une ligne de boutons pour ce que l'objet n'a pas encore : particules, mouvement en boucle, texte à lire | Visible s'il en reste |
 | 7 | Physique et collisions | Type de mesh, LOD, matière, collisions | Fermé |
 | 8 | Place et taille | Position, dimensions | Fermé |
+| 9 | Coût | Ce que l'objet coûte au niveau | Une ligne, toujours visible |
 
 Test de garde : tests/e2e/inspecteur-ordre.spec.ts.
 
@@ -51,6 +53,8 @@ Test de garde : tests/e2e/inspecteur-ordre.spec.ts.
 | Mécanisme | Objet qui a un signal | — |
 | Orchestrer | Atelier du câblage et de la logique | « Automatiser », « Automatismes » |
 | Liens / Relier | Signaux entre objets | « Câblage » / « Connexions » mélangés |
+| Commander | Ce qu'un objet fait faire à un autre par son signal | « Récompense » |
+| Mouvement en boucle | Un objet qui tourne, se balance ou clignote avec le niveau | « Ambiance » d'un objet |
 | Supprimer / Retirer | Détruire / enlever d'une liste | « Effacer » |
 | Humeur | Un état d'un personnage : calme, en colère, phase 2, vaincu | « Mode » d'un personnage |
 | Mouvement / Animation | Ce que fait le corps d'un personnage (Personnages, Construire) / une animation du niveau (Animer) | « Animation » dans la fiche d'un personnage |

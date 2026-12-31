@@ -34,9 +34,10 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | animer un objet, une machine, une articulation | **Animer** | [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
 | donner du poids ou du rebond à un mouvement | Animer › Timeline, une clé, « Arrivée à cette clé » › Dessinée | [227](../227-sons-et-courbes-dans-animer.md) |
 | entendre une ligne qui tourne sans lancer un test | Animer › Cycles › Voir tourner | [227](../227-sons-et-courbes-dans-animer.md) |
-| une barrière qui se lève, un tourniquet, une pale, un pont-levis : l'obstacle tourne avec l'objet | Animer › « Rotation » d'un objet solide | [224](../224-obstacles-qui-tournent.md) |
+| une barrière qui se lève, un tourniquet, une pale, un pont-levis, une bascule : l'obstacle tourne avec l'objet, porte R-01 en penchant et pousse les caisses | Animer › « Rotation » d'un objet solide | [224](../224-obstacles-qui-tournent.md) |
 | une cinématique, un plan de caméra | Animer › Séquences et Cinématiques | [144](../144-camera-de-cinematique.md) |
 | un geste de R-01 | Animer › Robot | [36](../36-animations-robot.md), [202](../202-bras-mains-jambes-dans-les-gestes.md) |
+| changer ce que R-01 fait de lui-même, en humanoïde seulement | Personnages › R-01 › Ses formes › **Humanoïde** | [245](../245-humanoide-anime.md) |
 | une ligne de production | Déco et construction › **Industrie** | [161](../161-usine-automatisee.md), [172](../172-options-des-machines.md) |
 | un objet qu'on pousse, traîne ou porte | l'objet choisi › **Porter, traîner, pousser** | [193](../193-porter-trainer-pousser.md) |
 
@@ -92,7 +93,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 
 - la valeur d'une mémoire dans un document, un bouton de réponse ou le verso d'une affiche (elle va dans les messages, les affiches de texte et ce que dit une IA) ;
 - des signaux de **texte** : un signal est oui/non ou un nombre ;
-- un robot mobile qui prend une **rampe ou des marches**, ou choisit lui-même quoi faire : il fait son trajet, suit R-01 ou porte une caisse quand on le lui dit, par l'ascenseur s'il le faut ([229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) ;
+- un robot mobile qui choisit lui-même quoi faire : il fait son trajet, suit R-01 ou porte une caisse quand on le lui dit, par l'ascenseur, une rampe ou un escalier s'il le faut ([217](../217-robots-qui-contournent.md), [229](../229-robots-qui-suivent-et-portent.md), [232](../232-robots-qui-changent-d-etage.md)) ;
 - un tapis à angle libre : ses côtés suivent X ou Z, ses virages font un quart de tour ;
 - le dessin des boîtes de collision d'un mur, d'une rampe, d'un petit objet porté à une main ou d'un objet que R-01 actionne : leur boîte entière ou leur pente fait foi ([208](../208-dessiner-les-boites-de-collision.md)) ;
 - plusieurs joueurs, un monde ouvert, un serveur, une IA générative ;

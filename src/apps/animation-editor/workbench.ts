@@ -67,7 +67,8 @@ export interface Workbench {
   /** Whether a pose is waiting for its key on this property. */
   held(entity: string, property: PropertyId): boolean;
 
-  openClip(id: string | undefined): void;
+  /** `stay`: made in the pane shown, that goes on with its settings. */
+  openClip(id: string | undefined, stay?: boolean): void;
   setTrack(id: string | undefined): void;
   /** Makes a new animation ready for a usage and opens it on the pane where it is filled. */
   createClip(usage: ClipUsage): void;

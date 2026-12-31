@@ -3,7 +3,7 @@
 // son style et ses bords en images ; l'aide au saut la suit.
 import { expect, test, type Page } from '@playwright/test';
 import { fixtureRoom, frameSelection, openTestRoom, openTool } from './helpers';
-import { hooks } from './ui';
+import { hooks, openChoice } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -37,6 +37,7 @@ test('plateforme : un clic la pose, sa fiche en images la change, l’aide au sa
   // Steps of wood with a railing: the box grows by the railing, the deck stays at 30 cm.
   await sheet.locator('[data-platform-kind="steps"]').click();
   await expect(sheet.locator('[data-platform-kind="steps"]')).toHaveAttribute('aria-pressed', 'true');
+  await openChoice(sheet, 'platform-look');
   await sheet.locator('[data-platform-style="wood"]').click();
   await sheet.locator('[data-platform-edge="rail"]').click();
   await expect(sheet.locator('[data-platform-edge="rail"]')).toHaveAttribute('aria-pressed', 'true');
@@ -274,6 +275,7 @@ test('plateformes : glisser une image dans la vue, plateforme humaine sur pieds,
   await expect(sheet.locator('[data-platform-mount="ceiling"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(sheet.locator('[data-form-param="up"]')).toBeVisible();
   // Blue.
+  await openChoice(sheet, 'platform-look');
   await sheet.locator('[data-platform-tint="2"]').click();
   await expect(sheet.locator('[data-platform-tint="2"]')).toHaveAttribute('aria-pressed', 'true');
   await frameSelection(page);

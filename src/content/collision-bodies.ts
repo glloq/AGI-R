@@ -26,6 +26,14 @@ export interface TurnedBox {
   readonly cells: readonly TurnedCell[];
   /** Whether it meets a box standing at (x, y, z), of these half sizes, turned by `yaw` about the vertical. */
   meets(x: number, y: number, z: number, hx: number, hy: number, hz: number, yaw?: number): boolean;
+  /** Its upper face leans, not too much to be driven on (docs/224): it is ground, as a ramp. */
+  readonly lean: boolean;
+  /** Unit normal of its upper face, upwards. */
+  readonly normal: ArrayLike<number>;
+  /** Height of its upper face at the point of it nearest to (x, z); with half sizes, the highest under that footprint. */
+  top(x: number, z: number, hx?: number, hz?: number): number;
+  /** Whether (x, z) is above its upper face. */
+  over(x: number, z: number): boolean;
 }
 /** One of the upright boxes that cover a turned box: its place and size are written in at each move. */
 export interface TurnedCell extends Entity {

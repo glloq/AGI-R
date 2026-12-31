@@ -2,7 +2,7 @@
 // une image fixe, une petite vidéo (images qui défilent) ou rien, réglé dans l’inspecteur.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, openTool } from './helpers';
-import { hooks } from './ui';
+import { hooks, openChoice } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -66,7 +66,9 @@ test('plan lumineux : posé depuis « Écrans » pour une IA ; le tableau des sc
   // greg's lines by default, in their order; a click adds one at the end.
   await expect(settings.locator('[data-score-line="time"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(settings.locator('[data-score-line="battery-left"]')).toContainText('5.');
+  await openChoice(settings, 'score-lines');
   await settings.locator('[data-score-line="jumps"]').click();
+  await expect(page.locator('[data-score-lines-now]')).toContainText('6. Sauts');
   await expect(page.locator('[data-screen-section] [data-score-line="jumps"]')).toContainText('6.');
   await page.locator('[data-screen-section] [data-score-when]').selectOption('logic');
   await expect(page.locator('[data-screen-section] [data-score-when]')).toHaveValue('logic');

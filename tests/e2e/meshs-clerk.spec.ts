@@ -2,7 +2,7 @@
 // depuis le niveau : curseurs, min et max, gestes essayés ; publié, son guichet et ses gestes suivent.
 import { expect, test } from '@playwright/test';
 import { openTestRoom, fixtureRoom } from './helpers';
-import { hooks } from './ui';
+import { hooks, openChoice } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
@@ -44,6 +44,7 @@ test('CLERK : ses articulations réglées dans Meshs, puis son guichet dessiné 
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-model-parts', /clerk: .*tete-tourne=/, { timeout: 30_000 });
   await page.locator('[data-tree-item="clerk"]').first().click();
   await shot('meshs-clerk-4');
+  await openChoice(page.locator('[data-puppet-gestures]'), 'moments');
   await page.locator('[data-puppet-gestures] [data-puppet-animate="denied"]').click();
   const joints = page.locator('[data-anim-joints="clerk"]');
   await expect(joints.locator('[data-anim-joint]')).toHaveCount(24, { timeout: 30_000 });

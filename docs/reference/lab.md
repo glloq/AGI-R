@@ -76,7 +76,7 @@ Les points posés se manipulent de la même façon dans tous les outils ([docs/1
 
 - Modes : **Assemblage**, **Modélisation**, **Apparence**, **Optimisation**, **Mouvement** (pièces mobiles), **Collisions** (rôle en jeu, solidité, boîtes).
 - À gauche : Bibliothèque, Éléments, Outils du mode.
-- « Publier » met l'objet au catalogue du niveau. GLB en entrée et en sortie, images comprises ([225](../225-textures-des-modeles-blender.md)).
+- « Publier » met l'objet au catalogue du niveau. GLB en entrée et en sortie : images, relief et squelette compris ([225](../225-textures-des-modeles-blender.md)).
 - Détail : [docs/106](../106-meshs-par-type-de-travail.md), [docs/53](../53-atelier-meshs.md) (référence technique), [docs/181](../181-uv-coutures-et-depliage.md).
 
 ## Sons

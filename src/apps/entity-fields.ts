@@ -66,7 +66,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
   const metalness = q<HTMLInputElement>('[data-surface-metalness]');
   const decalFields = q<HTMLFieldSetElement>('[data-decal-fields]');
   /** Game settings of a display (reveal, clue): in « Fonctionnement », applied like the rest. */
-  const decalBehaviour = q<HTMLFieldSetElement>('[data-decal-behaviour]');
+  const decalBehaviour = q<HTMLElement>('[data-decal-behaviour]');
   const docStyle = q<HTMLSelectElement>('[data-decal-style]');
   const support = q<HTMLSelectElement>('[data-decal-support]');
   // Lot AF-5 (docs/77): cable length of a hanging poster, back of a two-sided holder (answer 244).
@@ -214,7 +214,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     if (!image) return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
-    canvas.getContext('2d')?.drawImage(image, 0, 0, 48, 48);
+    canvas.getContext('2d', { willReadFrequently: true })?.drawImage(image, 0, 0, 48, 48);
     pickers[4]!.setPicture(id, canvas.toDataURL('image/png'));
   }
   /** Bundled images and imported textures: their own picture, read when first shown. */
@@ -224,7 +224,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     if (!image) return;
     const canvas = document.createElement('canvas');
     canvas.width = canvas.height = 48;
-    canvas.getContext('2d')?.drawImage(image, 0, 0, 48, 48);
+    canvas.getContext('2d', { willReadFrequently: true })?.drawImage(image, 0, 0, 48, 48);
     pickers[0]!.setPicture(id, canvas.toDataURL('image/png'));
   }
 
@@ -385,6 +385,7 @@ export function mountEntityFields(root: HTMLElement, textures: () => readonly Ch
     q<HTMLLabelElement>('[data-decal-lines-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-style-label]').hidden = kind !== 'document';
     q<HTMLLabelElement>('[data-decal-light-label]').hidden = reveal.value !== 'light';
+    q<HTMLElement>('[data-decal-behaviour-summary]').textContent = `· ${reveal.selectedOptions[0]?.textContent?.toLowerCase() ?? ''}${clue.checked ? ', indice' : ''}`;
     q<HTMLLabelElement>('[data-decal-cable-label]').hidden = support.value !== 'hanging';
     const twoSided = TWO_SIDED_SUPPORTS.includes(support.value) && kind !== 'symbol';
     q<HTMLLabelElement>('[data-decal-verso-label]').hidden = !twoSided;

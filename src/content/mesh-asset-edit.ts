@@ -12,6 +12,13 @@ import { compose, decompose, IDENTITY, invert, multiply, transformPoint } from '
  * author. Unchanged nodes and meshes are shared between the two documents (copy-on-write), which
  * keeps the undo history small.
  */
+/** The asset at rest, for good: its shape stays, its bones and their animations go. */
+export function withoutSkin(asset: MeshAsset): MeshAsset {
+  const { skin: _skin, ...rest } = asset;
+  void _skin;
+  return rest;
+}
+
 /**
  * Checks an edited document against the schema and returns **the same objects**: the parsed copy
  * is only used to throw on an invalid document. Unchanged nodes and meshes keep their identity
@@ -27,7 +34,9 @@ const validate = (asset: MeshAsset) => {
   const parts = asset.config.parts;
   const kept = parts.length ? parts.filter(part => asset.nodes.some(node => node.id === part.node)) : parts;
   // The clips lose the parts gone with their node.
-  const next = kept.length === parts.length ? asset : { ...asset, config: { ...asset.config, parts: kept, clips: keepClipParts(asset.config.clips, kept) } };
+  let next = kept.length === parts.length ? asset : { ...asset, config: { ...asset.config, parts: kept, clips: keepClipParts(asset.config.clips, kept) } };
+  // So does the skeleton, with the group it lives in.
+  if (next.skin && !next.nodes.some(node => node.id === next.skin!.node)) next = withoutSkin(next);
   checkMeshAsset(next);
   return next;
 };
@@ -160,6 +169,7 @@ export function groupNodes(asset: MeshAsset, ids: readonly string[], label = 'Gr
 export function ungroup(asset: MeshAsset, id: string): MeshAsset {
   const group = nodeOf(asset, id);
   if (group.kind !== 'group') throw new Error('Ce n’est pas un groupe.');
+  if (asset.skin?.node === id) throw new Error('Ce groupe porte le squelette : retirez d’abord le squelette dans Mouvement.');
   let next = asset;
   for (const child of asset.nodes.filter(node => node.parent === id)) next = reparent(next, child.id, group.parent);
   return validate({ ...next, nodes: next.nodes.filter(node => node.id !== id) });
@@ -503,6 +513,7 @@ export function updateMaterial(asset: MeshAsset, index: number, patch: Partial<A
   const next = { ...asset.materials[index]!, ...patch };
   if ('emissive' in patch && patch.emissive === undefined) delete (next as { emissive?: number }).emissive;
   if ('picture' in patch && patch.picture === undefined) delete (next as { picture?: unknown }).picture;
+  if ('relief' in patch && patch.relief === undefined) delete (next as { relief?: unknown }).relief;
   return validate({ ...asset, materials: asset.materials.map((material, i) => (i === index ? next : material)) });
 }
 
@@ -527,7 +538,7 @@ export function removeMaterial(asset: MeshAsset, index: number): MeshAsset {
  * duplicates leave. Returns the number of materials removed.
  */
 export function shareMaterials(asset: MeshAsset): { asset: MeshAsset; removed: number } {
-  const key = (material: AssetMaterial) => JSON.stringify([material.color, material.roughness, material.metalness, material.emissive ?? null, material.doubleSided ?? false, material.picture ?? null, material.grain ?? null]);
+  const key = (material: AssetMaterial) => JSON.stringify([material.color, material.roughness, material.metalness, material.emissive ?? null, material.doubleSided ?? false, material.picture ?? null, material.relief ?? null, material.grain ?? null]);
   const first = new Map<string, number>();
   const map = asset.materials.map((material, i) => {
     const k = key(material);

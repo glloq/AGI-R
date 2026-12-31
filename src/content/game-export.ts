@@ -1,3 +1,4 @@
+import { withoutAuthorSource } from './model-source';
 import type * as z from 'zod/mini';
 import { ungrouped } from './object-groups';
 import { type Room } from './room';
@@ -341,7 +342,7 @@ export function gamePackageOf(rooms: readonly unknown[], campaign: unknown, reso
     const room = roomSchema.parse(input);
     const { room: compiled } = gameLevel(room, { arrivals: arrivalsOf(manifest, room.id) });
     const carried = resources(room.id);
-    const content = carried && levelFile(compiled, carried.images, carried.models, shipped).content;
+    const content = carried && levelFile(compiled, carried.images, carried.models.map(model => ({ ...model, bytes: withoutAuthorSource(model.bytes) })), shipped).content;
     return { room: compiled, ...(content instanceof Uint8Array ? { file: { name: `${room.id}.agir`, bytes: content } } : {}) };
   }));
 }

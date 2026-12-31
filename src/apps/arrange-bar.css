@@ -14,5 +14,4 @@
 .replace-list button[aria-pressed="true"] { border-color: #4cd9ff; box-shadow: inset 0 0 0 1px #4cd9ff; }
 .replace-list img { width: 48px; height: 48px; }
 .replace-search { width: 100%; }
-.replace-open { width: 100%; }
 .replace-none { grid-column: 2 / -1; align-self: center; margin: 0; }

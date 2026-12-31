@@ -56,6 +56,12 @@ export function parseColor(text: string) {
   return match ? parseInt(match[1]!, 16) : undefined;
 }
 
+/** The mesh's vertex under each vertex `compileMesh` writes, in the same order. */
+export function renderedVertices(mesh: EditableMesh): number[] {
+  const materials = [...new Set(mesh.faces.map(face => face.material))].sort((a, b) => a - b);
+  return materials.flatMap(material => mesh.faces.filter(face => face.material === material).flatMap(face => face.verts));
+}
+
 export function compileMesh(mesh: EditableMesh, options: CompileOptions): CompiledMesh {
   const cosLimit = Math.cos(((options.smoothAngle ?? 60) * Math.PI) / 180);
   const normals = mesh.faces.map(face => normalize(newell(mesh, face.verts)));

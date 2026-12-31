@@ -9,7 +9,7 @@ const ORDER = ['interactions', 'handling-group', 'links', 'appearance', 'object-
 
 async function shownBlocks(page: Page) {
   return page.locator('[data-panel="right"] [data-edit-form]').evaluate((form, order) => {
-    const blocks = [...form.querySelectorAll<HTMLElement>(':scope > details.edit-group')].filter(block => !block.hidden);
+    const blocks = [...form.querySelectorAll<HTMLElement>(':scope > details.edit-group')].filter(block => block.checkVisibility());
     const names = blocks.map(block => order.find(name => block.hasAttribute(`data-${name}`)) ?? '?');
     return { names, overflow: form.scrollWidth - form.clientWidth };
   }, [...ORDER]);
@@ -41,8 +41,9 @@ test('inspecteur : même ordre pour chaque sorte d’objet, physique repliée en
   await page.locator('[data-tree-item="robot"] > .scene-tree-row').evaluate((row: HTMLElement) => row.click());
   await expect(page.locator('[data-robot-settings]')).toBeVisible();
   await expect(page.locator('[data-room-wiring]')).toBeHidden();
-  // A crate to push: « Masse, inertie et glissade » unfolds its physical properties (finalisation).
+  // A crate to push: « Inertie et glissade » unfolds its physical properties (finalisation).
   await selectEntity(page, 'sombre-cartons');
+  await page.locator('[data-push-more] > summary').click();
   await page.locator('[data-push-physics]').click();
   await expect(page.locator('[data-mesh-config]')).toHaveAttribute('open', '');
   await expect(page.locator('[data-physics]')).toHaveAttribute('open', '');
@@ -68,6 +69,14 @@ test('inspecteur : volets retenus par sorte d’objet', async ({ page }) => {
   await selectEntity(page, 'plan-wall-1');
   await selectEntity(page, 'accueil-chaise-1');
   await expect(physics).not.toHaveAttribute('open', '');
+  // Opened and another object chosen at once, before the browser says the fold moved: still kept.
+  await page.evaluate(() => {
+    document.querySelector<HTMLElement>('[data-mesh-config] > summary')!.click();
+    document.querySelector<HTMLElement>('[data-tree-item="plan-wall-1"] > .scene-tree-row')!.click();
+  });
+  await expect(physics).not.toHaveAttribute('open', '');
+  await selectEntity(page, 'accueil-chaise-2');
+  await expect(physics).toHaveAttribute('open', '');
 });
 
 test('Orchestrer : à droite, seulement ce que fait l’objet, ses liens réglés une fois', async ({ page }) => {

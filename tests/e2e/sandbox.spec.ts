@@ -568,7 +568,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   }
   // « Connexions » shows the wiring of the selection only, by name (docs/34 § 5.5).
   await selectEntity(page, 'switch-1');
-  await panel.locator('[data-connections]').getByLabel(/^Relier la sortie/).selectOption('door-1/in');
+  await panel.locator('[data-connections]').locator('[data-connection-add]').selectOption('door-1/in');
   const wire = panel.locator('[data-connections] [data-connection-target="door-1"]');
   await expect(wire).toContainText('Porte');
   await page.getByRole('button', { name: 'Annuler', exact: true }).click();

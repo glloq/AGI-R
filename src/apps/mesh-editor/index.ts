@@ -178,7 +178,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
     },
     editModel: async (stored: StoredModel) => {
       await task(async () => {
-        const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label);
+        const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label, stored.manifest);
         return openTab(undefined, () => {
           model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
           return [`Copie éditable de « ${stored.label} ».`, ...result.warnings].join(' ');
@@ -914,7 +914,7 @@ export function mountMeshEditor(lab: MeshEditorHost) {
         const wanted = drawn.model;
         const stored = await import('../../loading/model-store').then(module => module.listModels()).then(list => list.find(item => item.id === wanted)).catch(() => undefined);
         if (stored) {
-          const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label);
+          const result = await importGlb(await stored.bytes.arrayBuffer(), stored.label, stored.manifest);
           return opened(undefined, () => {
             model.open({ ...result.asset, origin: { kind: 'model', ref: stored.id } }, false);
             return [`Copie éditable du modèle de « ${name} » (« ${stored.label} »).${forWhom}`, ...result.warnings].join(' ');

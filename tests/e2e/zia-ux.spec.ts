@@ -131,6 +131,13 @@ test('ZUX-7 : flèches qui suivent la conversation, double clic = écrire les mo
   await page.keyboard.press('Escape');
   await graph.locator('[data-dlg-node="message"]').dblclick();
   await expect(page.locator('[data-dlg-inspector="message"] [data-term-key="dlg-text"]')).toBeFocused();
+  // Free text after a typical reply: its words stay as a start, chosen in their field (NOUVEL-AUTEUR).
+  const say = page.locator('[data-dlg-inspector="message"] [data-term-key="dlg-say"]');
+  await say.selectOption('bravo');
+  await say.selectOption('');
+  const words = page.locator('[data-dlg-inspector="message"] [data-term-key="dlg-text"]');
+  await expect(words).toBeFocused();
+  await expect(words).toHaveValue(/^[^…]{8,}/);
 });
 
 test('ZUX-8 : ▶ essaie la conversation à partir du nœud choisi', async ({ page }) => {

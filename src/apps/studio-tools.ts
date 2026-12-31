@@ -13,7 +13,7 @@ import { lengthened } from '../content/belt-length';
 import { astride } from '../runtime/on-belt';
 import { pickEntity, snap } from '../runtime/editor-pick';
 import { startCapsule } from './robot-settings';
-import { covers } from './source-place';
+import { covers, placeEnd } from './source-place';
 import { ROBOT_OBJECT, robotObject } from './robot-object';
 import { ports } from '../content/room';
 import { proposeLink } from '../content/room-edit';
@@ -156,6 +156,17 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       editor.refuse(describeError(error));
       return false;
     }
+  }
+
+  /** « Poser la fin du niveau »: in the last room R-01 gets to; false without a plan or a free place. */
+  function addEnd(): boolean {
+    const room = editor.document;
+    const place = room && placeEnd(room, createPiece(room, 'exit'), editor.grid);
+    if (!room || !place) return false;
+    const [end] = withFreshLabels(room, [place.entity]);
+    if (!editor.commit({ ...room, entities: [...room.entities, end!] }, end!.id)) return false;
+    editor.report(`« ${end!.label} » posée dans « ${place.room} », au plus loin du départ : glissez-la où vous voulez.`);
+    return true;
   }
 
   /** What a press at this point takes of the start: R-01 (direct start), its start capsule, or nothing. */
@@ -456,6 +467,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
 
   return {
     centre,
+    addEnd,
     /** Lot PV-3b: the rays of the plan that covers the view, or undefined to aim in 3D again. */
     aimFrom(ray: typeof planRay) { planRay = ray; },
     /** Updates the drop preview for the element being dragged; returns whether a drop is possible. */

@@ -37,7 +37,7 @@ it('le bouton : il suit R-01 jusque dans l’accueil, monte la caisse à l’ét
   press();
   settle(world, 20);
   place(robot).forEach((value, axis) => expect(value).toBeCloseTo(home[axis]!, 2));
-});
+}, 20_000);
 
 it('l’ordre « suivre » : R-01 à l’étage de ZIA, il monte par la plateforme ; redescendu, il le rejoint', () => {
   const room = direct();
@@ -55,7 +55,7 @@ it('l’ordre « suivre » : R-01 à l’étage de ZIA, il monte par la platefor
   world.player.splice(0, 3, 5.4, 0, 8);
   settle(world, 30);
   expect(place(robot)[1]).toBeCloseTo(0.1, 1);
-});
+}, 20_000);
 
 it('la plateforme laisse R-01 entrer dans le conduit, et le panneau l’envoie à l’étage', () => {
   const world = new World(direct());

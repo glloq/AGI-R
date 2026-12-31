@@ -132,8 +132,15 @@ const stateWords: Partial<Record<NonNullable<Entity['mechanism']>['type'], State
 const solvedWords = (game: boolean): StateWords => game
   ? ['voit son jeu gagné', 'revient à zéro', 'a son jeu gagné', 'n’a pas son jeu gagné']
   : ['reçoit la bonne réponse', 'revient à zéro', 'a reçu la bonne réponse', 'n’a pas reçu la bonne réponse'];
+/** A zone that waits for R-01 itself, not for a vehicle or a part (NOUVEL-AUTEUR). */
+const awaitsRobot = (entity: Pick<Entity, 'mechanism'> | undefined) =>
+  entity?.mechanism?.type === 'zone' && !entity.mechanism.vehicle && !entity.mechanism.part;
+/** « R-01 entre dans “Hall” », the words the author chose it by; `also`: several objects keep the common sentence. */
+const robotIn = (room: ReactionRoom, item: { entity: string; also?: readonly string[] | undefined; groupId?: string | undefined }, words: string) =>
+  item.also || item.groupId || !awaitsRobot(entityOf(room, item.entity)) ? undefined : `R-01 ${words} ${entityName(room, item.entity).replace('« Pièce · ', '« ')}`;
 const wordsOf = (entity: Pick<Entity, 'mechanism'> | undefined): StateWords =>
   entity?.mechanism?.type === 'terminal' ? solvedWords(entity.mechanism.grid !== undefined || entity.mechanism.circuit !== undefined || entity.mechanism.table !== undefined) :
+  awaitsRobot(entity) ? ['voit R-01 entrer', 'voit R-01 sortir', 'voit R-01', 'ne voit pas R-01'] :
   (entity?.mechanism && stateWords[entity.mechanism.type])
     ?? (detects(entity) ? ['détecte', 'ne détecte plus', 'détecte', 'ne détecte pas'] : ['s’active', 'se désactive', 'est en marche', 'est à l’arrêt']);
 /** What the player does to it: a key is picked up, a block pushed, anything else operated. */
@@ -266,6 +273,13 @@ export function objectTriggers(entity: Pick<Entity, 'id' | 'model' | 'mechanism'
 /** The value of a trigger among its object's choices (`objectTriggers`). */
 export const triggerChoice = (trigger: Trigger) => (trigger.on === 'shot' ? (trigger.how ? `shot-${trigger.how}` : 'shot') : trigger.on === 'slime' ? `slime-${trigger.event}` : trigger.on === 'companion' ? `companion-${trigger.event}` : trigger.on === 'courier' ? `courier-${trigger.event}` : trigger.on === 'capsule' ? `capsule-${trigger.event}` : trigger.on === 'clerk' ? `clerk-${trigger.event}` : trigger.on === 'z-pet' ? `z-pet-${trigger.event}` : trigger.on === 'terminal' ? trigger.event : trigger.on === 'mood-becomes' ? `mood-${trigger.mood}` : trigger.on);
 
+/** How an objective says a yes and a no of what it watches: « est ouverte », « est fermée » (CHOIX-30). */
+export const goalWords = (entity: Pick<Entity, 'mechanism'> | undefined): readonly [yes: string, no: string] => {
+  if (!entity) return ['est à oui', 'est à non'];
+  const [, , yes, no] = wordsOf(entity);
+  return [yes, no];
+};
+
 /** The choice of `objectTerms` a state read on objects is. */
 export const termChoice = (term: Extract<Term, { entity: string }>) => ('is' in term ? (term.is ? 'yes' : 'no') : term.compare);
 
@@ -334,9 +348,9 @@ export function triggerText(room: ReactionRoom, trigger: Trigger): string {
   const all = 'all' in trigger && trigger.all === true && trigger.also !== undefined;
   switch (trigger.on) {
     case 'activated': return `${handled(entityOf(room, trigger.entity))[1]} ${who()}`;
-    case 'turns-on': return `${who()} ${wordsOf(entityOf(room, trigger.entity))[all ? 2 : 0]}`;
-    case 'turns-off': return `${who()} ${wordsOf(entityOf(room, trigger.entity))[all ? 3 : 1]}`;
-    case 'held': return `${who()} ${wordsOf(entityOf(room, trigger.entity))[2]} depuis ${seconds(trigger.seconds)}`;
+    case 'turns-on': return robotIn(room, trigger, 'entre dans') ?? `${who()} ${wordsOf(entityOf(room, trigger.entity))[all ? 2 : 0]}`;
+    case 'turns-off': return robotIn(room, trigger, 'sort de') ?? `${who()} ${wordsOf(entityOf(room, trigger.entity))[all ? 3 : 1]}`;
+    case 'held': return `${robotIn(room, trigger, 'reste dans') ?? `${who()} ${wordsOf(entityOf(room, trigger.entity))[2]}`} depuis ${seconds(trigger.seconds)}`;
     case 'changes': return `${who()} change`;
     case 'reaches': return `${who()} ${trigger.compare === 'equal' && !all ? `${hasSteps(entityOf(room, trigger.entity)?.mechanism) ? 'arrive au cran' : 'atteint'} ${plainNumber(trigger.value)}` : objectCompared(entityOf(room, trigger.entity), trigger.compare, trigger.value)}`;
     case 'clip-starts': return `${clipName(room, trigger.clip)} commence`;
@@ -382,7 +396,7 @@ export function termText(room: ReactionRoom, term: Term): string {
   if ('clip' in term) return `${clipName(room, term.clip)} est ${term.is === 'running' ? 'en cours' : term.is === 'done' ? 'terminée' : 'au repos'}`;
   if ('entity' in term) {
     const name = whoText(room, term);
-    if ('is' in term) return `${name} ${wordsOf(entityOf(room, term.entity))[term.is ? 2 : 3]}`;
+    if ('is' in term) return robotIn(room, term, term.is ? 'est dans' : 'n’est pas dans') ?? `${name} ${wordsOf(entityOf(room, term.entity))[term.is ? 2 : 3]}`;
     return `${name} ${objectCompared(entityOf(room, term.entity), term.compare, term.value)}`;
   }
   const name = memoryName(room, term.memory);

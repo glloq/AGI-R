@@ -131,8 +131,8 @@ export const entityFieldsMarkup = `
 
 /** Game settings of a display: when the player sees it, and whether it is a needed clue. */
 export const displayBehaviourMarkup = `
-  <fieldset class="entity-decal" data-decal-behaviour hidden>
-    <legend>Visibilité et indice</legend>
+  <details class="settings-advanced choice-fold" data-decal-behaviour data-remember="decal-behaviour" hidden>
+    <summary>Visibilité et indice <span class="summary-detail" data-decal-behaviour-summary></span></summary>
     <label>Visibilité <select data-decal-reveal>
       <option value="always">Toujours visible</option>
       <option value="robot-lamp">Sous la lampe du robot</option>
@@ -140,7 +140,7 @@ export const displayBehaviourMarkup = `
     </select></label>
     <label data-decal-light-label>Lampe <select data-decal-light></select></label>
     <label class="inline"><input data-decal-clue type="checkbox"> Indice nécessaire (jamais réduit ni masqué par la qualité graphique)</label>
-  </fieldset>
+  </details>
 `;
 
 /** Collisions of a kit prop with a top and legs: a physical setting, not an appearance. */
@@ -152,10 +152,11 @@ export const sandboxEditorMarkup = `
     <section class="panel sandbox-editor" data-sandbox-editor hidden>
       <form data-edit-form>
         <label class="inspector-name" data-name-field>Nom <input data-edit-label maxlength="80"></label>
-        <p class="inspector-kind" data-entity-kind hidden></p>
-        <button type="button" class="inspector-open-meshes" data-open-meshes hidden><span class="open-meshes-kind" data-open-meshes-kind></span><span class="open-meshes-action">Ouvrir dans Meshs ›</span></button>
+        <div class="inspector-head" data-inspector-head>
+          <p class="inspector-kind" data-entity-kind hidden></p>
+          <button type="button" class="inspector-open-meshes" data-open-meshes hidden><span class="open-meshes-kind" data-open-meshes-kind></span><span class="open-meshes-action">Meshs ›</span></button>
+        </div>
         <div class="inspector-plan" data-plan-element-slot></div>
-        <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
         <div data-room-settings></div>
         <details class="edit-group" data-room-wiring data-remember="room-wiring" hidden><summary>Liens du niveau</summary>
           <ul class="connection-list" data-room-links></ul>
@@ -166,13 +167,14 @@ export const sandboxEditorMarkup = `
         </details>
         <details class="edit-group" open data-handling-group data-remember="handling" hidden><summary>Porter, traîner, pousser <span class="summary-detail" data-handling-summary></span></summary>
         <div data-handling-body></div>
+        <div class="object-settings" data-handling-more></div>
         </details>
         <details class="edit-group" open data-links data-remember="links" hidden><summary>Liens <span class="summary-detail" data-links-summary></span></summary>
         <div class="sandbox-links" data-signal-fields>
           <div data-connections></div>
           <div class="object-reactions" data-object-reactions hidden></div>
           <details class="why-start" data-why hidden><summary>Pourquoi ? (au départ du niveau)</summary><div data-why-body></div></details>
-          <button type="button" data-tool-link title="Relier le signal de la sélection à l’objet cliqué dans la vue">Relier dans la vue</button>
+          <button type="button" data-tool-link title="Puis cliquez dans la vue l’objet à commander">Montrer</button>
         </div>
         </details>
         <details class="edit-group" open data-appearance data-remember="appearance"><summary>Apparence</summary>
@@ -185,12 +187,13 @@ export const sandboxEditorMarkup = `
         <details class="edit-group object-sounds" data-object-sounds data-remember="sounds" hidden><summary>Son <small data-sounds-summary></small></summary>
           <div data-sounds-body></div>
         </details>
-        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Ambiance <small data-ambiance-summary></small></summary>
+        <details class="edit-group object-ambiance" data-object-ambiance hidden><summary>Mouvement en boucle <small data-ambiance-summary></small></summary>
           <div data-ambiance-body></div>
         </details>
         <details class="edit-group" data-reading-group><summary>Lecture (E)</summary>
         <div data-reading-slot></div>
         </details>
+        <div class="inspector-extras" data-extras hidden><span>Ajouter</span></div>
         <details class="edit-group mesh-config" data-mesh-config data-remember="mesh-config" hidden><summary>Physique et collisions <span class="summary-detail" data-mesh-summary></span></summary>
         <div data-mesh-body></div>
         </details>
@@ -211,6 +214,7 @@ export const sandboxEditorMarkup = `
           <button type="button" data-keep-axis="2" aria-pressed="false" title="Profondeur suit les autres axes cochés">Profondeur</button>
         </div>
         </details>
+        <p class="resource-cost" data-resource-cost aria-live="polite" hidden></p>
       </form>
       <p class="visually-hidden" data-edit-message role="status"></p>
     </section>`;

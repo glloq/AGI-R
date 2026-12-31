@@ -93,8 +93,15 @@ export class Journey {
     }
   }
 
+  /** Objectives achieved in every room but this one. */
+  private readonly elsewhere = (room: string) => {
+    let count = 0;
+    for (const [id, world] of this.rooms) if (id !== room) count += world.objectivesProven;
+    return count;
+  };
+
   private worldOptions(acquired = this.acquired, globals = this.globals): WorldOptions {
-    return { campaign: this.manifest?.capabilities, acquired, globals };
+    return { campaign: this.manifest?.capabilities, acquired, globals, elsewhere: this.elsewhere };
   }
 
   /** Capabilities installed by floppy during the visit. */
