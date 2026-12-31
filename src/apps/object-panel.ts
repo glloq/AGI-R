@@ -126,8 +126,8 @@ type Artwork = (typeof ArtworkIds)[number];
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-/** The long sections of a character left open by the author, kept from one character to the next. */
-const openSections = new Set<string>();
+/** The long sections of a character left open by the author, kept from one character to the next: its gestures at first. */
+const openSections = new Set<string>(['gestures']);
 /**
  * A section of a character as a fold (docs/246): its title says how many choices are made in it.
  * The moods' own chips stay out of it, since they rule the sections below.
