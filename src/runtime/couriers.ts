@@ -71,8 +71,10 @@ const LIFT = 1.2;
 const UP = 1, CRUISE = 1.2;
 /** Seconds to its full speed. */
 const RAMP = 0.5;
-/** Askew by more than this (degrees), it turns on the spot before it goes on. */
+/** Askew by more than this (degrees), it turns on the spot before it goes on; by less, it goes where it faces, the slower the more askew. */
 const SHARP = 25;
+/** So near its place (m) it slips there as it is, rather than turn round for so little. */
+const TOUCH = 0.03;
 /** Where one that flies looks for an opening to another floor: every so many metres (m), so many times each way. */
 const OPENING = 0.5, OPENINGS = 11;
 /** The step down its wheels take (m): off a lift's platform. */
@@ -318,21 +320,27 @@ export class Couriers {
     if (!next || rest <= 1e-3) { state.points = []; state.pace = 0; return true; }
     const dx = next[0] - at[0], dz = next[1] - at[2], gap = Math.hypot(dx, dz);
     if (gap < 1e-3) { state.points.shift(); return false; }
-    const wanted = this.towards(actor, at, next[0], next[1]), askew = Math.abs(shortest(wanted - state.turn));
-    this.face(actor, wanted, seconds);
-    if (askew > SHARP) { state.pace = 0; return false; }
+    const touch = gap < TOUCH, wanted = touch ? state.turn : this.towards(actor, at, next[0], next[1]);
+    const sharp = Math.abs(shortest(wanted - state.turn)) > SHARP, faces = this.face(actor, wanted, seconds);
+    if (sharp) { state.pace = 0; return false; }
     const pull = speed / RAMP;
     state.pace = Math.min(speed, state.pace + pull * seconds, Math.sqrt(2 * pull * rest) + 0.02);
-    const by = Math.min(gap, rest, state.pace * seconds);
-    const place: Vec3 = [at[0] + dx / gap * by, at[1], at[2] + dz / gap * by];
+    // Never sideways: it comes round to its way along where it faces.
+    const heading = (state.turn + placedHeading(actor.entity)) * RADIANS;
+    const by = Math.min(gap, rest, state.pace * seconds) * (faces ? 1 : 1 - Math.abs(shortest(wanted - state.turn)) / SHARP);
+    const place: Vec3 = faces ? [at[0] + dx / gap * by, at[1], at[2] + dz / gap * by] : [at[0] + Math.sin(heading) * by, at[1], at[2] + Math.cos(heading) * by];
     if (!actor.robot.flies) {
       // Over a threshold, onto a platform: its wheels keep to the floor.
       const climbs = state.ride?.slope && state.ride.stage === 3 ? this.line(actor, state.ride.lift) : undefined;
       const feet = at[1] - actor.entity.size[1] / 2, floor = climbs ? slopeHeight(climbs, place[0], place[2]) : floorUnder(this.host, this.body(actor).ids, place[0], place[2], feet);
+      // Not over an edge while it comes round.
+      if (floor === undefined && !faces) return false;
       if (floor !== undefined) place[1] += Math.max(-by, Math.min(by, floor - feet));
       this.keep(actor, place);
     }
     if (!this.loadClear(actor, place) || !this.to(actor, place)) {
+      // Too near a wall to come round: it ends its turn on the spot.
+      if (!faces) return false;
       // Something came in its way: it looks again soon.
       state.points = [];
       state.pace = 0;
