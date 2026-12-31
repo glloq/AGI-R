@@ -39,7 +39,18 @@
 
 ## Mesure
 
-@@MESURE@@
+Hauteur de l'inspecteur à la première ouverture, 50 sortes d'objets de Complexe : **1 183 px en moyenne avant, 978 px après** (− 17 %). Rien ne déborde en largeur.
+
+| Objet | Avant | Après |
+|---|---|---|
+| Robot chien | 2 777 px | 1 523 px |
+| R-01 (capsule de départ) | 2 416 px | 1 623 px |
+| CLERK | 2 127 px | 1 194 px |
+| Machine de ligne | 1 667 px | 1 121 px |
+| Terminal | 1 323 px | 1 034 px |
+| Interrupteur | 1 155 px | 828 px |
+
+Les affichages (− 1 %) et les portes du plan (− 3 %) gagnent peu : leurs réglages leur sont propres. Les murs, sols et plafonds prennent 30 px de plus, la ligne « Ajouter ».
 
 ## Ce qui ne change pas
 

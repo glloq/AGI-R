@@ -276,11 +276,10 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
     return stable;
   }, { intervals: [700], timeout: 15_000 }).toBe(true);
   const [x, y] = previous.split(',').map(Number) as [number, number];
-  // A lamp emits nothing: the tool refuses to start from it.
-  await page.getByRole('button', { name: 'Relier dans la vue' }).click();
-  await expect(panel.locator('[data-edit-message]')).toContainText('émet un signal');
+  // A lamp emits nothing: it is not offered to command another object (docs/246).
+  await expect(page.locator('[data-tool-link]')).toBeHidden();
   await selectEntity(page, 'receiver');
-  await page.getByRole('button', { name: 'Relier dans la vue' }).click();
+  await page.locator('[data-tool-link]').click();
   await expect(canvas).toHaveAttribute('data-studio-tool', 'link');
   await page.mouse.click(x, y);
   await expect(panel.locator('[data-edit-message]')).toContainText('Relié');

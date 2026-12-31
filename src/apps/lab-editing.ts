@@ -307,6 +307,8 @@ export function mountLabEditing(lab: LabEditingHost) {
           await new Promise(requestAnimationFrame);
           const lines = host.querySelector(`[data-object-settings] [data-character-${target.part}="${CSS.escape(target.entity)}"]`);
           if (!lines) continue;
+          // Folded at first (docs/246): what the author came for is open.
+          for (const fold of lines.querySelectorAll<HTMLDetailsElement>('details[data-section-fold]')) fold.open = true;
           lines.scrollIntoView({ block: 'start' });
           break;
         }
