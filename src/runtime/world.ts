@@ -3188,11 +3188,14 @@ export class World {
       },
       clear: (from, to, ignored) => this.obstruction(from, to, 0, ignored) >= 1,
       shoot: (shooter, from, direction) => this.shootLaser({ shooter, from, direction })?.ends.some(end => end.robot) ?? false,
-      struck: (deadly, side) => {
-        if (this.failure !== undefined || this.won) return;
-        if (deadly) this.failure = 'Touché par le laser d’un slime';
-        else if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++;
-        else return;
+      struck: (damage, side) => {
+        if (this.failure !== undefined || this.won || this.body.empty) return;
+        const hurt = this.body.hurt(damage / 100);
+        if (this.body.empty) {
+          this.body.lamp = false;
+          this.traction.stop();
+        } else if (this.traction.jolt(ROBOT_MODES[this.body.mode].drive, side)) this.controlLosses++;
+        else if (!hurt) return;
         this.changes++;
       },
     };

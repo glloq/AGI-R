@@ -58,6 +58,9 @@ export interface CornerActions {
 /** The lines of the game over screen, in the robot's own words (one is drawn per game over). */
 export const GAME_OVER_LINES = ['host link lost', 'neural uplink: no carrier', 'power cell depleted', 'R-01 offline'] as const;
 
+/** Percent of the battery lost at once from which it shows as a blow. */
+const BLOW = 4;
+
 export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
   const corner = Object.assign(document.createElement('div'), { className: 'player-corner' });
   corner.dataset.playerCorner = '';
@@ -246,6 +249,9 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   let detailShown = '';
   let shownValue = -1;
   let powerShown = -1;
+  // A blow (greg, 2026-12-31: the battery is the life bar): the last level, and what the blow took while it is shown.
+  let levelBefore = -1;
+  let blow: { readonly lost: number; readonly timer: ReturnType<typeof setTimeout> } | undefined;
   /** The battery detail, while it is open; returns whether the page was written. */
   function writeDetail() {
     if (detail.hidden || !settings) {
@@ -267,8 +273,16 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
      */
     battery(level: number | undefined, charging: boolean, spending: number, drawn?: HTMLCanvasElement, lost?: string) {
       const value = level === undefined ? -1 : Math.ceil(level * 100);
-      const key = `${value}|${charging}`;
       let written = false;
+      // Nothing else takes that much at once: driving and gestures cost far less than a percent.
+      const taken = level === undefined || levelBefore < 0 ? 0 : Math.round((levelBefore - level) * 100);
+      levelBefore = level ?? -1;
+      if (taken >= BLOW) {
+        clearTimeout(blow?.timer);
+        blow = { lost: taken, timer: setTimeout(() => { blow = undefined; shown = ''; delete battery.dataset.blow; percent.textContent = ''; }, 1500) };
+        battery.dataset.blow = '';
+      }
+      const key = `${value}|${charging}|${blow?.lost ?? ''}`;
       if (key !== shown) {
         shown = key;
         battery.hidden = value < 0;
@@ -276,7 +290,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
           battery.dataset.level = value <= 10 ? 'critical' : value <= 30 ? 'low' : 'ok';
           battery.dataset.charging = String(charging);
           fill.style.width = `${value}%`;
-          percent.textContent = charging ? '⚡' : '';
+          percent.textContent = blow ? `−${blow.lost} %` : charging ? '⚡' : '';
           battery.setAttribute('aria-label', `Batterie ${value} %${charging ? ', en charge' : ''}`);
           battery.title = `Batterie ${value} %${charging ? ' · en charge' : ''}`;
         } else close();
@@ -342,6 +356,7 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
       host.ownerDocument.removeEventListener('pointerdown', outside);
       stopMute();
       clearTimeout(fullTimer);
+      clearTimeout(blow?.timer);
       corner.remove();
       charge.remove();
       glitch.remove();
