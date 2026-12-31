@@ -19,7 +19,7 @@ import type { Gripper } from './gripper';
 import { PART_MECHANISM } from '../content/parts';
 import type * as LaserKit from './laser';
 import { OPTICAL_TYPES } from './optics/has-optics';
-import { Systems } from '../core/systems';
+import { Systems, type LevelText } from '../core/systems';
 
 /**
  * Families of mechanisms loaded on demand (ADR 0101 DP4, lot OP-1, docs/61, docs/153): the systems
@@ -96,6 +96,9 @@ export function givesLaser(capabilities: unknown) {
 /** Whether a level lets `who` answer from her base of conversation. */
 const talks = (level: Readonly<Record<string, unknown>>, who: string) => part(part(level.ziaKeywords, 'talk'), who) !== undefined;
 
+/** Whether a level needs the animation engine. Reactions: their moves of R-01 are clips of it. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too. */
+export const playsAnimations = ({ level, text }: LevelText) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin|courier)":/.test(text);
+
 export const families = new Systems<MechanismFamilies>({
   terminals: {
     label: 'terminaux programmables',
@@ -110,8 +113,7 @@ export const families = new Systems<MechanismFamilies>({
   animation: {
     label: 'animations et réactions',
     load: () => import('./animation/engine').then(module => module.AnimationEngine),
-    // Reactions: their moves of R-01 are clips of the same engine. A moving platform (v93, lot P-2) or a trap (v97, lot P-3) too.
-    needs: ({ level, text }) => listed(part(level.animations, 'clips')) || listed(part(level.animations, 'cameras')) || listed(level.reactions) || /"(route|trap|spin|courier)":/.test(text),
+    needs: playsAnimations,
   },
   reactions: {
     label: 'réactions et mémoires',

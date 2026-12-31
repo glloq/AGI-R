@@ -37,3 +37,7 @@ Sur un plan d'au moins 6 pièces à un étage, le décor fixe est fusionné par 
 ## Le jeu sans le code du Lab (OPTIM-10, 2026-12-30)
 
 455,0 → 447,8 ko gz au démarrage hors boot, mêmes 7 fichiers : les méthodes que seul le Lab appelle sont retirées au build du jeu ([docs/153](../153-demarrage-en-peu-de-fichiers.md)). Rien ne change par image.
+
+## Animation et repères au sol à la demande (OPTIM-11, 2026-12-31)
+
+451,7 → 447,6 ko gz au démarrage hors boot ([docs/153](../153-demarrage-en-peu-de-fichiers.md)). Piste restante : ombres des objets mobiles (0,9 ko), mais presque tous les niveaux s'en servent.

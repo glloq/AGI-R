@@ -2,7 +2,7 @@ import { Systems } from '../core/systems';
 import { PARTICLE_TEXT } from '../content/particles';
 import { PART_MECHANISM } from '../content/parts';
 import { roomsInSight, wallsHide } from '../content/room-sight-rule';
-import { robotTakesPhotos } from '../runtime/families';
+import { playsAnimations, robotTakesPhotos } from '../runtime/families';
 
 /**
  * What only some levels draw, loaded on demand (docs/153): the systems of a level that are pictures,
@@ -20,6 +20,10 @@ export interface Visuals {
   readonly lines: typeof import('./floor-lines');
   /** The workshop capsule (ADR 0148). */
   readonly capsule: typeof import('./capsule-visual');
+  /** What writes the values of the animations on the objects (lot OPTIM-11): with their engine, never without it. */
+  readonly animated: typeof import('./animation/binder');
+  /** Holes, checkpoints and ends of level painted on the floor (lot OPTIM-11). */
+  readonly marks: typeof import('./floor-markers');
   /** Slimes (docs/147). */
   readonly slimes: typeof import('./slime/lot');
   /** The jacks of the platforms that lean (docs/195). */
@@ -59,6 +63,16 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./capsule-visual'),
     needs: ({ text }) => /"type":"capsule"/.test(text),
+  },
+  animated: {
+    label: 'animation des objets',
+    load: () => import('./animation/binder'),
+    needs: playsAnimations,
+  },
+  marks: {
+    label: 'trous, points de reprise et fin de niveau au sol',
+    load: () => import('./floor-markers'),
+    needs: ({ text }) => /"(pit|checkpoint|mark)":true/.test(text),
   },
   slimes: {
     label: 'dessin des slimes',

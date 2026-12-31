@@ -190,3 +190,12 @@ Dans le doute, un membre reste : nom lu sur n'importe quel objet, écrit dans un
 | Total | 455,0 ko | **447,8 ko** |
 
 Même nombre de fichiers au démarrage (7), mêmes systèmes à la demande. Le build du jeu dure environ 6 s de plus. Le Lab n'est pas touché. Test : `tests/lab-only.test.ts`.
+
+## OPTIM-11 : l'animation des objets et les repères au sol à la demande (2026-12-31)
+
+Le jeu était remonté à 451,7 ko (ombres des objets mobiles, pentes des petits robots). Deux rangées de plus dans `rendering/visuals.ts` :
+
+- `animated` : ce qui écrit les valeurs des animations sur les objets (`rendering/animation/binder.ts`). Même condition que le moteur d'animation (`playsAnimations`, `runtime/families.ts`) : l'un ne vient jamais sans l'autre.
+- `marks` : trous, points de reprise et fins de niveau dessinés au sol (`rendering/floor-markers.ts`).
+
+Démarrage hors Neural Boot : 451,7 → **447,6 ko** gz. Un niveau qui s'en sert télécharge les deux petits fichiers avec ses autres systèmes, avant sa première salle : son poids total ne baisse pas. Test : `tests/level-systems.test.ts`.

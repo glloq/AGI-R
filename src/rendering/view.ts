@@ -56,7 +56,7 @@ const HEAD_TOP = 0.5;
 const ROBOT_ARRIVAL_MS = 1500;
 import { ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { MovingContacts } from './moving-contacts';
-import { AnimationBinder } from './animation/binder';
+import type { AnimationBinder } from './animation/binder';
 import type { BeltLot, BeltVisual, CameraMount, ViewCone } from './machine-visuals';
 import { hasBodyJoints } from '../content/body-joints';
 import { COMPANION_MARK } from '../content/companion';
@@ -136,7 +136,6 @@ const ROBOT_INK = 'robot';
 const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } as const;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { TransformGizmo } from './transform-gizmo';
-import { checkpointMarker, PIT_SIGN, pitMarker } from './floor-markers';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
@@ -313,7 +312,9 @@ export class View {
   private capsuleMaterials?: CapsuleMaterials;
   /** Entities an animation moves, turns or recolours: never merged into the static batches. */
   private readonly animated: ReadonlySet<string>;
-  private readonly binder: AnimationBinder;
+  /** There with the first engine shown (`visuals.ts`). */
+  private binder?: AnimationBinder;
+  private binderAsked = false;
   private boundEngine: AnimationEngine | undefined;
   private bindingDirty = true;
   /** Edit mode: the engine of the Studio's preview (the document's animations, never the world's). */
@@ -837,7 +838,6 @@ export class View {
     // No glow on the robot's head lamp: seen from behind in third person it flashed white round the
     // head (greg, 2026-12-12); its beam shows where it lights.
     this.baseGlows = this.roomLights.glowLamps();
-    this.binder = new AnimationBinder(this.roomLights);
     this.animated = animatedEntities(world.room);
     const dark = world.room.floorPlan ? darkRooms(world.room.floorPlan, world.room.entities) : [];
     this.darkPlan = dark.includes(true);
@@ -1488,7 +1488,7 @@ export class View {
       if (item.mount?.update(object.position, frontYaw(entity), object.visible)) this.changes++;
       // The sign of a hole blinks while R-01 is within a metre of it (PLATEFORMES-1), in play.
       if (!this.editable && pitOf(entity)) {
-        const sign = object.getObjectByName(PIT_SIGN) as T.Mesh | undefined;
+        const sign = object.getObjectByName('pit-sign') as T.Mesh | undefined;
         const [px, , pz] = world.player;
         const near = Math.abs(px - entity.position[0]) < entity.size[0] / 2 + 1 && Math.abs(pz - entity.position[2]) < entity.size[2] / 2 + 1;
         const lit = !near || Math.floor(world.seconds * 4) % 2 === 0;
@@ -1968,18 +1968,26 @@ export class View {
   private animateObjects(world: World) {
     const engine = this.still ? this.previewEngine : world.animation;
     if (!engine && !this.boundEngine) return;
+    const code = visuals.loaded('animated');
+    if (!this.binder && !code) {
+      // The game has it before its first room; the Lab may show a first animation in a view opened without.
+      if (!this.binderAsked) void visuals.loadOne('animated').then(() => { this.changes++; }, () => undefined);
+      this.binderAsked = true;
+      return;
+    }
+    const binder = this.binder ??= new code!.AnimationBinder(this.roomLights);
     if (this.bindingDirty || engine !== this.boundEngine) {
-      this.binder.bind(engine, this.dynamic, this.still, world.room.entities.filter(entity => entity.slope));
+      binder.bind(engine, this.dynamic, this.still, world.room.entities.filter(entity => entity.slope));
       this.boundEngine = engine;
       this.bindingDirty = false;
       this.changes++;
       this.shadowsDirty = true;
-      this.renderer.domElement.dataset.animatedVisuals = String(this.binder.count);
+      this.renderer.domElement.dataset.animatedVisuals = String(binder.count);
     }
     if (!engine) return;
-    const { changed, shadows } = this.binder.update(this.still ? 0 : world.seconds);
+    const { changed, shadows } = binder.update(this.still ? 0 : world.seconds);
     if (changed) this.changes++;
-    if (shadows) for (const { entity, object } of this.binder.moved) if (object) this.shadowMoved(entity, object);
+    if (shadows) for (const { entity, object } of binder.moved) if (object) this.shadowMoved(entity, object);
     // Diagnostic for tests (lot AR-3): the pose of articulated models the animations hold.
     if (changed && this.dynamic.some(item => item.rig && item.posed)) this.renderer.domElement.dataset.modelParts = this.dynamic.filter(item => item.rig).map(item => `${item.entity.id}: ${item.rig!.describe()}`).join('; ');
   }
@@ -2059,7 +2067,7 @@ export class View {
 
   /** Counters of the animation binder (diagnostics). */
   get animationStats() {
-    return { visuals: this.binder.count, written: this.binder.written, skipped: this.binder.skipped };
+    return { visuals: this.binder?.count ?? 0, written: this.binder?.written ?? 0, skipped: this.binder?.skipped ?? 0 };
   }
 
   /**
@@ -2528,6 +2536,7 @@ export class View {
     this.bindingDirty = true;
     if (markedOnFloor(entity) || (!this.editable && markedEnd(entity))) {
       // A hole into the dark (lot P-3) or a checkpoint (lot P-3b): drawn on the floor, in play too.
+      const { pitMarker, checkpointMarker } = visuals.get('marks');
       const marker = pitOf(entity) ? pitMarker(entity, this.editable) : checkpointMarker(entity, this.editable);
       this.zoneResources.push(...marker.resources);
       this.dynamic.push({ entity, object: marker.object });
@@ -2566,7 +2575,7 @@ export class View {
         this.zoneResources.push(flag);
         zone.add(new T.LineSegments(flag, line));
         if (markedEnd(entity)) {
-          const marker = checkpointMarker(entity, false);
+          const marker = visuals.get('marks').checkpointMarker(entity, false);
           this.zoneResources.push(...marker.resources);
           marker.object.position.set(0, 0, 0);
           zone.add(marker.object);
@@ -3999,7 +4008,7 @@ export class View {
     }
     this.mountMaterial?.dispose();
     this.capsuleMaterials?.dispose();
-    this.binder.dispose();
+    this.binder?.dispose();
     this.roomLights.dispose();
     this.lampGlows?.dispose();
     this.editBatches?.dispose();

@@ -150,3 +150,13 @@ describe('le registre', () => {
     expect(systems.loaded('one')).toBeUndefined();
   });
 });
+
+it('ce que la vue dessine à la demande suit le niveau : animations avec leur moteur, repères au sol avec les trous, reprises et fins (OPTIM-11)', () => {
+  const zone = (mechanism: object) => ({ entities: [{ ...body('repere', mechanism), solid: false }] });
+  for (const mechanism of [{ type: 'zone', pit: true }, { type: 'zone', checkpoint: true }, { type: 'exit', mark: true }]) expect(visuals.usedBy(zone(mechanism))).toContain('marks');
+  expect(visuals.usedBy(level([]))).toEqual(expect.not.arrayContaining(['marks', 'animated']));
+  for (const room of [level(['ai']), level(['lift']), complexeRoom(), ...campaignRooms]) {
+    expect(visuals.usedBy(room).includes('animated')).toBe(families.usedBy(room).includes('animation'));
+    if (new World(structuredClone(room)).animation) expect(visuals.usedBy(room)).toContain('animated');
+  }
+});
