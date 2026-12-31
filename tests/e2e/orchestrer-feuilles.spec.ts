@@ -28,7 +28,9 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   await act.click();
   await expect(page.locator('.auto-reaction-slot [data-rx-sentence]')).toContainText('La salle rouge');
   await expect(act).toHaveAttribute('data-chosen', '');
-  await sheet.locator('[data-sheet-node="reaction:bouton-rouge/do"]').click();
+  // Deux clics rapprochés (moins de 600 ms) : un double clic à part, car sur une machine lente les attentes ci-dessus durent plus.
+  await page.waitForTimeout(700);
+  await act.dblclick();
   await expect(page.locator('.auto-reaction-slot')).toHaveAttribute('data-full', '');
   await page.locator('[data-auto-reaction-close]').click();
   // Zoom : − puis la taille réelle.

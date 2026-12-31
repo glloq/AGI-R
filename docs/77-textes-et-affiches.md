@@ -11,6 +11,7 @@ CO-1 (affiches) et CO-2 (écrans) de docs/67.
   sans, serif, mono, gras, alignement, taille, fond coloré).
 - Pièces prêtes : marquage, affiche, tableau, photo, plan, document, affiche à titre, consigne,
   panneau, post-it, écran à texte, affiches du jeu (`poster:<nom>`).
+- Un affichage sur support (`support`) est opaque et cache ce qui est derrière lui ; sans support, c'est une peinture sur sa surface.
 - Les affiches illustrées sans indice (`atlasPoster`) partagent un atlas (`SharedDecals`, pages de
   16 cases de 256 px) : une texture et un matériau par page, et les fixes sont fusionnées en un
   seul dessin (`fixedPosters`). Complexe en a 51.

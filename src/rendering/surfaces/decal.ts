@@ -24,7 +24,7 @@ const STRIP_ASPECT = ATLAS_CELLS + 0.2;
 const ATLAS_STRIP = ATLAS_SIDE - 2 * ATLAS_PAD;
 
 type Rect = readonly [number, number, number, number];
-type Page = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; used: number; /** Rows of cells taken from the bottom by the strips. */ bands: number };
+type Page = { canvas: HTMLCanvasElement; texture: CanvasTexture; material: MeshStandardMaterial; /** The same page on a holder that stands in the room, made for the first one. */ solid?: MeshStandardMaterial; used: number; /** Rows of cells taken from the bottom by the strips. */ bands: number };
 /** A row of cells given to the strips, filled line under line, and a line: long, low pictures side by side. */
 type Band = { page: Page; top: number; taken: number };
 type Line = { page: Page; x: number; y: number; high: number };
@@ -53,7 +53,7 @@ export class SharedDecals {
   private readonly cells = new Map<string, { page: Page; rect: Rect; /** Asks for its picture, while nobody has. */ start?: (() => void) | undefined }>();
 
   /** The page material and the UV rectangle of a poster's picture of aspect `aspect` (width / height). */
-  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false, later?: Later, long = ATLAS_PICTURE) {
+  acquire(key: string, aspect: number, paint: (fill: Fill) => void, transparent = false, later?: Later, long = ATLAS_PICTURE, solid = false) {
     let cell = this.cells.get(key);
     if (!cell) {
       const width = Math.round(aspect >= 1 ? long : long * aspect);
@@ -81,7 +81,12 @@ export class SharedDecals {
     }
     // The same picture on two walls: the first one seen brings it.
     if (cell.start) (later ?? (start => start()))(cell.start);
-    return { material: cell.page.material, rect: cell.rect };
+    const { page } = cell;
+    if (solid && !page.solid) {
+      page.solid = decalMaterial(page.texture, false, false, true);
+      page.solid.name = `${page.material.name}-solid`;
+    }
+    return { material: solid ? page.solid! : page.material, rect: cell.rect };
   }
 
   /** The first page with so many cells left, between its cells and its strips. */
@@ -127,8 +132,9 @@ export class SharedDecals {
 
   /** Frees the atlas with its library (KitLibrary.dispose): its pictures live as long as the view. */
   dispose() {
-    for (const { material, texture } of this.pages) {
+    for (const { material, solid, texture } of this.pages) {
       material.dispose();
+      solid?.dispose();
       texture.dispose();
     }
     this.pages.length = 0;
@@ -138,13 +144,18 @@ export class SharedDecals {
   }
 }
 
-function decalMaterial(map: Texture | undefined, glow: boolean, screen: boolean) {
+/**
+ * `solid`: a display on a holder (`support`) is an object of the room, not paint on a wall. It is drawn
+ * with the objects and written in the depth buffer: what stands behind it (another display, a shadow on
+ * the floor, a marking) never shows through. Only the cut-out corners of a paper are left out.
+ */
+function decalMaterial(map: Texture | undefined, glow: boolean, screen: boolean, solid = false) {
   return new MeshStandardMaterial({
     // A grey screen, like a real projection screen: room light barely shows on it while the
     // projector (far stronger) still reaches full white, so the revealed secret keeps its contrast.
     color: screen ? SCREEN_GREY : 0xffffff,
-    map, transparent: true, alphaTest: 0.05, depthWrite: false, roughness: 0.9,
-    polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
+    map, transparent: !solid, alphaTest: solid ? 0.5 : 0.05, depthWrite: solid, roughness: 0.9,
+    polygonOffset: !solid, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
     emissive: glow ? 0xffffff : 0x000000, emissiveMap: glow ? map ?? null : null, emissiveIntensity: glow ? 0.45 : 0,
   });
 }
@@ -156,8 +167,7 @@ type UV = readonly [number, number];
  * The solid holder of a display (lot AF-4, docs/77), in the display's own frame (front towards +Z,
  * centred in its box of `width` × `height` × `depth`), as a triangle soup: the picture on its
  * front faces (UVs in `rect`), its edges and sides sampled from the picture's corner, so that the
- * holder shares the poster's material, the atlas page and the one batch of the fixed posters. Only
- * convex shapes and outward faces: drawn without depth writes, they never hide one another.
+ * holder shares the poster's atlas page and the batch of the displays on a holder (`solid`).
  */
 function supportGeometry(support: NonNullable<Decal['support']>, width: number, height: number, depth: number, rect: Rect, back: Rect = rect, cable = HANGING_CABLE) {
   const positions: number[] = [];
@@ -194,7 +204,6 @@ function supportGeometry(support: NonNullable<Decal['support']>, width: number, 
   const D = depth / 2;
   const picture: readonly [UV, UV, UV, UV] = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
   const verso: readonly [UV, UV, UV, UV] = [[back[0], back[1]], [back[2], back[1]], [back[2], back[3]], [back[0], back[3]]];
-  // The batch draws without writing depth: hidden parts first, the picture last, so it covers them.
   if (support === 'plate') {
     // A box against its wall: the picture in front, four edges (the back is never seen).
     quad([-W, -H, D], [W, -H, D], [W, H, D], [-W, H, D], picture);
@@ -349,7 +358,7 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
     const long = extent[0] >= STRIP_ASPECT * extent[1] && !marking.support ? textResolution(marking, extent, ATLAS_PICTURE, ATLAS_STRIP) : ATLAS_PICTURE;
     return shared.acquire(key, extent[0] / extent[1], fill => {
       fill(marking.content === 'document' && marking.document ? paintDocument(marking.document, extent, ATLAS_PICTURE) : paintMarking(marking, entity.color, extent, long));
-    }, transparent, undefined, long);
+    }, transparent, undefined, long, Boolean(marking.support));
   }
   // Same picture, frame and size: same cell.
   // An image keeps how it fills the surface (lot AF-6): stretched, whole on its board, or cropped.
@@ -364,7 +373,7 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
         // Cropped, a part of the image fills the cell: its full size.
         : image), fit !== 'fill');
     }
-  }, false, artwork ? undefined : later);
+  }, false, artwork ? undefined : later, ATLAS_PICTURE, Boolean(marking.support));
 }
 
 /**
@@ -394,7 +403,7 @@ export function buildDecal(entity: Entity, imported?: (id: string) => Texture, s
     const map = ownedTexture ?? (marking.texture && imported ? imported(marking.texture) : undefined);
     // A superimposition screen (visual secret) only reflects light: glowing would add its own
     // picture everywhere and wash out what the projected photo reveals.
-    material = decalMaterial(map, Boolean(marking.clue && !marking.match), Boolean(marking.match));
+    material = decalMaterial(map, Boolean(marking.clue && !marking.match), Boolean(marking.match), Boolean(marking.support));
     material.name = `marking:${entity.id}`;
     geometry = decalGeometry(entity, marking, extent);
     resources = [geometry, material, ...(ownedTexture ? [ownedTexture] : [])];

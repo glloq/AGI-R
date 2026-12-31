@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import type { Entity } from '../src/content/room';
-import { atlasDecal, SharedDecals } from '../src/rendering/surfaces/decal';
+import { atlasDecal, buildDecal, SharedDecals } from '../src/rendering/surfaces/decal';
 import { paintMarking, textResolution, type Decal } from '../src/rendering/surfaces/marking';
 
 type Drawn = { on: object; box: [number, number, number, number] };
@@ -37,11 +37,11 @@ it('un panneau long reçoit une image à la mesure de ses lettres, un petit text
 
 it('les textes du niveau 01 : aucune image n’en recouvre une autre, et pas plus de pages que de cellules pleines', () => {
   const shared = new SharedDecals();
-  const materials = new Set<unknown>();
+  const pages = new Set<unknown>();
   let posters = 0;
   for (const entity of niveau1Room().entities) {
     const poster = atlasDecal(entity, shared, (_id, use) => use({} as CanvasImageSource));
-    if (poster) { posters++; materials.add(poster.material); }
+    if (poster) { posters++; pages.add(poster.material.map); }
   }
   expect(posters).toBeGreaterThan(80);
   const seen = new Map<object, Drawn['box'][]>();
@@ -57,8 +57,8 @@ it('les textes du niveau 01 : aucune image n’en recouvre une autre, et pas plu
       for (const [X, Y, W, H] of own.slice(index + 1)) expect(x + w + 12 <= X || X + W + 12 <= x || y + h + 12 <= Y || Y + H + 12 <= y).toBe(true);
     });
   }
-  expect(materials.size).toBe(seen.size);
-  expect(materials.size).toBeLessThanOrEqual(Math.ceil(pictures / 16));
+  expect(pages.size).toBe(seen.size);
+  expect(pages.size).toBeLessThanOrEqual(Math.ceil(pictures / 16));
 });
 
 it('planche de vue (docs/206) : chaque ligne est plus petite que celle du dessus, sans la case elles se valent', () => {
@@ -75,4 +75,22 @@ it('planche de vue (docs/206) : chaque ligne est plus petite que celle du dessus
   expect(second).toBeLessThan(first * 0.8);
   expect(third).toBeLessThan(second * 0.8);
   expect(new Set(sizes(false)).size).toBe(1);
+});
+
+it('KAKEMONO-1 : un affichage sur support cache ce qui est derrière lui, une affiche collée au mur reste une peinture', () => {
+  const shared = new SharedDecals();
+  const drawnWith = (id: string) => atlasDecal(niveau1Room().entities.find(entity => entity.id === id)!, shared, (_id, use) => use({} as CanvasImageSource))!.material;
+  const banners = ['totem-pub-1', 'totem-pub-2'].map(drawnWith);
+  for (const material of banners) expect(material).toMatchObject({ transparent: false, depthWrite: true });
+  // Same page of the atlas: one material, so one draw call for all of them.
+  expect(banners[0]).toBe(banners[1]);
+  const base = text('support', 'ACCUEIL', 0.4, 0.3);
+  for (const support of ['plate', 'tent', 'tilted', 'stand', 'rollup', 'hanging'] as const) {
+    const held = { ...base, size: [0.4, 0.8, 0.2], mechanism: { ...base.mechanism as Decal, support } } as Entity;
+    expect(atlasDecal(held, shared)!.material.depthWrite).toBe(true);
+    // A clue has a picture of its own, outside the atlas.
+    const { mesh } = buildDecal({ ...held, mechanism: { ...held.mechanism as Decal, clue: true } } as Entity);
+    expect(mesh.material).toMatchObject({ transparent: false, depthWrite: true });
+  }
+  expect(atlasDecal(base, shared)!.material).toMatchObject({ transparent: true, depthWrite: false });
 });
