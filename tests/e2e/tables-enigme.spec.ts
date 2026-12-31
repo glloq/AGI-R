@@ -187,8 +187,8 @@ test('Lab : « + Table Grafcet » sur la fiche d’une perceuse, son cycle à é
   const sheet = page.locator('[data-table-settings]');
   await expect(sheet.locator('[data-table-cycle]')).toHaveValue('part-drill');
   await expect(sheet.locator('textarea').first()).toHaveValue('Écrire le cycle de la perceuse');
-  // What it starts is its reward, as for any puzzle.
-  await expect(page.locator('[data-puzzle-reward]')).toHaveValue('perceuse');
+  // What it starts is one of its links, as for any puzzle (docs/246).
+  await expect(page.locator('[data-connection-target="perceuse"]')).toContainText('Met en marche');
   await sheet.locator('[data-mini-trial]').click();
   const window = page.locator('.mini-game-window[data-mini-game-window="table-grafcet"]'), board = window.locator('canvas[data-mini-game="table-grafcet"]');
   await solve(page, board, 'grafcet', 1, 1, false, 'part-drill');

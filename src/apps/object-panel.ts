@@ -9,7 +9,6 @@ import type { EditLight } from '../rendering/view';
 import { logicTableSheet } from './logic-table-sheet';
 import { tableSheet } from './table-sheet';
 import { miniGameSheet } from './mini-game-sheet';
-import { notesSuccess, rewardable, rewardsOf, rewardTargets, successMemory, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import { consoleFaces, faceIds, type FaceId } from '../content/console-faces';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { skirtingFields, skirtingText } from './skirting-fields';
@@ -33,7 +32,7 @@ import { logicMechanisms } from '../content/asset-kit';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { normalizeAnswer } from '../content/answers';
 import { defaultPositions, positionAt, positionsOfDetents, positionsText, type Positions } from '../content/positions';
-import { comparisonText, type Comparison } from '../content/signal-compare';
+import type { Comparison } from '../content/signal-compare';
 import { lineOfPiece } from '../content/conveyor-line';
 import { EXIT_ANSWER, EXIT_NOTE } from '../content/exit-words';
 import { asLevelEnd } from '../content/level-end';
@@ -74,6 +73,7 @@ import { planElementLabel, planElementOf, type PlanElement } from '../content/fl
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
 import { doorTabs } from './plan/door-tabs';
+import { hasPartsSection, placeNumbers } from './parts-panel';
 import { formSection } from './form-panel';
 
 type Editor = ReturnType<typeof mountSandboxEditor>;
@@ -126,7 +126,28 @@ type Artwork = (typeof ArtworkIds)[number];
  * undo step; there is no « Apply » button.
  * `openLevel`: opens « Réglages niveau » (every setting of the level, docs/33).
  */
-export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus: PlanElement, y: number) => void; planSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void; openBelt?: (line: string) => void } = {}) {
+/** The long sections of a character left open by the author, kept from one character to the next: its gestures at first. */
+const openSections = new Set<string>(['gestures']);
+/**
+ * A section of a character as a fold (docs/246): its title says how many choices are made in it.
+ * The moods' own chips stay out of it, since they rule the sections below.
+ */
+function sectionFold(key: string, section: HTMLElement): HTMLElement {
+  const title = section.querySelector(':scope > h3');
+  if (!title) return section;
+  const cards = section.querySelectorAll('.char-passage').length;
+  const made = cards || [...section.querySelectorAll('select')].filter(select => select.value).length;
+  const chips = section.querySelector<HTMLElement>(':scope > .char-sub');
+  const outside = chips ? [...section.children].slice([...section.children].indexOf(chips)) : [];
+  const inside = [...section.children].filter(node => node !== title && !outside.includes(node));
+  const fold = el('details', { className: 'settings-advanced section-fold', open: openSections.has(key) }, el('summary', {}, title.textContent!, ...(made ? [el('span', { className: 'summary-detail' }, ` · ${made}`)] : [])), ...inside as HTMLElement[]);
+  fold.dataset.sectionFold = key;
+  fold.ontoggle = () => { if (fold.open) openSections.add(key); else openSections.delete(key); };
+  section.replaceChildren(fold, ...outside);
+  return section;
+}
+
+export function mountObjectPanel(container: HTMLElement, editor: Editor, actions: { openPlan?: (focus: PlanElement, y: number) => void; planSlot?: HTMLElement; handlingSlot?: HTMLElement; openLevel?: (tab?: LevelTab) => void; arm?: (tool: 'aim' | 'spawn') => void; reading?: HTMLElement; addStation?: () => void; addPiece?: (piece: string) => void; animate?: (clip?: string) => void; editLight?: { get(): EditLight; set(mode: EditLight): void }; openLights?: () => void; openLogic?: (target: LogicOpen) => void; openBelt?: (line: string) => void } = {}) {
   let timer: ReturnType<typeof setTimeout> | undefined;
   let shown = '';
   let editingMiniGame = false;
@@ -292,9 +313,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     style.value = mechanism.style;
     style.dataset.field = 'style';
     style.onchange = () => update(entity.id, with_({ style: style.value as typeof mechanism.style }));
-    section.append(field('Type', kind), field('Luminaire', style));
+    // The models above already draw the usual lamps: its kind and the other fixtures are fine settings.
+    const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
+    (looks ? fine : section).append(field('Type', kind), field('Luminaire', style));
+    if (looks) section.append(fine);
     if (mechanism.kind === 'spot') {
-      const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
       for (const [key, spec] of [
         ['yaw', { kind: 'number', label: 'Direction', unit: '°', scale: 'degrees', min: -401, max: 401, step: 1 }],
         ['pitch', { kind: 'number', label: 'Inclinaison', unit: '°', scale: 'degrees', min: -90, max: 90, step: 1 }],
@@ -772,42 +795,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       field('Indice facultatif', hint), field('Tester une réponse', trial), verdict, ghost);
   }
 
-  /**
-   * The reward of a puzzle (lot E-8, greg answer 217): solved, it drives one object of the room
-   * (open a door, light a lamp, start or show a platform), and may note its success as a state of
-   * the level's logic, read by reactions and the « Logique » tab.
-   */
-  function rewardSection(room: Room, entity: Entity) {
-    const targets = rewardTargets(room, entity.id);
-    const current = rewardsOf(room, entity.id)[0];
-    const choice = el('select', {}, el('option', { value: '' }, 'Rien encore'), ...targets.map(target => {
-      const option = el('option', { value: target.id }, target.words);
-      option.selected = target.id === current;
-      return option;
-    }));
-    choice.dataset.puzzleReward = '';
-    choice.onchange = () => {
-      const now = editor.document;
-      if (!now) return;
-      const words = targets.find(target => target.id === choice.value)?.words;
-      if (editor.commit(withReward(now, entity.id, choice.value || undefined), entity.id)) editor.report(words ? `Récompense : ${words[0]!.toLowerCase()}${words.slice(1)} (Ctrl+Z pour revenir).` : 'Récompense retirée (Ctrl+Z pour revenir).');
-    };
-    const note = el('input', { type: 'checkbox', checked: notesSuccess(room, entity.id) });
-    note.dataset.puzzleSuccess = '';
-    note.onchange = () => {
-      const now = editor.document;
-      if (now && editor.commit(withSuccessNote(now, entity.id, note.checked), entity.id)) {
-        editor.report(note.checked ? `État « Réussi : ${entity.label} » ajouté à la Logique (Ctrl+Z pour revenir).` : 'État de réussite retiré.');
-      }
-    };
-    const section = el('section', { className: 'puzzle-reward' }, el('h3', {}, 'Récompense'),
-      el('p', { className: 'hint' }, 'Une fois réussie, l’énigme agit sur :'),
-      field('Récompense', choice),
-      el('label', { className: 'settings-check' }, note, 'Noter la réussite dans la Logique (un état vrai, lisible par les réactions)'));
-    section.dataset.puzzleRewardMemory = successMemory(entity.id);
-    return section;
-  }
-
   /** The lever detent being edited, by lever (kept while the panel is drawn again). */
   const chosenDetent = new Map<string, number>();
   async function stepSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'crank' | 'lever' }>) {
@@ -1076,48 +1063,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   const withMechanism = <T extends Mechanism>(entity: Entity, patch: Partial<T>) =>
     update(entity.id, item => ({ ...item, mechanism: { ...(item.mechanism as T), ...patch } }) as Entity);
   /** What drives an entity's input, in words (links of the room). */
-  const drivenBy = (entity: Entity, lead = 'S’ouvre quand', none = 'Rien ne l’ouvre encore : reliez un interrupteur, une plaque ou un terminal dans « Liens » ci-dessous.', active = true) => {
-    const room = editor.document;
-    const sources = room?.links.filter(link => link.to === entity.id && link.input === 'in').map(link => room.entities.find(item => item.id === link.from)?.label ?? link.from) ?? [];
-    if (sources.length) return `${lead} : ${sources.join(' ou ')}${active ? ' est actif' : ''}.`;
-    // A reaction of « Orchestrer » drives it as well as a wire (docs/219).
-    const told = (room?.reactions ?? []).filter(item => commandedInputs([item]).has(`${entity.id}/in`)).map(item => `« ${item.label} »`);
-    return told.length ? `Commande : réaction ${told.join(', ')}.` : none;
-  };
   /** A landing door is opened by its lift, not by a link: said in its place. */
-  const liftOf = (entity: Entity) => {
+  const liftLine = (entity: Entity) => {
     const lift = landingLift(editor.document?.entities ?? [], entity.id);
-    return lift ? `« ${lift.label} » l’ouvre à l’arrêt de la cabine.` : undefined;
+    return lift ? [el('p', { className: 'hint' }, `« ${lift.label} » l’ouvre à l’arrêt de la cabine.`)] : [];
   };
-  /**
-   * The useful line of the wiring in the card itself (docs/34 § 5.4, INS-6): what drives a light,
-   * a lift, a controlled projector or filter, or what an angle-driven part follows. Doors and
-   * exits say it in their own section.
-   */
-  function drivenLine(entity: Entity, mechanism: Mechanism) {
-    const steps = 'Rien ne la commande encore : reliez un levier ou une manivelle dans « Liens » ci-dessous.';
-    const wire = 'Rien ne le commande encore : reliez une commande dans « Liens » ci-dessous.';
-    const source = editor.document?.links.find(link => link.to === entity.id && link.input === 'in');
-    const sourceEntity = source ? editor.document?.entities.find(item => item.id === source.from) : undefined;
-    const line = mechanism.type === 'light' ? drivenBy(entity, 'S’allume quand', 'Aucune commande : elle suit « Allumée au départ ».')
-      : mechanism.type === 'clerk' ? drivenBy(entity, 'Dossier en règle quand', 'Dossier toujours en règle : reliez une commande vers lui dans « Liens » pour poser une condition.')
-      : mechanism.type === 'z-pet' ? drivenBy(entity, 'Peut être réveillé quand', 'Toujours éveillable : reliez une commande vers lui dans « Liens » ; tant qu’elle est inactive, il dort sans un bruit.')
-      : mechanism.type === 'lamp' ? drivenBy(entity, 'S’allume quand', wire)
-        : mechanism.type === 'elevator' && mechanism.mode === 'signal' ? drivenBy(entity, 'Monte quand', wire)
-          : mechanism.type === 'projector' && mechanism.controlled ? drivenBy(entity, 'S’allume quand', wire)
-            : mechanism.type === 'optical-filter' && mechanism.controlled ? drivenBy(entity, 'Se met en place quand', wire)
-              : mechanism.type === 'compare' ? (sourceEntity
-                ? `Actif quand « ${sourceEntity.label} » ${comparisonText(mechanism as Comparison, ['lever', 'crank', 'selector', 'step-button'].includes(sourceEntity.mechanism?.type ?? ''))}.`
-                : 'Rien à comparer encore : reliez un levier, une manivelle ou une somme dans « Liens » ci-dessous.')
-                : mechanism.type === 'slider' ? drivenBy(entity, 'Coulisse selon le cran de', steps, false)
-                  : mechanism.type === 'aperture' ? drivenBy(entity, 'S’ouvre selon le cran de', steps, false)
-                    : ['mirror', 'lens', 'splitter', 'prism', 'gear'].includes(mechanism.type) ? drivenBy(entity, 'Tourne selon le cran de', steps, false) : undefined;
-    if (!line) return undefined;
-    const element = el('p', { className: 'hint driven-line' }, line);
-    element.dataset.drivenLine = '';
-    return element;
-  }
-
   /** Direction and distance of a travel vector (door, slider): applies at once. */
   function travelField(label: string, travel: readonly number[], fallback: number, change: (travel: [number, number, number]) => void) {
     const current = readTravel(travel);
@@ -1526,7 +1476,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (auto) auto.title = 'Décochée : la porte attend un signal, à relier dans « Liens »';
     // What opens it, said on its leaf: the plan rewrites the leaf's motion, so the generic « Porte »
     // sheet (whose changes the next edit of the plan would undo) is not shown for it.
-    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? [el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity))] : [];
+    const driven = entity.mechanism?.type === 'door' && entity.id === `plan-door-${door.id}` ? liftLine(entity) : [];
     // AC-3b (docs/93): the door drawn part-way open in the view, both leaves, the document unchanged.
     const leaves = room.entities.filter(item => item.id === `plan-door-${door.id}` || item.id === `plan-leaf-${door.id}`).map(item => item.id);
     const trial = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: '0' });
@@ -1601,7 +1551,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Porte'), field('Mouvement', motion),
       ...(mechanism.swing ? [side('Gonds', 'hinge'), side('S’ouvre vers', 'toward')]
         : travelField('Ouverture', mechanism.travel, entity.size[1], travel => withMechanism<typeof mechanism>(entity, { travel }))),
-      el('p', { className: 'hint' }, liftOf(entity) ?? drivenBy(entity)));
+      ...liftLine(entity));
   }
   function exitSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'exit' }>) {
     const toPoint = el('button', { type: 'button', title: 'Son objet 3D disparaît ; R-01 finit le niveau en passant dessus, sans E' }, 'En faire un point invisible');
@@ -1617,7 +1567,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     mark.dataset.exitMark = '';
     return el('section', {}, el('h3', {}, 'Fin du niveau'),
       checkbox('Verrouillée au départ (un signal la déverrouille)', mechanism.locked, locked => withMechanism<typeof mechanism>(entity, { locked })),
-      ...(mechanism.locked ? [el('p', { className: 'hint' }, drivenBy(entity, 'Se déverrouille quand', 'Rien ne la déverrouille encore : reliez une commande dans « Liens » ci-dessous.'))] : []),
       ...(isLevelEnd(entity) ? [mark] : []),
       words('note', 'Phrase à la fin du niveau', EXIT_NOTE), words('answer', 'Mot en grand (la solution pour la suite)', EXIT_ANSWER),
       el('p', { className: 'hint' }, isLevelEnd(entity) ? `${mechanism.mark ? 'Une cible verte se voit au sol' : 'Point invisible en jeu'} : l’écran de fin s’affiche quand R-01 passe dessus. Agrandissez-le pour barrer tout un passage.`
@@ -1647,7 +1596,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   function switchSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'switch' }>) {
     return el('section', {}, el('h3', {}, 'Interrupteur'),
       checkbox('Allumé au départ', mechanism.initial, initial => withMechanism<typeof mechanism>(entity, { initial })),
-      el('p', { className: 'hint' }, 'E le bascule. Sa sortie commande ce qui lui est relié (« Liens »).'));
+      el('p', { className: 'hint' }, 'E le bascule.'));
   }
   function timedSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'timed-button' }>) {
     return el('section', {}, el('h3', {}, 'Bouton temporisé'),
@@ -1683,14 +1632,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     return el('section', {}, el('h3', {}, 'Socle'), field('Objet attendu', select),
       el('p', { className: 'hint' }, 'Actif tant que l’objet attendu y est posé (E avec l’objet en main).'));
   }
+  /** « Réglages de la poussée », unfolded or not, kept from one block to the next. */
+  let pushOpen = false;
   function pushBlockSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'push-block' }>) {
-    return el('section', {}, el('h3', {}, 'Bloc à pousser'),
-      rangeField('Poids', 1, 100, 1, mechanism.weight, value => `${value}`, weight => withMechanism<typeof mechanism>(entity, { weight })),
+    // Under « Porter, traîner, pousser », which already says that R-01 moves it: only the fine settings, folded.
+    const fold = el('details', { className: 'push-more settings-advanced' }, el('summary', {}, 'Réglages de la poussée'),
+      rangeField('Poids sur une plaque', 1, 100, 1, mechanism.weight, value => `${value}`, weight => withMechanism<typeof mechanism>(entity, { weight })),
       // v39 (ADR 0086): one press of E, 2 to 10 cm; 5 cm (the default) is not written.
-      rangeField('Pas de E', PUSH_STEP_RANGE[0] * 100, PUSH_STEP_RANGE[1] * 100, 1, Math.round(PushBlocks.step(entity) * 100), value => `${value} cm`,
+      rangeField('Pas de la touche E', PUSH_STEP_RANGE[0] * 100, PUSH_STEP_RANGE[1] * 100, 1, Math.round(PushBlocks.step(entity) * 100), value => `${value} cm`,
         centimetres => withMechanism<typeof mechanism>(entity, { step: centimetres / 100 === PUSH_STEP ? undefined : centimetres / 100 })),
-      el('p', { className: 'hint' }, `Le robot le pousse en roulant contre lui (au plus ${PUSH_SPEED} m/s) ; E le pousse d’un pas. Il tombe des rebords, emporte ce qui est posé dessus et pèse sur les plaques de poids.`),
+      el('p', { className: 'hint' }, `R-01 le pousse à ${String(PUSH_SPEED).replace('.', ',')} m/s au plus, E d’un pas. Il tombe des rebords et emporte ce qui est posé dessus.`),
       pushPhysicsLink());
+    fold.open = pushOpen;
+    fold.ontoggle = () => { pushOpen = fold.open; };
+    fold.dataset.pushMore = '';
+    return fold;
   }
   /**
    * The rest of how the block moves (mass, resistance, inertia, slide on ramps) is set in
@@ -1698,7 +1654,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * so the block is set from one place (finalisation, docs/103).
    */
   function pushPhysicsLink() {
-    const link = el('button', { type: 'button', className: 'push-physics-link', title: 'Ouvre « Physique et collisions › Propriétés physiques » : masse, résistance, inertie, glissade sur les rampes' }, 'Masse, inertie et glissade ›');
+    const link = el('button', { type: 'button', className: 'push-physics-link', title: 'Ouvre « Physique et collisions › Propriétés physiques » : masse, résistance, inertie, glissade sur les rampes' }, 'Inertie et glissade ›');
     link.onclick = () => {
       const form = link.closest('form') ?? document;
       const config = form.querySelector<HTMLDetailsElement>('[data-mesh-config]');
@@ -2136,8 +2092,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const axisField = mechanismField(entity, mechanism, 'axis', mechanismFields.selector.axis);
     return el('section', {}, el('h3', {}, 'Sélecteur rotatif'),
       el('p', { className: 'hint' }, `E ouvre ses ${mechanism.labels.length} positions ; il envoie le numéro de la position choisie.`),
-      ...(axisField ? [axisField] : []),
-      namesField(entity, mechanism.labels, labels => withMechanism<typeof mechanism>(entity, { labels }), 2));
+      el('h4', {}, 'Positions'),
+      namesField(entity, mechanism.labels, labels => withMechanism<typeof mechanism>(entity, { labels }), 2),
+      ...(axisField ? [axisField] : []));
   }
   /** Step button (v18): each press goes to the next step, back to 1 after the last. */
   function stepButtonSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'step-button' }>) {
@@ -2210,10 +2167,11 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // The light views (LUMIERE-PIECE) are mostly chips: a pressed button does not hold its panel.
     // Nor does a fold just opened (TRAJETS-1): a point then dragged in the view shows its figures.
     const pressed = (key.startsWith('light:') && document.activeElement instanceof HTMLButtonElement) || document.activeElement?.tagName === 'SUMMARY';
-    const using = !pressed && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)) || Boolean(actions.planSlot?.contains(document.activeElement)));
+    const using = !pressed && (container.contains(document.activeElement) || Boolean(reading?.contains(document.activeElement)) || Boolean(actions.planSlot?.contains(document.activeElement)) || Boolean(actions.handlingSlot?.contains(document.activeElement)));
     if (!force && using && shown.split('|')[0] === key.split('|')[0]) return;
     const previous = shown;
     shown = key;
+    if (entity?.mechanism?.type !== 'push-block') actions.handlingSlot?.replaceChildren();
     if (!room) {
       container.replaceChildren();
       reading?.replaceChildren();
@@ -2277,7 +2235,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const form = formSection(entity, update, room, editRoom, actions.animate ? clip => actions.animate!(clip) : undefined, actions.openBelt);
       // A door of the plan, whichever of its parts was clicked: its settings first (greg 2026-12-17).
       const planDoor = planDoorSection(room, entity);
-      const top = [planElement, form].filter(node => node !== undefined);
+      // A machine of a line, a zone: one sheet, what it does then its numbers then its plugs (docs/246).
+      const parts = form && hasPartsSection(entity) ? form : undefined;
+      const top = [planElement, parts ? undefined : form].filter(node => node !== undefined);
       if (actions.planSlot) actions.planSlot.replaceChildren(...top);
       else body.append(...top);
       if (planDoor) body.append(planDoor);
@@ -2298,13 +2258,23 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       else if (mechanism?.type === 'switch') section = switchSection(entity, mechanism);
       else if (mechanism?.type === 'timed-button') section = timedSection(entity, mechanism);
       else if (mechanism?.type === 'socket') section = socketSection(entity, mechanism);
-      else if (mechanism?.type === 'push-block') section = pushBlockSection(entity, mechanism);
+      else if (mechanism?.type === 'push-block') {
+        const pushed = pushBlockSection(entity, mechanism);
+        if (actions.handlingSlot) actions.handlingSlot.replaceChildren(pushed);
+        else section = pushed;
+      }
       else if (mechanism?.type === 'weight-plate') section = weightPlateSection(entity, mechanism);
       else if (mechanism?.type === 'security-camera') section = cameraSection(entity, mechanism);
       // AMBIANCES-1: an ambience point (a continuous sound, nothing to see) is no announcement.
       else if (mechanism?.type === 'speaker' && isAmbiencePoint(entity)) section = ambienceSection(entity);
       else if (mechanism) section = genericSection(entity, mechanism);
-      if (section) body.append(section);
+      if (parts) {
+        body.append(parts);
+        if (section) {
+          section.querySelector('h3')?.remove();
+          placeNumbers(parts, section);
+        }
+      } else if (section) body.append(section);
       // The whole sheet of a character, its moves and what the level does with it (docs/238).
       if (actions.openLogic && characterOf(entity)) {
         const go = el('button', { type: 'button', className: 'link-button', title: 'Son caractère, ses humeurs et tous ses mouvements' }, 'Ses mouvements dans Personnages ›');
@@ -2317,20 +2287,19 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const minds = companionLine(entity, actions.openLogic && (() => actions.openLogic!({ at: 'character', entity: entity.id, part: 'nature' })));
       if (minds) body.append(minds);
       const mode = characterOf(entity) && pickedMode(room, entity);
-      if (characterOf(entity)) body.append(modesSection(entity, room, { edit: change => { editRoom(change); void render(true); }, redraw: () => void render(true), openLogic: actions.openLogic }));
+      if (characterOf(entity)) body.append(sectionFold('modes', modesSection(entity, room, { edit: change => { editRoom(change); void render(true); }, redraw: () => void render(true), openLogic: actions.openLogic })));
       // Everything that plays its animations, for « Personnages » to come straight to.
       const plays = el('div', {});
       plays.dataset.characterPlays = entity.id;
       if (characterOf(entity)) body.append(plays);
       const gestures = puppetGesturesSection(entity, room, change => { editRoom(change); void render(true); }, actions.openLogic ? clip => actions.openLogic!({ at: 'character', entity: entity.id, clip }) : undefined, mode);
-      if (gestures) (characterOf(entity) ? plays : body).append(gestures);
+      if (gestures) (characterOf(entity) ? plays : body).append(sectionFold('gestures', gestures));
       // What it plays along its way and as it behaves (docs/238); the animations themselves are made in « Personnages ».
       if (characterOf(entity)) {
         const moments = { edit: (change: (room: Room) => Room) => { editRoom(change); void render(true); }, open: (clip: string) => actions.openLogic?.({ at: 'character', entity: entity.id, clip }) };
-        for (const part of [routeMomentsSection(entity, room, moments), behaviourMomentsSection(entity, room, moments, mode)]) if (part) plays.append(part);
-        if (actions.openLogic) plays.append(playsSection(entity, room, { ...moments, redraw: () => void render(true), openLogic: actions.openLogic }));
+        for (const part of [routeMomentsSection(entity, room, moments), behaviourMomentsSection(entity, room, moments, mode)]) if (part) plays.append(sectionFold('moments', part));
+        if (actions.openLogic) plays.append(sectionFold('triggers', playsSection(entity, room, { ...moments, redraw: () => void render(true), openLogic: actions.openLogic })));
       }
-      if (rewardable(entity)) body.append(rewardSection(room, entity));
       // A screen of the kit (lot Z-2): ZIA may show her face on it.
       if (isZiaScreenModel(entity.model) || isProjector(entity.model)) body.append(await screenSection(entity));
       if (isProjector(entity.model) && (entity.screen || entity.zia)) body.append(projectorSection(entity, {
@@ -2338,8 +2307,6 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         range: rangeField, field, checkbox,
       }));
       if (mechanism && logicMechanisms.includes(mechanism.type)) body.append(backstageSection(entity));
-      const driven = mechanism ? drivenLine(entity, mechanism) : undefined;
-      if (driven) (section ?? body).append(driven);
       // Moved parts: their positions by step received (docs/35).
       if (mechanism && ['mirror', 'lens', 'splitter', 'prism', 'aperture', 'slider', 'gear'].includes(mechanism.type)) body.append(positionsSection(entity, mechanism, 'positions'));
       if (mechanism?.type === 'mirror' && mechanism.gimbal) body.append(positionsSection(entity, mechanism, 'tiltPositions'));

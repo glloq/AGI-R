@@ -276,11 +276,10 @@ test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) =
     return stable;
   }, { intervals: [700], timeout: 15_000 }).toBe(true);
   const [x, y] = previous.split(',').map(Number) as [number, number];
-  // A lamp emits nothing: the tool refuses to start from it.
-  await page.getByRole('button', { name: 'Relier dans la vue' }).click();
-  await expect(panel.locator('[data-edit-message]')).toContainText('émet un signal');
+  // A lamp emits nothing: it is not offered to command another object (docs/246).
+  await expect(page.locator('[data-tool-link]')).toBeHidden();
   await selectEntity(page, 'receiver');
-  await page.getByRole('button', { name: 'Relier dans la vue' }).click();
+  await page.locator('[data-tool-link]').click();
   await expect(canvas).toHaveAttribute('data-studio-tool', 'link');
   await page.mouse.click(x, y);
   await expect(panel.locator('[data-edit-message]')).toContainText('Relié');
@@ -1333,7 +1332,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   // The reading view (E) is folded until the author asks for one.
   const reading = page.locator('[data-reading-fields]');
   await expect(reading).toBeHidden();
-  await page.locator('[data-reading-group] > summary').click();
+  await page.locator('[data-add-extra="reading-group"]').click();
   await reading.getByLabel('Texte').fill('Réponse au dos du terminal : huit.');
   await reading.getByLabel('Texte').blur();
   await expect.poll(async () => (await downloadRoom(page)).entities.find((item: { id: string }) => item.id === 'terminal').inspect).toBeTruthy();
@@ -1404,9 +1403,10 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(material.getByLabel('Rugosité')).toBeVisible();
   await expect(material.getByLabel('Émission')).toBeVisible();
   // A wall block has nothing to set in « Fonctionnement »: not shown. Its reading view (E) is
-  // offered folded (only floor-plan structure and lights have none).
+  // offered by « Ajouter » (only floor-plan structure and lights have none).
   await expect(right.locator('[data-interactions]')).toBeHidden();
-  await expect(right.locator('[data-reading-group]')).not.toHaveAttribute('open', '');
+  await expect(right.locator('[data-reading-group]')).toBeHidden();
+  await expect(right.locator('[data-add-extra="reading-group"]')).toBeVisible();
   await expect(right.locator('[data-entity-kind]')).toHaveText('Bloc à matériau');
   await expect(signals).toBeHidden();
   // A kit crate (added from the catalogue): colour only, and why.
@@ -1805,8 +1805,8 @@ test('fiches : terminal (réponses en liste, test de réponse), crans du levier 
   await page.locator(hooks.editer).click();
   const settings = page.locator('[data-object-settings]');
   await selectEntity(page, 'terminal');
-  // Its reading view (E) is offered, folded (it is filled after the selection).
-  await expect(page.locator('[data-reading-group]')).toBeVisible();
+  // Its reading view (E) is offered by « Ajouter » (it is filled after the selection).
+  await expect(page.locator('[data-add-extra="reading-group"]')).toBeVisible();
   // A trial uses the game's rule: case and surrounding spaces do not matter.
   const trial = settings.getByLabel('Tester une réponse');
   await trial.fill('  HUIT ');
@@ -1834,7 +1834,7 @@ test('fiches : terminal (réponses en liste, test de réponse), crans du levier 
   // A mechanism without settings says what it does.
   await selectEntity(page, 'crank-lamp');
   // Wired: the line says what lights it, not « when its input is active » (INSPECTEUR-11).
-  await expect(settings).toContainText('S’allume quand : Manivelle au cran 4 est actif.');
+  await expect(page.locator('[data-connection-input="in"]')).toContainText('S’allume quand Manivelle au cran 4 est actif');
   await expect(settings).not.toContainText('S’allume quand son entrée est active.');
   const room = await downloadRoom(page);
   const byId = (id: string) => room.entities.find((entity: { id: string }) => entity.id === id).mechanism;
@@ -1880,13 +1880,13 @@ test('connexions dans les fiches (INS-6)', async ({ page }) => {
   await openTestRoom(page, fixtureRoom('salles/focus'));
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.editer).click();
-  const settings = page.locator('[data-object-settings]');
   // The card says what drives the part, by name.
   await selectEntity(page, 'crank-lamp');
-  await expect(settings.locator('[data-driven-line]')).toContainText('S’allume quand :');
+  const driven = page.locator('[data-connection-input="in"]');
+  await expect(driven).toContainText('S’allume quand ');
   // A comparator says, in words, which step of which control makes it active (docs/35).
   await selectEntity(page, 'lever-threshold');
-  await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Levier à trois crans » est au cran 3.');
+  await expect(driven).toContainText('Actif quand Levier à trois crans est au cran 3');
   // Links carry no ratio any more: the parts' positions do that.
   await expect(page.locator('[data-connections] .link-factor')).toHaveCount(0);
 });
@@ -1903,11 +1903,11 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   await settings.getByLabel('Actif quand le nombre reçu est').selectOption('at-least');
   await settings.getByLabel('Nombre', { exact: true }).fill('5');
   await settings.getByLabel('Nombre', { exact: true }).blur();
-  await expect(settings.locator('[data-driven-line]')).toHaveText('Actif quand « Manivelle à huit crans » est au cran 5 ou plus.');
+  await expect(connections.locator('[data-connection-input="in"]')).toContainText('Actif quand Manivelle à huit crans est au cran 5 ou plus');
   // A yes/no input follows a lever « at step… »: a comparator is added in between.
   await selectEntity(page, 'lever-lamp');
   await connections.getByRole('button', { name: /^Déconnecter/ }).click();
-  await connections.getByLabel(/commandée par/).selectOption('step:lever');
+  await connections.locator('[data-connection-source="in"]').selectOption('step:lever');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-edit-selection', /^compare/);
   await settings.getByLabel('Nombre', { exact: true }).fill('2');
   await settings.getByLabel('Nombre', { exact: true }).blur();
@@ -1932,7 +1932,7 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
   await selectEntity(page, 'lens-convergent-1-lens');
   const positions = settings.locator('[data-positions="positions"]');
   await expect(positions).toContainText('Selon le cran de « Levier de la lentille » (2 crans)');
-  await expect(settings.locator('[data-driven-line]')).toHaveText('Tourne selon le cran de : Levier de la lentille.');
+  await expect(connections.locator('[data-connection-input="in"]')).toContainText('Tourne selon le cran de Levier de la lentille');
   await positions.getByRole('radio', { name: 'Une valeur par cran' }).check();
   await expect(positions.getByLabel('Cran 2 (°)')).toHaveValue('0');
   await positions.getByLabel('Cran 2 (°)').fill('10');

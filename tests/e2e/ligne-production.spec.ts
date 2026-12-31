@@ -45,6 +45,8 @@ test('Options et branchements : une armoire, un point relié à une borne en un 
   ] }, { atelier: 'construire' });
   await selectEntity(page, 'presse');
   const options = page.locator('[data-panel="right"] [data-fittings="presse"]');
+  // The plugs of a machine wait in a fold, kept open from one machine to the next (docs/246).
+  await options.locator(':scope > summary').click();
   await options.locator('[data-fitting="cabinet"]').check();
   await expect(options.locator('[data-fitting-side="cabinet"]')).toHaveValue('back');
   // Its cabinet opens: a door, its latch and the main breaker, then a fuse to find; all of it goes with the box unticked.
@@ -126,6 +128,7 @@ test('Une ligne en quelques clics : chaque machine choisie dans Outils se range 
   await selectEntity(page, 'tapis');
   // A belt may have a motor, with its points.
   const motor = page.locator('[data-panel="right"] [data-fittings="tapis"] [data-fitting="power"]');
+  await page.locator('[data-panel="right"] [data-fittings="tapis"] > summary').click();
   await motor.check();
   await expect(motor).toBeChecked();
   // No source in this room: a post by it, and its cable, in one click.

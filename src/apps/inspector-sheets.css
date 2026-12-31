@@ -53,10 +53,21 @@
 .camera-diagram .camera-handle { cursor: grab; }
 .camera-diagram-title { margin: 6px 0 0; font-size: 12px; }
 .camera-caption { margin: 0; font-size: 11px; opacity: 0.85; }
-/* « Créer et relier » (LIENS-4): what the chosen control may command, made in one click. */
-.connection-create { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; }
-.connection-create span { flex: 1 0 100%; font-size: .85rem; color: var(--muted); }
-.connection-create button { padding: 3px 8px; font-size: .85rem; }
+/* « Liens » (docs/246): what it commands, the list to add one, the way to show it in the view. */
+.connection-add { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.connection-add select { min-width: 0; }
+/* LIENS-4: what the chosen control may command, made in one click. */
+.connection-create { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.connection-create span { font-size: .8rem; color: var(--muted); }
+.connection-create button { padding: 2px 6px; font-size: .8rem; }
+.connection-row > label { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: center; gap: 8px; }
+.connection-row > .hint { grid-column: 1 / -1; margin: 0; }
+/* What few objects have: one line, then a fold (docs/246). */
+.sandbox-editor details[data-empty] { display: none; }
+.inspector-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 4px; padding: 7px 0 5px; border-top: 1px solid var(--line); }
+.inspector-extras[hidden] { display: none; }
+.inspector-extras span { flex: 1 0 100%; color: var(--muted); font-size: .8rem; }
+.inspector-extras button { padding: 2px 8px; border: 1px dashed #4f6f86; background: none; color: var(--accent); font-size: .8rem; }
 
 /* Construire allégé (docs/139). Un volet fermé = une ligne ; une case à cocher sur la ligne de son texte ;
    les champs de texte et de nombre habillés comme les listes. */
@@ -77,7 +88,7 @@
 .sandbox-editor .settings-body > section > label:has(> input[type="number"]:only-child) { grid-template-columns: minmax(0, 1fr) 84px; }
 .sandbox-editor label:has(> input[type="color"] + .level-palette-swatches) { grid-template-columns: max-content 1fr; align-items: center; gap: 4px 8px; }
 .sandbox-editor label > input[type="color"] + .level-palette-swatches { grid-column: 1 / -1; }
-.sandbox-editor :is([data-links] [data-tool-link], .settings-body > section > button, [data-decal-fit-object], .platform-point-add) { min-height: 28px; padding: 3px 10px; font-size: 13px; }
+.sandbox-editor :is([data-tool-link], .settings-body > section > button, [data-decal-fit-object], .platform-point-add) { min-height: 28px; padding: 3px 10px; font-size: 13px; }
 .form-settings .form-param:not(.form-size) { grid-template-columns: 7rem minmax(0, 1fr) 3.4rem !important; }
 .form-settings .form-size { grid-template-columns: 6.6rem minmax(0, 1fr) 4.4rem !important; margin: 3px 0; }
 .form-settings .form-size small { color: var(--muted); }
@@ -156,3 +167,7 @@
 .insert-value { width: auto; max-width: 8.5rem; justify-self: start; }
 .insert-value[hidden] { display: none; }
 .term-field + .insert-value { display: block; grid-column: 2; }
+/* A fold inside a fold is titled smaller than its parent (docs/246). */
+.sandbox-editor :is(details.fittings, details[data-spare-output]) > summary { font-weight: 400; font-size: .88rem; }
+.connection-add { margin-top: 6px; }
+.connection-add select { font-size: .85rem; }

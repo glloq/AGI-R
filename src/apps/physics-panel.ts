@@ -86,7 +86,7 @@ export function physicsSection(entities: readonly Entity[], apply: Apply): HTMLE
       number('inertia', 'Inertie', physics.inertia, 0, '', isBlock),
       check('gravity', 'Gravité (bascule et chute progressive)', physics.gravity === true, on => (on ? true : undefined), isBlock),
       check('slide', 'Glissement sur les pentes', physics.slide === true, on => (on ? true : undefined), isBlock),
-      hint('Le poids logique (plaques de poids) et le pas de E restent dans « Fonctionnement ».')));
+      hint('Le poids sur une plaque et le pas de la touche E sont dans « Porter, traîner, pousser ».')));
   }
   if (settings.moving) nodes.push(hint(settings.moving === 'elevator'
     ? 'Support mobile : sa course et sa vitesse se règlent dans « Fonctionnement » (ascenseur). Ici, seulement sa surface.'

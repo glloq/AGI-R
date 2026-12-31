@@ -32,6 +32,8 @@ type RoomEdit = (change: (room: Room) => Room, select?: string) => void;
 let way: Way = 'high';
 /** The points a machine seldom has, shown or not, kept from one machine to the next. */
 let othersOpen = false;
+/** The section itself, folded at first: a machine works without a tube. */
+let plugsOpen = false;
 /** What the last change did, on which object: the section is made again after each, and says it still. */
 let said: { readonly id: string; readonly text: string } | undefined;
 
@@ -41,7 +43,12 @@ let said: { readonly id: string; readonly text: string } | undefined;
  * One click lays the tube, one takes it off, each in one step of undo.
  */
 export function fittingsSection(entity: Entity, room: Room, edit: RoomEdit): HTMLElement {
-  const box = el('div', { className: 'platform-group fittings' }, el('span', { className: 'platform-label' }, fixedPorts(entity.model ?? '').length ? 'Branchements' : 'Options et branchements'));
+  const own = plugCount(room, [entity.id]);
+  // A post, a printer: its plugs are all there is to set, never folded.
+  const always = fixedPorts(entity.model ?? '').length > 0;
+  const box = el('details', { className: 'platform-group fittings', open: always || plugsOpen }, el('summary', {}, always ? 'Branchements' : 'Options et branchements',
+    ...(own.points ? [el('span', { className: 'summary-detail' }, ` · ${own.plugged} sur ${own.points}`)] : [])));
+  if (!always) box.ontoggle = () => { plugsOpen = box.open; };
   box.dataset.fittings = entity.id;
   const status = el('p', { className: 'hint' }, said?.id === entity.id ? said.text : '');
   status.setAttribute('role', 'status');

@@ -57,6 +57,14 @@ export function usualMass(entity: Entity): number {
   return Math.max(PHYSICS_RANGES.mass[0], Math.min(PHYSICS_RANGES.mass[1], tidy(volume * density)));
 }
 
+/** What already moves it (a rail, a trajectory, an animation): R-01 has no say in it, the choice is not even shown. */
+export function movedOtherwise(entity: Entity, room?: Pick<Room, 'animations' | 'reactions'>): string | undefined {
+  if (entity.mount !== undefined) return 'Il est porté par un chariot de rail.';
+  if (entity.route || entity.trap || entity.spring || entity.slime) return 'Il bouge déjà par lui-même.';
+  if (handlingOf(entity) === 'fixed' && physicsMode(entity, room) === 'kinematic' && !optical(entity)) return 'Une animation le déplace déjà.';
+  return undefined;
+}
+
 /**
  * Why R-01 cannot do each thing with the object: nothing, it can. `undefined`: the question does
  * not arise (the shell of the level, a machine, a display).
@@ -68,9 +76,8 @@ export function handlingRefusals(entity: Entity, room?: Pick<Room, 'animations' 
   if (entity.model && !entity.mechanism && !kitAssetFits(entity.model)) return undefined;
   const all = (why: string) => ({ push: why, drag: why, carry: why });
   if (entity.mesh?.lock) return all('Son LOD est verrouillé (Physique et collisions).');
-  if (entity.mount !== undefined) return all('Il est porté par un chariot de rail.');
-  if (entity.route || entity.trap || entity.spring || entity.slime) return all('Il bouge déjà par lui-même.');
-  if (handlingOf(entity) === 'fixed' && physicsMode(entity, room) === 'kinematic' && !lens) return all('Une animation le déplace déjà.');
+  const moved = movedOtherwise(entity, room);
+  if (moved) return all(moved);
   const largest = Math.max(...entity.size);
   const hands = `Trop grand pour les mains : ${CARRY_MAX.width * 100} cm de large et ${CARRY_MAX.height * 100} cm de haut au plus.`;
   if (lens) {

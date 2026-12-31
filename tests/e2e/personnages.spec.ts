@@ -300,6 +300,7 @@ test('Personnages : la conduite de R-01 se règle pour toutes ses formes ou pour
   await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   await page.locator('[data-character="@robot"]').click();
   const drive = page.locator('[data-robot-group="drive"]:visible'), speed = drive.locator('[data-robot-drive="speed"]');
+  await drive.locator(':scope > summary').click();
   await expect(speed).toHaveValue('1');
   await expect(drive).toContainText('1,3 m/s');
   await drive.locator('[data-robot-drive="push"]').fill('2');

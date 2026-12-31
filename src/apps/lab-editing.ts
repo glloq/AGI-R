@@ -307,6 +307,8 @@ export function mountLabEditing(lab: LabEditingHost) {
           await new Promise(requestAnimationFrame);
           const lines = host.querySelector(`[data-object-settings] [data-character-${target.part}="${CSS.escape(target.entity)}"]`);
           if (!lines) continue;
+          // Folded at first (docs/246): what the author came for is open.
+          for (const fold of lines.querySelectorAll<HTMLDetailsElement>('details[data-section-fold]')) fold.open = true;
           lines.scrollIntoView({ block: 'start' });
           break;
         }
@@ -440,7 +442,7 @@ export function mountLabEditing(lab: LabEditingHost) {
         openTool('rooms');
         editor.showInRooms(focus, y);
       }
-    }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
+    }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, handlingSlot: host.querySelector<HTMLElement>('[data-handling-more]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
     // The robot's settings (greg 2026-12-11): a recharge station put in the view; its animations in « Animer ».
     addStation: () => catalogAdd('capsule-station'),
     addPiece,
