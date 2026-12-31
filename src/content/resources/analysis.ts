@@ -16,7 +16,7 @@ import {
   designBudget, designProfileOf, metricDefinition, METRICS, RESOURCE_BUDGETS_VERSION, RUNTIME_PROFILE,
   type DesignProfile, type MetricId,
 } from './budgets';
-import { summarize, utilisation, usageState, type Contributor, type ElementFamily, type Metric, type Provenance, type UsageSummary } from './metrics';
+import { metricUsage, summarize, usageState, type Contributor, type ElementFamily, type Metric, type Provenance, type UsageSummary } from './metrics';
 import { DRAWN_IN_PLAY, meanView, type Seen } from './one-view';
 import { EMPTY_ENTITY_CENSUS, type EntityCensus, type SceneCensus } from './census';
 
@@ -56,10 +56,11 @@ export interface AnalysisInput {
   readonly drawnInPlay?: ReadonlyMap<string, number>;
 }
 
-/** Triangles of a picture of each room, for a census of the edit view or of the game. */
+/** Triangles of a picture of each room without R-01 (the same in both), for a census of the edit view or of the game. */
 export function viewTriangles({ room, census }: Required<Pick<AnalysisInput, 'room' | 'census'>>): Map<string, number> {
   const same: ReadonlyMap<string, number> = new Map((room.floorPlan?.rooms ?? [{ id: 'room' }]).map(item => [item.id, 1]));
-  return new Map(analyzeLevel({ room, census, drawnInPlay: same }).rooms.map(item => [item.id, item.metrics.find(entry => entry.id === 'gpu.triangles')?.value ?? 0]));
+  const robot = census.global.find(item => item.id === 'robot')?.triangles ?? 0;
+  return new Map(analyzeLevel({ room, census, drawnInPlay: same }).rooms.map(item => [item.id, (item.metrics.find(entry => entry.id === 'gpu.triangles')?.value ?? robot) - robot]));
 }
 
 /** What the game draws of each room against the edit view of the same level. */
@@ -341,7 +342,6 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     ];
     const missing = census.perEntity ? [] : members.filter(id => !entityCensus(id));
     const note = missing.length ? `Vue de jeu : ${missing.length} objet(s) fusionné(s) dans le décor, comptés dans « Décor fusionné ».` : undefined;
-    const sum = (pick: (item: EntityCensus) => number) => items.reduce((acc, item) => acc + pick(item.census), 0);
     const list = (pick: (item: EntityCensus) => number, estimated = false) => items.flatMap(item => {
       const value = pick(item.census);
       return value ? [{ id: item.id, label: item.label, family: item.family, value, ...(item.rooms?.length ? { rooms: item.rooms } : {}), ...(estimated ? { estimated } : {}),
@@ -366,9 +366,11 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
     })).size;
     const calls = list(item => item.meshes, true).filter(item => !mergedStatics.has(item.id) || !census.perEntity);
     if (batches) calls.push({ id: 'engine:static-batches', label: `Décor statique fusionné (${merged.length} objets, ${batches} lots)`, family: 'engine', value: batches, estimated: true });
-    const inView = middle ? meanView(middle, items.map(item => ({ at: item.at, cost: item.census.triangles }))) : sum(item => item.triangles);
+    const robot = items.find(item => item.id === 'robot')?.census.triangles ?? 0;
+    const decor = items.filter(item => item.id !== 'robot');
+    const inView = middle ? meanView(middle, decor.map(item => ({ at: item.at, cost: item.census.triangles }))) : decor.reduce((acc, item) => acc + item.census.triangles, 0);
     metrics.push(
-      metric('gpu.triangles', Math.round(inView * ratio), 'estimated', list(item => item.triangles), note),
+      metric('gpu.triangles', Math.round(inView * ratio) + robot, 'estimated', list(item => item.triangles), note),
       metric('gpu.draw-calls', calls.reduce((acc, item) => acc + item.value, 0), 'estimated', calls, note),
       metric('gpu.materials', materials.size, 'calculated', owned(item => item.materials, materials), note),
       metric('gpu.textures', textures.size, 'calculated', owned(item => item.textures, textures), note),
@@ -378,10 +380,11 @@ export function analyzeLevel(input: AnalysisInput): ResourceReport {
 
   function metric(id: MetricId, value: number | null, provenance: Provenance, contributors: readonly Contributor[], note?: string): Metric {
     const budget = designBudget(id, profile);
-    const contract = metricDefinition(id).contract?.[runtime];
+    const { contract: contracts, empty } = metricDefinition(id);
+    const contract = contracts?.[runtime];
     return {
       id, value, provenance, contributors: [...contributors].sort((a, b) => b.value - a.value),
-      ...(budget !== undefined ? { budget } : {}), ...(contract !== undefined ? { contract } : {}), ...(note ? { note } : {}),
+      ...(budget !== undefined ? { budget, ...(empty ? { empty } : {}) } : {}), ...(contract !== undefined ? { contract } : {}), ...(note ? { note } : {}),
     };
   }
 
@@ -552,7 +555,7 @@ function alertsOf(level: ScopeReport, manifestAlerts: ReturnType<typeof compileL
       alerts.push({ severity: 'warning', metric: metric.id, text: `${definition.label} : ${round(metric.value)} pour ${metric.contract} annoncés par le contrat de performance (docs/03).` });
     }
     if (profile === 'free') continue;
-    const used = utilisation(metric.value, metric.budget);
+    const used = metricUsage(metric);
     if (used !== null && usageState(used) === 'over') {
       alerts.push({ severity: 'warning', metric: metric.id, text: metric.budget === 0
         ? `${definition.label} : ${round(metric.value!)} alors que le profil n’en permet aucune.`
@@ -595,7 +598,7 @@ function recommend(level: ScopeReport, room: LevelData, critical: ReadonlySet<st
   const byId = new Map(room.entities.map(entity => [entity.id, entity]));
   const seen = new Set<string>();
   const ranked = level.metrics
-    .map(metric => ({ metric, used: utilisation(metric.value, metric.budget) }))
+    .map(metric => ({ metric, used: metricUsage(metric) }))
     .filter(item => item.used !== null && item.used >= 70)
     .sort((a, b) => b.used! - a.used!);
   for (const { metric } of ranked) {

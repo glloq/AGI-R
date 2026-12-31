@@ -18,6 +18,14 @@ Date : 2026-12-24. Demande de greg : un repère clair, affiché. Décision : [AD
 
 Où le lire : dans la ligne sous l'en-tête du Lab (écran de plus de 1100 px), au survol de la jauge, et dans « Analyser et optimiser », avec la pièce la plus chargée. Ces limites sont celles de la machine « PC modeste », par défaut.
 
+## Le 0 % est la pièce vide
+
+Depuis le 2026-12-31 (greg), le pourcentage compte ce que l'auteur ajoute. « Pièce vide », R-01 compris, affiche 0 % ; elle affichait 25 % à cause de la lampe de R-01, une vraie lampe sur quatre. La limite ne bouge pas : 100 % est toujours atteint au chiffre du tableau.
+
+- Calcul : (valeur − pièce vide) / (limite − pièce vide). La part de la pièce vide est le champ `empty` de `budgets.ts` : 6 objets, 4 300 triangles, 11 matériaux, 5 textures, 1 vraie lampe, 4 calculs de visée, 2 700 triangles chargés, 4,3 Mio.
+- Les nombres affichés restent les vrais (« 1 / 4 lampes ») ; leur survol dit ce que la pièce vide compte déjà.
+- Si le modèle de R-01 change de poids, relever ces chiffres dans le Lab.
+
 ## Ce que la jauge comptait mal
 
 L'Usine affichait 245 % alors que greg y tient 20 et 30 images par seconde.
@@ -45,7 +53,7 @@ Triangles réels pendant un tour complet de R-01, réglage Normal, comparés à 
 
 La jauge est donc juste à 15 % près. Les 66 000 triangles de docs/162 venaient d'une seule direction ; la limite de 70 000 se lit avec la jauge, où la halle est à 98 %.
 
-En édition, ni les contours ni la découpe des murs pour les lampes ne sont dessinés. La jauge applique à chaque pièce le rapport constaté quand le même niveau a été vu en jeu. Avant le premier test, elle prend 2,5 (1,6 à 5 selon les pièces de l'Usine et de Complexe).
+En édition, ni les contours ni la découpe des murs pour les lampes ne sont dessinés. La jauge applique à chaque pièce le rapport constaté quand le même niveau a été vu en jeu. Avant le premier test, elle prend 3 (mesuré le 2026-12-31 : 2,9 dans la halle de l'Usine, 3,3 dans l'accueil de Complexe, 1,9 dans une petite pièce). R-01, dessiné pareil dans les deux vues, n'est pas multiplié.
 
 ## Limites connues
 
