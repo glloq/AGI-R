@@ -147,7 +147,8 @@ export function mountBar(node: HTMLElement, monitor: ResourceMonitor, actions: B
     const verdict = verdictOf(report);
     const room = verdict.room ? report.rooms.find(item => item.id === verdict.room) : undefined;
     const metric = verdict.metric ? (room ?? report.level).metrics.find(item => item.id === verdict.metric) : undefined;
-    const top = metric?.contributors.filter(item => item.family !== 'engine').slice(0, 3) ?? [];
+    // Nothing weighs in an empty room.
+    const top = !Math.round(summary.percent ?? 0) ? [] : metric?.contributors.filter(item => item.family !== 'engine').slice(0, 3) ?? [];
     const measured = monitor.samples.at(-1);
     const analyse = el('button', { type: 'button', className: 'resource-primary' }, 'Analyser et optimiser');
     analyse.onclick = () => { hide(); actions.open('summary'); };

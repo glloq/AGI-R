@@ -36,6 +36,8 @@ export interface Metric {
   readonly value: number | null;
   /** Design budget of the chosen profile; undefined: informative, or Libre. */
   readonly budget?: number;
+  /** Part of the budget an empty room already takes: 0 % (budgets.ts). */
+  readonly empty?: number;
   /** Figure of docs/03 for the graphics profile compared, if any. */
   readonly contract?: number;
   readonly provenance: Provenance;
@@ -54,11 +56,21 @@ export const stateLabels: Readonly<Record<UsageState, string>> = {
  * Utilisation of a budget in percent; null when the value is unknown or there is no budget.
  * A zero budget (forbidden, e.g. decorative shadows in Ultra Low) has no ratio: 0 % when nothing
  * uses it, otherwise a violation of 100 % per unit over the first 100 % (1 → 200 %, 2 → 300 %).
+ * `empty` is what a level without content already takes: 0 % up to it, 100 % at the budget still.
  */
-export function utilisation(value: number | null, budget: number | undefined): number | null {
+export function utilisation(value: number | null, budget: number | undefined, empty = 0): number | null {
   if (value === null || budget === undefined) return null;
   if (budget <= 0) return value > 0 ? 100 * (1 + value) : 0;
-  return value / budget * 100;
+  return Math.max(0, value - empty) / (budget - empty) * 100;
+}
+
+/** Utilisation of a metric: what the author added, against what the empty room leaves. */
+export const metricUsage = (metric: Pick<Metric, 'value' | 'budget' | 'empty'>) => utilisation(metric.value, metric.budget, metric.empty);
+
+/** Share of one element in that same room left; null for what R-01 takes in every level. */
+export function elementShare(value: number, metric: Pick<Metric, 'budget' | 'empty'> | undefined, family: ElementFamily): number | null {
+  if (metric?.budget === undefined || (family === 'robot' && metric.empty)) return null;
+  return utilisation(value, metric.budget > 0 ? metric.budget - (metric.empty ?? 0) : metric.budget);
 }
 
 export function usageState(percent: number | null): UsageState {
@@ -99,7 +111,7 @@ export function summarize(metrics: readonly Metric[]): UsageSummary {
     let partial = false;
     for (const metric of metrics) {
       if (metricDefinition(metric.id).category !== category || metric.budget === undefined) continue;
-      const used = utilisation(metric.value, metric.budget);
+      const used = metricUsage(metric);
       if (used === null) {
         partial = true;
         continue;

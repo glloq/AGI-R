@@ -1,5 +1,5 @@
-import { categoryHints, categoryPlain, designProfileCodes, designProfileLabels, metricDefinition, resourceCategories } from '../../content/resources/budgets';
-import { formatPercent, formatValue, stateLabels, usageState, utilisation, type ElementFamily, type Metric, type Provenance, type UsageState } from '../../content/resources/metrics';
+import { categoryHints, categoryPlain, designProfileCodes, designProfileLabels, metricDefinition, resourceCategories, type MetricId } from '../../content/resources/budgets';
+import { formatPercent, formatValue, metricUsage, stateLabels, usageState, type ElementFamily, type Metric, type Provenance, type UsageState } from '../../content/resources/metrics';
 import { limitLines } from '../../content/resources/verdict';
 import type { ResourceReport, ScopeReport } from '../../content/resources/analysis';
 import { el } from '../dom';
@@ -67,11 +67,17 @@ export function categoryGauges(scope: ScopeReport, report: ResourceReport) {
   });
 }
 
+/** What an empty room already counts, for a figure that is not 0 at 0 %. */
+function emptyNote(id: MetricId) {
+  const { empty, unit } = metricDefinition(id);
+  return empty ? `Une pièce vide avec R-01 en compte déjà ${formatValue(empty, unit)} : c’est le 0 % de la jauge.` : '';
+}
+
 /** The limits of the level (docs/180): a gauge each, with its count and the room where it is highest. */
 export function limitGauges(report: ResourceReport) {
   const box = el('div', { className: 'resource-limits' }, ...limitLines(report).map(line => {
     const state = shade(report, line.percent);
-    const node = gauge(line.name, line.percent, state, metricDefinition(line.id).method);
+    const node = gauge(line.name, line.percent, state, [emptyNote(line.id), metricDefinition(line.id).method].filter(Boolean).join('\n'));
     delete node.dataset.quiet;
     node.dataset.limit = line.id;
     node.querySelector('.resource-gauge-value')!.textContent = `${line.text}${state === 'over' ? ' ▲' : ''}`;
@@ -101,7 +107,7 @@ export function metricLine(metric: Metric) {
 }
 
 export function metricPercent(metric: Metric) {
-  return utilisation(metric.value, metric.budget);
+  return metricUsage(metric);
 }
 
 export { stateLabels };

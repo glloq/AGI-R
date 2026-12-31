@@ -32,6 +32,14 @@ async function settled(page: Page) {
   return value;
 }
 
+test('la pièce vide affiche 0 %, en test comme en édition (greg, 2026-12-31)', async ({ page }) => {
+  await page.goto('./?page=studio&scene=vide');
+  expect(await settled(page)).toBe(0);
+  await page.locator(hooks.editer).click();
+  await expect(page.locator(hooks.tester)).toBeVisible();
+  expect(await settled(page)).toBe(0);
+});
+
 test('moniteur de ressources : barre « PC modeste », survol, verdict en phrase, profil enregistré, écart affiché', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
