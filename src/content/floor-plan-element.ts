@@ -44,7 +44,7 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   const portal = take(/^plan-portal-(.+?)(?:-back)?$/);
   if (exists(plan.portals, portal)) return { kind: 'portal', id: portal! };
   // A duct's pieces: `plan-duct-<duct>-<n>`, `-hatch-<n>`, `-zone-<n>`, `-ramp-<n>` (duct ids may hold dashes).
-  const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|approach-\d+|reader-\d+|zone-\d+|ramp-\d+|stairs-\d+|light-\d+|climb-\d+|fan-\d+|roof-\d+|gate(?:zone|box)?-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
+  const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|approach-\d+|reader-\d+|zone-\d+|ramp-\d+|stairs-\d+|light-\d+|climb-\d+|fan-\d+|roof-\d+|belt-\d+|curve-\d+|bank-\d+|gate(?:zone|box)?-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
   if (duct) return { kind: 'duct', id: duct.id };
   if (entity.structure === 'light' && planLamps(plan).some(item => item.entity === id)) return { kind: 'lamp', id };
   if (/^plan-wall-\d+(?:-e\d+)?$/.test(id) || /^plan-void-.+-\d+$/.test(id)) {

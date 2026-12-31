@@ -411,3 +411,23 @@ Retour de greg : « il manque le tracé au survol encore une fois, et ça n'affi
 
 Essais : `conduits-26.test.ts`, `tests/e2e/conduits-26.spec.ts` (« Traits » éteint). Diagnostics :
 `data-duct-ghost`, `data-guide-fills`.
+
+## 28. CONDUITS-27 (2026-12-31) : le tapis roulant, facile à trouver
+
+Retour de greg : « dans les conduits, je ne vois pas où régler l'ajout de tapis roulant ». Le réglage
+n'existait que dans la fiche d'un conduit déjà choisi, tout en bas. Puis : « pouvoir changer ce réglage depuis
+l'inspecteur, pour le conduit sélectionné, de façon simple ».
+
+- **« Tapis roulant » dans « Ajouter ici »** (`data-duct-here="belt"`), avec Trappe, Trou et Ventilateur : le
+  tapis va dans tout le conduit, vers l'arrivée ; un second clic le retire. Sur un côté mis à « aucun », il y
+  revient. Grisé sur une pente au-delà de 31°.
+- **Section « Tapis roulant » de l'inspecteur** (`src/apps/duct-belt-card.ts`), toujours visible sous « Ici » : le
+  sens (Aucun, Vers l'arrivée, Vers le départ) et la vitesse (Lent, Normal, Rapide) en boutons, puis « Tapis
+  ici » pour le côté cliqué, l'aspect et les virages.
+- **La même section avec l'outil Sélection** : un clic sur un conduit, ou sur son tapis (`planElementOf` connaît
+  `belt`, `curve` et `bank`), la montre en tête de sa fiche. Le tapis retiré, le conduit reste choisi.
+- **Dans « Style des prochains conduits »** (`data-duct-next-belt`) : les mêmes boutons. Le
+  conduit suivant est posé avec, virages en courbe. « Garder pour les prochains » reprend aussi le tapis du
+  conduit choisi, avec son aspect. Une branche garde le style de son conduit : sans tapis au départ.
+
+Essai : `tests/e2e/conduits-27.spec.ts`.

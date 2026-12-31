@@ -5,6 +5,7 @@ import { localSize } from '../content/room-edit';
 import { el } from './dom';
 import { platformSection, robotSection, springSection } from './platform-panel';
 import { beltSection, pitSection, rampSection, type RoomEdit } from './ramp-panel';
+import { isDuctBelt } from '../content/duct-belt';
 import { isFloorBelt } from '../content/belt-chain';
 import { isIndustrialConveyor } from '../content/conveyor-size';
 import { fixedPorts } from '../content/fittings';
@@ -33,6 +34,8 @@ export function formSection(entity: Entity, update: Update, room?: Room, edit?: 
   // A piece of a conveyor line laid by points (lot CONVOYEURS-1): the line's dressing, width, speed.
   if (!form && room && entity.mechanism?.type === 'conveyor' && lineOfPiece(room, entity)) return lineSection(entity, room, edit, openBelt);
   // A floor belt (lot PF-6): laid on by pieces, its line's speed and way.
+  // A duct's belt is drawn by its plan: way, speed and look are in « Conduit » (lot CONDUITS-27).
+  if (isDuctBelt(entity)) return undefined;
   if (!form && isFloorBelt(entity)) return beltSection(entity, update, room, edit);
   // An industrial conveyor (lot TAPIS-1): ready sizes, length, width, height in metres.
   if (!form && isIndustrialConveyor(entity)) return conveyorSection(entity, update, room, edit);

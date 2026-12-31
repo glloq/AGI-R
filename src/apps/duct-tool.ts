@@ -15,7 +15,7 @@ import { hiddenStopInDuct, levelEndAtEnd, levelEndInDuct } from '../content/duct
 import { ductName } from '../content/duct-name';
 import { joinPoints, movedGroup, nearestSpot, ductBase, ductCentre, ductHandles, ductMiddles, ductOutline, HANDLE_LIFT, movedPoints, nextDuctPoints, sideAt, snapTo } from '../content/duct-edit';
 import { climbAlong, FLOOR_APART, floorOver, floorUnder, levelOptions, topLevel } from '../content/duct-floors';
-import { DUCT_BELT_SPEEDS, DUCT_LEAN_HEIGHT } from '../content/duct-belt';
+import { DUCT_BELT_SPEEDS, sideBelt } from '../content/duct-belt';
 import { landingOn, layLanding, withLanding, type DuctLanding } from '../content/duct-landing';
 import { layShaft, leadShaft, pulledShaft, shaftPlace, shaftStart, storeyAt, type PulledShaft, type ShaftPlace } from '../content/duct-shaft';
 import { branchPoints, branchReach, ductFaceAt, leavePoints, openFace, placeFace, pullLength, pullTarget, spotsOn, type DuctFace } from '../content/duct-extrude';
@@ -24,7 +24,7 @@ import { leaveWall, reachWall, spotSize, spotWords, wallGlow, wallSpot, type Wal
 import { withoutLostGates } from '../content/duct-access';
 import { ductGates, type GateLook } from './duct-gates';
 import type { BeltLook } from '../content/conveyor-look';
-import { BELT_LOOKS } from '../content/conveyor-look-names';
+import { beltButtons, beltCard, wireBeltButtons, wireBeltCard, withDuctBelt } from './duct-belt-card';
 import { DUCT_FILLS, DUCT_GAUGES, ductGauge, type DuctFill, type DuctGauge } from '../content/duct-fill';
 
 /*
@@ -77,7 +77,7 @@ export interface DuctHost {
 
 type GizmoAxis = 'x' | 'y' | 'z';
 /** What the inspector offers at the place clicked on a duct. */
-type DuctHere = 'branch' | 'up' | 'down' | 'fall' | 'trap' | 'grate' | 'fan' | 'gate' | 'point' | 'end' | 'stop';
+type DuctHere = 'branch' | 'up' | 'down' | 'fall' | 'trap' | 'grate' | 'fan' | 'belt' | 'gate' | 'point' | 'end' | 'stop';
 
 /** A handle of a point editor: a ball of `size` m at `at` (lot CD-6). */
 export interface PointHandle { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }
@@ -182,6 +182,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
   /** What runs inside the next duct and its LED points (lot CONDUITS-2). */
   let fill: DuctFill | 'none' = 'none';
   let leds = false;
+  /** The belt of the next duct (lot CONDUITS-27, greg 2026-12-31): its speed from its start to its end, 0 for none, and its look. */
+  let belt = 0;
+  let beltLook: BeltLook | undefined;
   /**
    * The place of the chosen duct clicked (lot CONDUITS-3): a side and where on it, in the plan.
    * With `point` (a ball clicked), what the « Sélection » card is about: an end, a point, a side.
@@ -788,6 +791,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       <label class="duct-row">Intérieur <select data-duct-fill>${Object.entries(DUCT_FILLS).map(([key, label]) => `<option value="${key}"${key === style.fill ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>
       <label class="duct-check"><input type="checkbox" data-duct-light${style.light ? ' checked' : ''}> Lumière</label>
       <label class="duct-check"><input type="checkbox" data-duct-leds${style.leds ? ' checked' : ''}> Points LED (lumière douce)</label>
+      ${duct ? '' : `<div class="duct-mouth" data-duct-next-belt title="Les prochains conduits sont posés avec ce tapis"><span>Tapis roulant</span>${beltButtons(belt)}</div>`}
       ${duct ? `<div class="duct-actions"><button type="button" data-duct-style-keep title="Les prochains conduits prendront ce style">Garder pour les prochains</button><button type="button" data-duct-style-all title="Habillage, intérieur et lumière de ce conduit sur tous ceux du niveau (pas la hauteur)">Appliquer à tous</button></div>` : ''}
     </${duct ? 'details' : 'section'}>`;
   }
@@ -863,12 +867,11 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const rise = (levels[side + 1] ?? 0) - (levels[side] ?? 0);
       const run = slopeRun(duct, side);
       const now = run > 0 ? Math.round(Math.atan(rise / run) * 180 / Math.PI) : 0;
-      const steep = run > 0 && downOnly(Math.abs(rise) / run);
+      const steep = steepSide(duct, side);
       const choices = [...new Set([...SLOPES, now])].sort((a, b) => b - a);
       return `<section class="duct-part" data-duct-part="side-${side}"><h5>Ici, côté ${side + 1}</h5>
         <label class="duct-row" title="La suite du conduit monte ou descend avec ce côté, en rampe lisse ; au-delà de 31°, R-01 peut seulement la descendre">Pente <select data-duct-slope="${side}">${choices.map(value => `<option value="${value}"${value === now ? ' selected' : ''}>${value === 0 ? 'à plat' : `${value > 0 ? 'monte' : 'descend'} de ${Math.abs(value)}°${Math.tan(Math.abs(value) * Math.PI / 180) > DUCT_STEEPEST + 0.01 ? ' · descente seulement' : slick ? ' (glissante)' : ''}`}</option>`).join('')}</select></label>
         ${steep ? '<small class="duct-fit" data-duct-down-only>⤓ Descente seulement : R-01 y glisse et ne peut pas remonter.</small>' : ''}
-        ${duct.belt && !steep ? sideBeltRow(duct, side) : ''}
         ${Math.abs(rise) > 1e-6 && !steep ? `<label class="duct-check" title="Une rampe lisse et huilée, jamais de marches : au-delà de 20° environ, R-01 commence à monter puis glisse en arrière (cul-de-sac)"><input type="checkbox" data-duct-slick="${side}"${slick ? ' checked' : ''}> Pente glissante</label>` : ''}
         <button type="button" class="duct-automate" data-duct-here="branch" title="Un nouveau conduit raccordé à celui-ci, ici ou au plus près : cliquez ensuite où il va. On peut aussi tirer le côté du conduit dans la vue">⎇ Conduit d’ici</button>
         <div class="duct-ends" role="group" aria-label="Conduit vertical ici">
@@ -880,6 +883,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
           <button type="button" data-duct-here="fall" title="Un trou au fond : R-01 tombe dans la pièce s’il y a 50 cm dessous, sinon dans le noir"><b aria-hidden="true">⇣</b>Trou (chute)</button>
           <button type="button" data-duct-here="trap" title="Une grille au fond qui cède quand R-01 roule dessus : il tombe dans la pièce dessous, sinon dans le noir"><b aria-hidden="true">▤</b>Grille piège</button>
           <button type="button" data-duct-here="grate" title="Une ouverture dans le toit, une grille d’abord (on voit à travers)"><b aria-hidden="true">▦</b>Grille</button>
+          <button type="button" data-duct-here="belt" aria-pressed="${!steep && Math.abs(sideBelt(duct, side)) > 1e-6}"${steep ? ' disabled' : ''} title="${steep ? 'Pas de tapis sur une pente au-delà de 31°' : 'Un tapis roulant au fond de tout le conduit : il porte R-01. Son sens, sa vitesse et son aspect se règlent juste en dessous ; encore un clic le retire'}"><b aria-hidden="true">⇉</b>Tapis roulant</button>
           <button type="button" data-duct-here="fan" aria-pressed="${fan}" title="Un ventilateur au milieu du côté bloque le conduit ; un signal l’arrête (Orchestrer)"><b aria-hidden="true">✣</b>Ventilateur</button>
           <button type="button" data-duct-here="point" title="Un point de plus ici, à glisser ensuite"><b aria-hidden="true">＋</b>Point</button>
           ${host.addObject ? `<button type="button" data-duct-here="end" title="Invisible en jeu : R-01 qui passe ici finit le niveau"><b aria-hidden="true">⚑</b>Fin du niveau</button>
@@ -916,32 +920,6 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     if (!options.some(([value]) => value === now)) options.push([now, `${String(now).replace('.', ',')} m/s`]);
     return `<label class="duct-row" title="Chaque côté peut aller plus vite ou plus lentement que le reste du tapis, ou ne pas en avoir : R-01 accélère ou ralentit en passant de l’un à l’autre">Tapis ici <select data-duct-side-belt="${side}">${options.map(([value, label]) => `<option value="${value}"${value === now ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>`;
   }
-  /**
-   * Its belt (lot TAPIS-37, note 37 de greg): none, or a speed one way or the other. It goes up and
-   * down with the duct and round its corners, banked.
-   */
-  function beltRow(duct: PlanDuct) {
-    const now = duct.belt ?? 0;
-    const names = { slow: 'lent', normal: 'normal', fast: 'rapide' } as const;
-    const options = [['0', 'aucun'], ...([1, -1] as const).flatMap(way => (Object.keys(DUCT_BELT_SPEEDS) as (keyof typeof DUCT_BELT_SPEEDS)[])
-      .map(key => [String(way * DUCT_BELT_SPEEDS[key]), `${way > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${names[key]}`]))];
-    if (now && !options.some(([value]) => Number(value) === now)) options.push([String(now), `${now > 0 ? 'vers l’arrivée' : 'vers le départ'}, ${Math.abs(now)} m/s`]);
-    return `<label class="duct-row" title="Un tapis roulant au fond du conduit : il monte, descend et tourne avec lui, et porte R-01. Un seul ordre dans « Orchestrer » (« … · tout le tapis ») le met en marche, l’arrête ou l’inverse en entier">Tapis roulant <select data-duct-belt>${options.map(([value, label]) => `<option value="${value}"${Number(value) === now ? ' selected' : ''}>${escape(label!)}</option>`).join('')}</select></label>${now ? `<label class="duct-row" title="L’aspect de la bande (lot TAPIS-2)">Aspect du tapis <select data-duct-belt-look>${BELT_LOOKS.map(([value, label, help]) => `<option value="${value}" title="${escape(help)}"${value === (duct.beltLook ?? 'chevron') ? ' selected' : ''}>${escape(label)}</option>`).join('')}</select></label>${beltTurnRow(duct)}` : ''}`;
-  }
-  /** How its belt turns at its corners (docs/223): square, curved, or leaning where the duct is high enough. */
-  function beltTurnRow(duct: PlanDuct) {
-    const along = duct.points.slice(1).map((point, index) => Math.abs(point[0] - duct.points[index]![0]) > 1e-6);
-    if (!along.some((x, index) => index > 0 && x !== along[index - 1])) return '';
-    const high = ductHeight(duct) >= DUCT_LEAN_HEIGHT - 1e-6;
-    const bank = duct.beltCurve?.bank;
-    const now = !duct.beltCurve ? 'square' : bank === undefined ? 'curve' : String(bank);
-    const leans: [string, string][] = [['10', 'courbes, peu relevés (10°)'], ['18', 'courbes, relevés (18°)'], ['26', 'courbes, très relevés (26°)']];
-    if (bank !== undefined && !leans.some(([value]) => value === now)) leans.push([now, `courbes, relevés (${now}°)`]);
-    const options = [['square', 'à angle droit, bord relevé'], ['curve', 'courbes, à plat'], ...leans];
-    const lowest = Math.round(DUCT_LEAN_HEIGHT * 100);
-    return `<label class="duct-row" title="La bande tourne en arrondi dans les coins. Relevée, elle retient R-01 à grande vitesse : il faut un conduit d’au moins ${lowest} cm de haut. Un coin où le conduit monte reste à angle droit.">Virages du tapis <select data-duct-belt-turns>${options.map(([value, label]) => `<option value="${value}"${value === now ? ' selected' : ''}${!high && Number(value) && value !== now ? ' disabled' : ''}>${escape(label!)}</option>`).join('')}</select></label>${high ? '' : `<p class="hint" data-duct-belt-low>${bank === undefined ? 'Virages relevés' : 'Ce conduit est trop bas, ses virages restent à plat : relevés'} à partir de ${lowest} cm de haut.</p>`}`;
-  }
-
   /** Hands the chosen duct to the inspector, once per choice: an object chosen since then keeps it. */
   function inspect() {
     const key = open && !drawing ? chosen()?.id ?? '' : '';
@@ -969,9 +947,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <p class="hint">${storeyCount(whole) > 1 ? `${escape(storeyLabel(whole, duct.storey ?? 0))} · ` : ''}${duct.points.length} points</p>
         <div class="duct-end-picks">${ends}</div>
         ${partCard(whole, duct)}
+        ${beltCard(duct, place && point === undefined && !steepSide(duct, place.side) ? sideBeltRow(duct, place.side) : '')}
         <div class="duct-row duct-lift" title="Tout le conduit monte ou descend (Page↑ Page↓ sans point choisi, ou la flèche verte au-dessus de sa poignée)"><span>Tout le conduit à ${metres(Math.min(...ductLevels(duct)))} du sol</span><span class="duct-raise"><button type="button" data-duct-raise="-1" aria-label="Descendre le conduit">▼</button><button type="button" data-duct-raise="1" aria-label="Monter le conduit">▲</button></span></div>
         <label class="duct-check" title="Coché : entre deux points de hauteurs différentes, tout le côté penche (sol, murs et toit). Décoché : une rampe ou des marches au milieu du côté"><input type="checkbox" data-duct-incline${duct.incline ? ' checked' : ''}> Montées en pente continue</label>
-        ${beltRow(duct)}
         ${extrasCard(whole, duct)}
         ${styleCard(duct)}
       </section>` : '';
@@ -1003,7 +981,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
         <li>Clic sur un mur : le conduit part de là, devant ou derrière le mur ; double-clic : une simple ouverture. Finir sur un mur : il s’y ouvre.</li>
         <li>Tirer un conduit de côté, même vu de dessus : une branche ; lâchée sur un autre conduit, elle s’y raccorde.</li>
         <li>Clic sur un bout (boule jaune), puis clics au sol : le conduit se prolonge.</li>
-        <li>Clic sur le conduit : trappe à niveau d’accès, trou, grille, ventilateur ou point à cet endroit. Une trappe posée se glisse le long du conduit.</li>
+        <li>Clic sur le conduit : trappe à niveau d’accès, trou, grille, tapis roulant, ventilateur ou point à cet endroit. Une trappe posée se glisse le long du conduit.</li>
         <li>Glisser une boule : le point glisse à sa hauteur, ses voisins suivent (côtés droits) ; X ou Z : tenu sur cet axe ; Y ou Maj : il monte ou descend, jusqu’en haut du bâtiment.</li>
         <li>D’un sol, cliquer le sol d’une pièce d’étage ou posée en hauteur : le conduit y monte (ou y descend) et passe le mur à plat.</li>
         <li>Glisser la boule verte : tout le conduit ; un petit « + » bleu : un point de plus.</li>
@@ -1030,6 +1008,8 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     const keepButton = q<HTMLButtonElement>('[data-duct-style-keep]');
     if (keepButton && duct) keepButton.onclick = () => {
       ({ height, width, look, light, fill, leds } = styleOf(duct));
+      belt = duct.belt ?? 0;
+      beltLook = duct.beltLook;
       say(`Les prochains conduits prendront le style du conduit ${ductName(duct.id)}.`, 'info');
       render();
     };
@@ -1117,11 +1097,15 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       refresh();
     };
     for (const button of all<HTMLButtonElement>('[data-duct-raise]')) button.onclick = () => shiftLevels(Number(button.dataset.ductRaise) * 0.05);
-    const beltSelect = q<HTMLSelectElement>('[data-duct-belt]');
-    if (beltSelect) beltSelect.onchange = () => patchDuct(item => {
-      const belt = Number(beltSelect.value) || undefined;
-      // A first belt turns in curves (docs/223); the ones already laid keep their corners.
-      return { ...item, belt, ...(belt && !item.belt ? { beltCurve: item.beltCurve ?? {} } : belt ? {} : { beltCurve: undefined }) };
+    if (duct) for (const card of all<HTMLElement>('[data-duct-belt-card]')) wireBeltCard(card, duct, make => {
+      say('Tapis roulant du conduit changé (Ctrl+Z pour revenir).', 'info');
+      patchDuct(make);
+    });
+    const nextBelt = q<HTMLElement>('[data-duct-next-belt]');
+    if (nextBelt) wireBeltButtons(nextBelt, belt, speed => {
+      belt = speed;
+      say(belt ? 'Les prochains conduits auront un tapis roulant.' : 'Les prochains conduits seront sans tapis.', 'info');
+      refresh();
     });
     const inclineBox = q<HTMLInputElement>('[data-duct-incline]');
     if (inclineBox) inclineBox.onchange = () => patchDuct(item => ({ ...item, incline: inclineBox.checked ? true : undefined }));
@@ -1139,10 +1123,6 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       if (!duct) return;
       setFan(box.dataset.ductEndFan === '1' ? duct.points.length - 2 : 0, box.checked);
     };
-    const beltTurns = q<HTMLSelectElement>('[data-duct-belt-turns]');
-    if (beltTurns) beltTurns.onchange = () => patchDuct(item => ({ ...item, beltCurve: beltTurns.value === 'square' ? undefined : beltTurns.value === 'curve' ? {} : { bank: Number(beltTurns.value) } }));
-    const beltLook = q<HTMLSelectElement>('[data-duct-belt-look]');
-    if (beltLook) beltLook.onchange = () => patchDuct(item => ({ ...item, beltLook: beltLook.value === 'chevron' ? undefined : beltLook.value as BeltLook }));
     for (const select of all<HTMLSelectElement>('[data-duct-side-belt]')) select.onchange = () => {
       const side = Number(select.dataset.ductSideBelt);
       patchDuct(item => {
@@ -1194,6 +1174,28 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     };
   }
 
+  /** « Tapis roulant » among what is added at a place (lot CONDUITS-27): on the whole duct, back on a side left without, or taken away. */
+  function toggleBelt(side: number) {
+    const duct = chosen();
+    if (!duct) return;
+    const there = Math.abs(sideBelt(duct, side)) > 1e-6;
+    say(there ? 'Tapis roulant retiré du conduit.' : `Tapis roulant posé${duct.belt ? ' aussi sur ce côté' : ' dans tout le conduit'} : son sens et sa vitesse sont dans l’inspecteur ; « Tapis ici » règle ce côté seul.`, 'info');
+    patchDuct(item => {
+      if (there) return { ...withDuctBelt(item, 0), beltSides: undefined };
+      if (!item.belt) return { ...withDuctBelt({ ...item, ...(beltLook ? { beltLook } : {}) }, belt || DUCT_BELT_SPEEDS.normal), beltSides: undefined };
+      const all = Math.abs(item.belt);
+      const speeds = item.points.slice(1).map((_, index) => (index === side ? all : item.beltSides?.[index] ?? all));
+      while (speeds.length && Math.abs(speeds.at(-1)! - all) < 1e-6) speeds.pop();
+      return { ...item, beltSides: speeds.length ? speeds : undefined };
+    });
+  }
+
+  /** Whether a side is too steep to climb: no belt there. */
+  function steepSide(duct: PlanDuct, side: number) {
+    const levels = ductLevels(duct);
+    const run = slopeRun(duct, side);
+    return run > 0 && downOnly(Math.abs((levels[side + 1] ?? 0) - (levels[side] ?? 0)) / run);
+  }
   /** The length a side slopes over (lot CONDUITS-5): all of it but a duct's width at each point. */
   function slopeRun(duct: PlanDuct, side: number) {
     const a = duct.points[side]!;
@@ -1294,6 +1296,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
     else if (what === 'gate') gates.add(at);
     else if (what === 'trap') addFall(at, true);
     else if (what === 'grate') addGrate(at);
+    else if (what === 'belt') toggleBelt(place.side);
     else if (what === 'fan') setFan(place.side, !(duct.fans?.includes(place.side) ?? false));
     else if (what === 'end' || what === 'stop') {
       const room = host.room();
@@ -1649,7 +1652,9 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
       const made = interpretDuct(all, points, undefined, style.height, 0, { look: style.look, light: style.light, width: style.width, incline: true, rampless: [true, true], storey, ...(levels ? { levels } : {}) });
       // Lot CONDUITS-2: its insides.
       // Lot CONDUITS-5: its climbs are continuous slopes (greg 2026-12-19: no ramp in the middle by default).
-      const extra = { incline: true as const, rampless: [true, true] as [boolean, boolean], ...(style.fill !== 'none' ? { fill: style.fill } : {}), ...(style.leds ? { leds: true as const } : {}), ...mouthFields(mouths) };
+      const extra = { incline: true as const, rampless: [true, true] as [boolean, boolean], ...(style.fill !== 'none' ? { fill: style.fill } : {}), ...(style.leds ? { leds: true as const } : {}), ...mouthFields(mouths),
+        // A branch takes its duct's style, not the next duct's belt.
+        ...(belt && !like ? { belt, beltCurve: {}, ...(beltLook ? { beltLook } : {}) } : {}) };
       if (made.kind === 'duct') return { plan: extra ? { ...made.plan, ducts: made.plan.ducts.map(item => (before.has(item.id) ? item : { ...item, ...extra })) } : made.plan };
       reason = made.kind === 'invalid' ? made.reason : 'Conduit impossible ainsi.';
       return { reason };
