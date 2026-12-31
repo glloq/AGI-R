@@ -2,6 +2,8 @@ import { ductName } from './duct-name';
 import { doorRooms, planLamps, roomAt, wallAt, type WallRun } from './floor-plan';
 import { storeyCount, storeyElevation, storeyPlan, tallRoomOf } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
+import { stairsOfEntity } from './stairs-in-view';
+import { numberedName } from './numbered-name';
 
 /**
  * What an entity built by the floor plan comes from (PL-12, docs/57 § 2.4): a room (its floor,
@@ -11,7 +13,7 @@ import type { Entity, FloorPlan } from './room';
  * is found by its place.
  */
 export type PlanElement =
-  | { readonly kind: 'room' | 'pillar' | 'partition' | 'door' | 'duct' | 'portal' | 'lamp'; readonly id: string; readonly part?: 'floor' | 'ceiling' | 'skirting' | 'wall-base' | 'floor-zone' }
+  | { readonly kind: 'room' | 'pillar' | 'partition' | 'door' | 'duct' | 'portal' | 'lamp' | 'stairs' | 'lift' | 'hatch'; readonly id: string; readonly part?: 'floor' | 'ceiling' | 'skirting' | 'wall-base' | 'floor-zone' }
   | { readonly kind: 'wall'; readonly run: WallRun; readonly rooms: readonly string[] };
 
 const exists = (list: readonly { id: string }[], id: string | undefined) => (id !== undefined && list.some(item => item.id === id) ? id : undefined);
@@ -46,6 +48,13 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
   // A duct's pieces: `plan-duct-<duct>-<n>`, `-hatch-<n>`, `-zone-<n>`, `-ramp-<n>` (duct ids may hold dashes).
   const duct = plan.ducts.find(item => id.startsWith(`plan-duct-${item.id}-`) && /^(?:\d+|hatch-\d+|approach-\d+|reader-\d+|zone-\d+|ramp-\d+|stairs-\d+|light-\d+|climb-\d+|fan-\d+|roof-\d+|belt-\d+|curve-\d+|bank-\d+|gate(?:zone|box)?-\d+)$/.test(id.slice(`plan-duct-${item.id}-`.length)));
   if (duct) return { kind: 'duct', id: duct.id };
+  // The ways between storeys (CONTROLE-1): stairs, a lift with its cabin, doors and call posts, a floor hatch.
+  const stairs = stairsOfEntity(plan, id);
+  if (stairs) return { kind: 'stairs', id: stairs.id };
+  const lift = [...plan.lifts ?? []].sort((a, b) => b.id.length - a.id.length).find(item => id === `plan-lift-${item.id}` || id.startsWith(`plan-lift-${item.id}-`));
+  if (lift) return { kind: 'lift', id: lift.id };
+  const hatch = take(/^plan-hatch-(.+)$/);
+  if (exists(plan.hatches ?? [], hatch)) return { kind: 'hatch', id: hatch! };
   if (entity.structure === 'light' && planLamps(plan).some(item => item.entity === id)) return { kind: 'lamp', id };
   if (/^plan-wall-\d+(?:-e\d+)?$/.test(id) || /^plan-void-.+-\d+$/.test(id)) {
     const [x, y, z] = entity.position;
@@ -75,6 +84,7 @@ export function planElementLabel(plan: FloorPlan, element: PlanElement): string 
   }
   if (element.kind === 'duct') return `Conduit ${ductName(element.id)}`;
   if (element.kind === 'portal') return 'Téléportation entre conduits';
+  if (element.kind === 'stairs' || element.kind === 'lift' || element.kind === 'hatch') return numberedName({ stairs: 'Escalier', lift: 'Ascenseur', hatch: 'Trappe' }[element.kind], element.id);
   const names = { pillar: 'Pilier', partition: 'Mur intérieur', lamp: 'Lampe' } as const;
   const item = element.kind === 'pillar' ? plan.pillars.find(one => one.id === element.id) : element.kind === 'lamp' ? plan.lamps.find(one => one.id === element.id) : undefined;
   const room = item && roomAt(plan, item.x, item.z);

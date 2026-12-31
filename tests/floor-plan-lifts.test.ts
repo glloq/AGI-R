@@ -1,6 +1,7 @@
 // Lot PIECES-8 (greg, 2026-12-18) : ascenseurs entre deux étages, posés depuis l'outil « Pièces ».
 import { describe, expect, it } from 'vitest';
-import { checkFloorPlan, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { addHatch } from '../src/apps/room-tool';
+import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
 import { nextId } from '../src/content/floor-plan-ops';
 import { addLift, liftProblems } from '../src/content/floor-plan-lifts';
 import { storeyElevation } from '../src/content/floor-plan-storeys';
@@ -13,6 +14,19 @@ const twoStoreys = () => {
 };
 
 describe('ascenseurs entre étages', () => {
+  it('une trappe et un ascenseur percent le même sol, sans deux morceaux du même nom (CONTROLE-1)', () => {
+    const plan = twoStoreys();
+    const room = plan.rooms[0]!;
+    const lift = addLift(plan, 0, room.x + 3, room.z + 2.5, used => nextId('ascenseur', used));
+    if ('reason' in lift) throw new Error(lift.reason);
+    for (const [x, z] of [[1, 2.5], [5, 2.5], [3, 1], [1, 1]] as const) {
+      const made = addHatch(lift.plan, 1, room.x + x, room.z + z);
+      if ('reason' in made) throw new Error(made.reason);
+      const ids = floorPlanEntities(made.plan).map(entity => entity.id);
+      expect(ids.filter((id, index) => ids.indexOf(id) !== index), `${x} ; ${z}`).toEqual([]);
+    }
+  });
+
   it('pose un ascenseur qui monte du rez à l’étage, plateforme et dalles percées', () => {
     const plan = twoStoreys();
     const room = plan.rooms[0]!;

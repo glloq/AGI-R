@@ -59,7 +59,8 @@ import type { startSession } from './session';
 import { editPivotShown, setEditPivotShown } from './edit-pivot-pref';
 import { mountObjectParticles } from './object-particles';
 import { mountObjectSounds } from './object-sounds';
-import { mountRouteTool } from './route-tool';
+import { mountRouteTool, type ToolEntry } from './route-tool';
+import { toolAbout } from './tool-about';
 import { mountWayTool, wayTracing } from './way-tool';
 import { modePicked, pickedMode } from './character-modes';
 import { withTraits } from '../content/character-modes';
@@ -242,7 +243,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   /** The settings of what a tool has chosen (a room, its walls, its stairs), in the inspector's place. */
   const toolBox = document.createElement('div');
   toolBox.dataset.toolInspector = '';
-  panel.prepend(toolBox);
+  /** What the open tool is for, over the level's summary while nothing is chosen (CONTROLE-1). */
+  const aboutBox = document.createElement('section');
+  aboutBox.className = 'tool-about';
+  aboutBox.dataset.toolAbout = '';
+  aboutBox.hidden = true;
+  panel.prepend(toolBox, aboutBox);
   const cameraBar = mountEditorCameraBar(stage, () => host.session(), () => draft, () => storeyView && { elevation: storeyView.elevation, shows: id => !storeyView!.mask.has(id) });
   const q = <T extends Element>(selector: string) => panel.querySelector<T>(selector)!;
   const form = q<HTMLFormElement>('[data-edit-form]');
@@ -2414,7 +2420,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
       && event.target instanceof Element && !!event.target.closest('.studio-shell') && !event.target.closest(`${TYPED_IN}, dialog, [role="dialog"], [data-mini-stage]`);
     // The tile just clicked keeps the focus: Échap lets go of the object it placed (FINITION-2). So does « Éditer ».
-    const letGo = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('[data-equipment-model], [data-catalog-item], [data-equipment-item], [data-edit-mode]');
+    const letGo = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('[data-equipment-model], [data-catalog-item], [data-equipment-item], [data-edit-mode], [data-tools-open] button');
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history && !letGo)) return;
     // An atelier that has the keyboard (Meshs, docs/53 § 6) takes its own shortcuts: the room's rest.
     if (document.querySelector('[data-atelier-keys]:not([hidden])')) return;
@@ -3045,6 +3051,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     drawRoute(asset: 'marking' | 'cable' | 'pipe' | 'barrier' | 'glow', presetId: string) { drawRoute(asset, presetId); },
     /** The catalogue's « Tracés » part: tool cards, models, routes of the room (lot TR-5). */
     get routePanel() { return lines.side; },
+    /** The tool open in « Outils », or none. */
+    aboutTool(tool: ToolEntry | undefined) {
+      aboutBox.hidden = !tool;
+      if (aboutBox.dataset.toolAbout === (tool?.key ?? '')) return;
+      aboutBox.dataset.toolAbout = tool?.key ?? '';
+      aboutBox.replaceChildren(...tool ? toolAbout(tool) : []);
+    },
     /** « Conduits » of the « Outils » tab (lot CD-2): its panel shown, this duct chosen in the view. */
     openDuct(id: string) {
       lines.side.querySelector<HTMLButtonElement>('[data-route-duct]')?.click();

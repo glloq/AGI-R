@@ -1439,7 +1439,7 @@ export function mountFloorPlan(host: HTMLElement, actions: {
         }
         // A duct or teleport asked for (« Voir dans le plan 2D »): the ducts shown again.
         if ((focus.kind === 'duct' || focus.kind === 'portal') && !ductsShown()) showDucts(true);
-        selection = focus.kind === 'wall' ? { kind: 'wall', run: focus.run } : duct ? { kind: 'duct', id: duct } : focus.kind === 'portal' ? undefined : { kind: focus.kind, id: focus.id };
+        selection = focus.kind === 'wall' ? { kind: 'wall', run: focus.run } : duct ? { kind: 'duct', id: duct } : focus.kind === 'portal' || focus.kind === 'lift' || focus.kind === 'hatch' ? undefined : { kind: focus.kind, id: focus.id };
         setMode('hand');
       }
       dialog.showModal();

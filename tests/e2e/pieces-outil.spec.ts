@@ -74,7 +74,7 @@ test('Pièces : une pièce tracée dans la vue, déplacée, un pilier posé, ren
   await expect(view).toHaveAttribute('data-room-pillars', '');
 });
 
-test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans étage au-dessus (note 22)', async ({ page }) => {
+test('Pièces : une cloison glissée dans une pièce ; l’escalier amène son étage (note 22)', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
   const view = page.locator('canvas[data-robot-model]');
@@ -88,14 +88,18 @@ test('Pièces : une cloison glissée dans une pièce ; l’escalier refusé sans
   await dragBetween(page, view, [-1, 0, 2], [-1, 0, 4.5]);
   await expect(view).toHaveAttribute('data-room-partitions', /^mur-\d+$/);
   await expect(side.locator('[data-room-message]')).toContainText('Cloison posée');
-  // Stairs: one storey only, the tool says why (CONSTRUIRE-4: in « Escaliers et ascenseurs »).
+  // Stairs: one storey only, the one above is added with them (CONTROLE-1; in « Escaliers et ascenseurs »).
   await expect(side.locator('[data-room-mode="stairs"]')).toBeHidden();
   await openTool(left, 'stairs');
   await side.locator('[data-room-mode="stairs"]').click();
   const [[sx, sy]] = await screen(view, [[1, 0, 3]]) as [[number, number]];
   await page.mouse.click(sx, sy);
-  await expect(side.locator('[data-room-message]')).toContainText('ajoutez d’abord un étage');
-  await expect(view).toHaveAttribute('data-room-stairs', '');
+  await expect(side.locator('[data-room-message]')).toContainText('Escalier posé');
+  await expect(view).toHaveAttribute('data-room-stairs', /^escalier-\d+ 0$/);
+  await expect(side.locator('[data-room-storey-pick="1"]')).toBeVisible();
+  // One sheet at a time in the inspector: the stairs, no more the partition.
+  await expect(side.locator('[data-room-stairs-box]')).toBeVisible();
+  await expect(side.locator('[data-room-partition-box]')).toBeHidden();
 });
 
 test('Pièces : grille du tracé, objets cachés, mur en ligne brisée angle par angle (contrôles du plan 2D)', async ({ page }) => {

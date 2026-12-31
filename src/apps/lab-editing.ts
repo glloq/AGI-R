@@ -439,7 +439,7 @@ export function mountLabEditing(lab: LabEditingHost) {
         openTool('ducts');
         editor.openDuct(focus.id);
       } else {
-        openTool('rooms');
+        openTool(focus.kind === 'stairs' || focus.kind === 'lift' ? 'stairs' : 'rooms');
         editor.showInRooms(focus, y);
       }
     }, planSlot: host.querySelector<HTMLElement>('[data-plan-element-slot]')!, handlingSlot: host.querySelector<HTMLElement>('[data-handling-more]')!, openLevel: tab => void openLevel(tab), arm: kind => tools.arm(kind), reading: host.querySelector<HTMLElement>('[data-reading-slot]')!,
@@ -475,7 +475,7 @@ export function mountLabEditing(lab: LabEditingHost) {
   /** The dragged element comes from a tile of « Outils », whose name it takes. */
   let fromTile = false;
   // « Outils » (lot OU-1): the route tool's panel, its rail and the equipment families.
-  const toolsTab = mountToolsTab(host.querySelector<HTMLElement>('[data-left-tools]')!, () => editor.routePanel);
+  const toolsTab = mountToolsTab(host.querySelector<HTMLElement>('[data-left-tools]')!, () => editor.routePanel, tool => editor.aboutTool(tool));
   const catalog = mountCatalog(host, {
     dragStart: value => { dragged = value; fromTile = false; },
     dragEnd: () => { dragged = undefined; tools.clear(); },

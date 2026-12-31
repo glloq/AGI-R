@@ -21,6 +21,16 @@ import { inferParents } from '../content/hierarchy';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
 
+/** How high (m) a piece found its wall hangs: its own height, or an eye's for a screen or a lamp of the kit, known by its size only. */
+function hangingHeight(piece: Entity): number {
+  if (piece.position[1] > piece.size[1] / 2 + 0.01) return piece.position[1];
+  const kind = piece.mechanism?.type;
+  // R-01 answers an intercom by hand.
+  if (piece.model === 'intercom') return 0.6;
+  if (kind === 'light' || kind === 'speaker') return 1.6;
+  return piece.zia || piece.screen || piece.model === 'projection-screen' || kind === 'lamp' ? Math.max(1.3, piece.size[1] / 2 + 0.6) : 0;
+}
+
 type Editor = ReturnType<typeof mountSandboxEditor>;
 type Session = ReturnType<typeof startSession>;
 type Vec3 = [number, number, number];
@@ -32,6 +42,8 @@ type Proposal =
 
 /** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
 const HAND_HEIGHT = 0.35;
+/** What hangs on a wall unless the author looks at something else that carries it (a table, a machine). */
+const UPRIGHT: ReadonlySet<string> = new Set(['speaker', 'light', 'lamp', 'receiver', 'facing-sensor']);
 /** A camera placed by a click watches from above R-01 (LIENS-17). */
 const WATCH_HEIGHT = 1.6;
 
@@ -349,16 +361,26 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     const camera = first?.kind === 'entity' && first.entity.mechanism?.type === 'security-camera';
     // A control R-01's hand works goes on a wall, not on the door leaf that fills the middle (FINITION-6).
     const control = first?.kind === 'entity' && first.entity.mechanism?.type !== 'speaker' && handGesture(first.entity) !== undefined;
+    // OUTILS-CTRL (greg 2026-12-31): a loudspeaker, a spot or a target lay on the floor as well.
+    const upright = control || (first?.kind === 'entity' && !first.entity.backstage && UPRIGHT.has(first.entity.mechanism?.type ?? ''));
     const onDoor = (px: number, py: number) => hitAt(px, py)?.entity.mechanism?.type === 'door';
-    if (mount === 'any' && !camera && !(control && onDoor(x, middle)) && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    if (mount === 'any' && !camera && !(upright && (onDoor(x, middle) || onRoomFloor(x, middle))) && (!display || (first.valid && !onRoomFloor(x, middle)))) return [x, middle];
+    // How high it hangs once on its wall: where the catalogue draws it (a poster at 1.3 m, a loudspeaker at 1.6 m).
+    const height = first?.kind === 'entity' && editor.document ? hangingHeight(createPiece(editor.document, choice)) : 0;
     let foot: [number, number] | undefined;
     // Finer steps: from afar, 24 px of screen can jump over the whole reach of R-01.
     for (let y = middle; y >= rect.top + 8; y -= foot ? 3 : 24) {
       const proposal = propose(choice, x, y);
-      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5) || (control && onDoor(x, y))) continue;
+      if (!proposal?.valid || (mount === 'any' && hitAt(x, y)!.normal[1] >= 0.5) || (upright && onDoor(x, y))) continue;
       // LIENS-8: the first wall point met is its foot; a control goes up to R-01's hands (docs/140).
-      if ((mount !== 'wall' && !camera && !control) || proposal.kind !== 'entity' || !proposal.entity.mechanism || proposal.entity.mechanism.type === 'decal') return [x, y];
+      if (proposal.kind !== 'entity' || hitAt(x, y)!.normal[1] < -0.5) return [x, y];
       const up = heightAbove(proposal.entity);
+      if (!control && !camera) {
+        // The wall the author looks at takes it there; found further up, it hangs at its own height.
+        if (y === middle || up >= height) return [x, y];
+        foot = [x, y];
+        continue;
+      }
       // A camera goes as high as the wall lets it, up to where it watches from.
       if (camera) {
         if (up >= WATCH_HEIGHT) return [x, y];

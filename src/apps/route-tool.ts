@@ -380,6 +380,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (settings && tubes.selected !== undefined) tubes.select(undefined);
     placePanel();
     if (settings) noteTool.unchoose();
+    if (settings) teleportTool.unchoose();
     host.inspectTool?.(settings);
   };
   /** The route whose settings are in the inspector. */
@@ -397,6 +398,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     roomTool.unchoose();
     ductTool.unchoose();
     noteTool.unchoose();
+    teleportTool.unchoose();
     host.inspectTool(panel);
   }
   /** The model last used of each tool, or its first. */
@@ -542,6 +544,17 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     commit: room => host.commit(room),
     ray: host.ray,
     guides: segments => { trapGuides = segments; guides(); },
+    ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => {
+      if (settings) {
+        if (lines.selected !== undefined) lines.select(undefined);
+        if (tubes.selected !== undefined) tubes.select(undefined);
+        placePanel();
+        roomTool.unchoose();
+        ductTool.unchoose();
+        noteTool.unchoose();
+      }
+      host.inspectTool!(settings);
+    } } : {}),
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(teleportTool.element);
@@ -567,6 +580,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         placePanel();
         roomTool.unchoose();
         ductTool.unchoose();
+        teleportTool.unchoose();
       }
       host.inspectTool!(settings);
     } } : {}),
@@ -1085,6 +1099,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
         roomTool.unchoose();
         ductTool.unchoose();
         noteTool.unchoose();
+        teleportTool.unchoose();
       }
     },
     roomChanged() {

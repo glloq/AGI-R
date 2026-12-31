@@ -27,6 +27,8 @@ export interface TeleportHost {
   ray(x: number, y: number): { origin: readonly number[]; direction: readonly number[] };
   /** Chooses an object in the view and the inspector. */
   select?(id: string): void;
+  /** What is chosen, in the inspector in place of the level's summary (docs/103); nothing: gives it back. */
+  inspect?(settings: HTMLElement | undefined): void;
   /** Draws lines over the view: the way from the chosen trap to where R-01 comes out. */
   guides?(segments: readonly TeleportGuide[]): void;
 }
@@ -75,6 +77,18 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
   element.dataset.teleportSide = '';
   element.hidden = true;
 
+  // The trap chosen is set in the inspector, as everything else (CONTROLE-1).
+  const sheet = document.createElement('div');
+  sheet.className = 'room-side';
+  sheet.dataset.teleportInspector = '';
+  let inspected: string | undefined;
+  function inspect() {
+    const id = open ? chosen : undefined;
+    if (id === inspected) return;
+    inspected = id;
+    host.inspect?.(id ? sheet : undefined);
+  }
+
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
     return current ? floorPlanSchema.parse(current) : undefined;
@@ -117,14 +131,18 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
         <button type="button" data-teleport-step="door" aria-pressed="${step === 'door'}" title="Cliquez une porte ou un passage dans la vue : le piège s’y pose, dans le sens où la caméra regarde">1 · Poser dans une porte</button>
         <button type="button" data-teleport-step="target" aria-pressed="${step === 'target'}"${trap ? '' : ' disabled'} title="Cliquez le sol où R-01 ressort">2 · Choisir l’arrivée</button>
       </div>
-      ${trap && trap.mechanism?.type === 'teleport' ? `<section class="room-chosen" data-teleport-chosen="${escape(trap.id)}"><h4>${escape(trap.label)}</h4>
-        <p class="room-size" data-teleport-target>Arrivée : ${trap.mechanism.target.slice(0, 3).map(value => String(value).replace('.', ',')).filter((_, index) => index !== 1).join(' ; ')}${trap.mechanism.target[1] ? ` (${trap.mechanism.target[1] > 0 ? 'monte' : 'descend'} de ${String(Math.abs(trap.mechanism.target[1])).replace('.', ',')} m)` : ''}</p>
-        <label>Tourne R-01 <select data-teleport-turn>${[0, 1, 2, 3].map(value => `<option value="${value}"${trap.mechanism?.type === 'teleport' && trap.mechanism.turn === value ? ' selected' : ''}>${value * 90}°</option>`).join('')}</select></label>
-        <div class="room-free"><button type="button" data-teleport-flip title="Le piège se déclenche dans l’autre sens">⇄ Autre sens</button><button type="button" data-teleport-remove title="Retire ce piège">Supprimer</button></div>
-      </section>` : ''}
       <p class="route-message" role="status" data-teleport-message data-kind="${messageKind}"${message ? '' : ' hidden'}>${escape(message ?? '')}</p>
       <section class="route-list"><h4>Pièges du niveau (${traps.length})</h4><ul>${traps.length ? traps.map(item => `<li><button type="button" class="route-item" data-teleport-item="${escape(item.id)}" aria-pressed="${item.id === chosen}"><span class="route-item-name">${escape(item.label)}</span></button></li>`).join('')
         : '<li class="route-empty">Aucun : cliquez une porte dans la vue.</li>'}</ul></section>`;
+    sheet.innerHTML = trap && trap.mechanism?.type === 'teleport' ? `<section class="room-chosen" data-teleport-chosen="${escape(trap.id)}"><h4>${escape(trap.label)}</h4>
+        <p class="room-size">Un piège invisible dans une porte : R-01 qui la traverse ressort ailleurs, sans rien voir.</p>
+        <p class="room-size" data-teleport-target>Arrivée : ${trap.mechanism.target.slice(0, 3).map(value => String(value).replace('.', ',')).filter((_, index) => index !== 1).join(' ; ')}${trap.mechanism.target[1] ? ` (${trap.mechanism.target[1] > 0 ? 'monte' : 'descend'} de ${String(Math.abs(trap.mechanism.target[1])).replace('.', ',')} m)` : ''}</p>
+        <label title="De combien R-01 a tourné en ressortant">Rotation <select data-teleport-turn>${[0, 1, 2, 3].map(value => `<option value="${value}"${trap.mechanism?.type === 'teleport' && trap.mechanism.turn === value ? ' selected' : ''}>${value * 90}°</option>`).join('')}</select></label>
+        <div class="room-free"><button type="button" data-teleport-again title="Puis cliquez le sol où R-01 ressort">Changer l’arrivée</button><button type="button" data-teleport-flip title="Le piège se déclenche dans l’autre sens">⇄ Autre sens</button><button type="button" data-teleport-remove title="Retire ce piège">Supprimer</button></div>
+        ${host.select ? '<div class="room-free"><button type="button" data-teleport-all title="Nom, liens et réactions, place exacte">Tous ses réglages ›</button></div>' : ''}
+      </section>` : '';
+    if (!host.inspect) element.append(sheet);
+    inspect();
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-teleport-step]')) button.onclick = () => {
       step = button.dataset.teleportStep as 'door' | 'target';
       say(step === 'door' ? 'Cliquez une porte ou un passage dans la vue.' : 'Cliquez le sol où R-01 doit ressortir.', 'info');
@@ -132,21 +150,27 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
     };
     for (const button of element.querySelectorAll<HTMLButtonElement>('[data-teleport-item]')) button.onclick = () => {
       chosen = button.dataset.teleportItem;
-      host.select?.(chosen!);
+      if (!host.inspect) host.select?.(chosen!);
       render();
     };
-    element.querySelector<HTMLSelectElement>('[data-teleport-turn]')?.addEventListener('change', event => {
+    sheet.querySelector<HTMLSelectElement>('[data-teleport-turn]')?.addEventListener('change', event => {
       const value = Number((event.target as HTMLSelectElement).value);
       const id = chosen;
       commitEntities(entities => entities.map(item => item.id === id && item.mechanism?.type === 'teleport' ? { ...item, mechanism: { ...item.mechanism, turn: value } } as Entity : item));
       render();
     });
-    element.querySelector<HTMLButtonElement>('[data-teleport-flip]')?.addEventListener('click', () => {
+    sheet.querySelector<HTMLButtonElement>('[data-teleport-all]')?.addEventListener('click', () => { if (chosen) host.select?.(chosen); });
+    sheet.querySelector<HTMLButtonElement>('[data-teleport-again]')?.addEventListener('click', () => {
+      step = 'target';
+      say('Cliquez le sol où R-01 doit ressortir.', 'info');
+      render();
+    });
+    sheet.querySelector<HTMLButtonElement>('[data-teleport-flip]')?.addEventListener('click', () => {
       const id = chosen;
       commitEntities(entities => entities.map(item => item.id === id && item.mechanism?.type === 'teleport' ? { ...item, mechanism: { ...item.mechanism, direction: -item.mechanism.direction as 1 | -1 } } as Entity : item));
       render();
     });
-    element.querySelector<HTMLButtonElement>('[data-teleport-remove]')?.addEventListener('click', () => {
+    sheet.querySelector<HTMLButtonElement>('[data-teleport-remove]')?.addEventListener('click', () => {
       const id = chosen;
       if (commitEntities(entities => entities.filter(item => item.id !== id))) {
         chosen = undefined;
@@ -234,12 +258,21 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
       element.hidden = !value;
       if (value) render();
       else {
+        inspect();
         host.guides?.([]);
         const canvas = stage.querySelector('canvas');
         if (canvas) canvas.dataset.teleportTool = '';
       }
     },
     get open() { return open; },
+    /** Something else was chosen: the trap leaves the inspector. */
+    unchoose() {
+      if (inspected === undefined) return;
+      inspected = chosen = undefined;
+      step = 'door';
+      host.inspect?.(undefined);
+      render();
+    },
     roomChanged() { render(); },
     pointerDown(event: PointerEvent): boolean {
       if (!open || event.button !== 0 || !(event.target instanceof HTMLCanvasElement) || event.altKey || event.shiftKey || event.ctrlKey) return false;
@@ -249,7 +282,8 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
       return true;
     },
     keyDown(event: KeyboardEvent): boolean {
-      if (!open || event.key !== 'Escape' || step === 'door') return false;
+      if (!open || event.key !== 'Escape' || (step === 'door' && !chosen)) return false;
+      if (step === 'door') chosen = undefined;
       step = 'door';
       say(undefined);
       render();

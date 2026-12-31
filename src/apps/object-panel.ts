@@ -1132,8 +1132,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       if ('reason' in made) throw new Error(made.reason);
       return made.plan;
     };
-    const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: element.kind === 'duct' ? 'Outils › Architecture › Conduits, ce conduit choisi : ses points dans la vue' : 'Outils › Architecture › Pièces, cet élément choisi : le déplacer, le redimensionner, régler ses étages dans la vue' },
-      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, element.kind === 'duct' ? 'Modifier dans l’outil Conduits ›' : 'Modifier dans l’outil Pièces ›'));
+    const climb = element.kind === 'stairs' || element.kind === 'lift';
+    const open = el('button', { type: 'button', className: 'inspector-open-meshes', title: climb ? 'Outils › Architecture › Escaliers et ascenseurs, celui-ci choisi : tous ses réglages' : element.kind === 'duct' ? 'Outils › Architecture › Conduits, ce conduit choisi : ses points dans la vue' : 'Outils › Architecture › Pièces, cet élément choisi : le déplacer, le redimensionner, régler ses étages dans la vue' },
+      el('span', { className: 'open-meshes-kind' }, planElementLabel(plan, element)), el('span', { className: 'open-meshes-action' }, climb ? 'Modifier dans l’outil Escaliers ›' : element.kind === 'duct' ? 'Modifier dans l’outil Conduits ›' : 'Modifier dans l’outil Pièces ›'));
     open.dataset.openPlanElement = '';
     // A teleport is set by the duct it leaves from; a lamp and an opening have all their settings here.
     const owner = element.kind === 'portal' ? plan.portals.find(item => item.id === element.id)?.from : undefined;
@@ -1141,10 +1142,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     open.hidden = !actions.openPlan || !target;
     open.onclick = () => { if (target) actions.openPlan?.(target, entity.position[1]); };
     // An opening and a lamp have all their settings in their own sheet: no empty « Pièce » frame above it.
-    if (!open.hidden || (element.kind !== 'lamp' && element.kind !== 'door')) section.append(el('h3', {}, element.kind === 'duct' || element.kind === 'portal' ? 'Conduit' : 'Pièce'));
+    if (!open.hidden || (element.kind !== 'lamp' && element.kind !== 'door')) section.append(el('h3', {}, climb ? 'Entre les étages' : element.kind === 'duct' || element.kind === 'portal' ? 'Conduit' : 'Pièce'));
     section.append(open);
     // Walls, floors, ceilings: their place belongs to the plan; the lock opens it by hand.
-    if (entity.structure === 'wall' || entity.structure === 'floor' || entity.structure === 'ceiling') {
+    if (!climb && element.kind !== 'hatch' && (entity.structure === 'wall' || entity.structure === 'floor' || entity.structure === 'ceiling')) {
       const locked = editor.isLocked(entity.id);
       const lock = el('button', { type: 'button', title: locked ? 'Suit sa pièce : cliquer pour le déplacer ou le redimensionner à la main' : 'Ouvert : modifiable dans la vue jusqu’à ce que vous le refermiez' },
         locked ? '🔒 Suit sa pièce' : '🔓 Position libre (cliquer pour refermer)');
@@ -1897,7 +1898,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
    * room schema. Nothing to set (logic gates, presence plate, indicator): no section.
    */
   function genericSection(entity: Entity, mechanism: Mechanism, said: readonly string[] = []): HTMLElement | undefined {
-    const section = el('section', {}, el('h3', {}, mechanismNames[mechanism.type]));
+    const section = el('section', {}, el('h3', {}, mechanism.type === 'speaker' && entity.soundPurpose === 'ambience' ? 'Ambiance sonore' : mechanismNames[mechanism.type]));
     const fine = el('details', { className: 'settings-advanced' }, el('summary', {}, 'Réglages fins'));
     // Way and speed of a drawn line belong to the line (« Tapis tracé »), a duct's belt to its duct: set on one piece, they
     // would be lost at the next change of the line or the plan.
