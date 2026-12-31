@@ -510,7 +510,7 @@ export class KitLibrary {
     const built = new Map<string, BufferGeometry[]>();
     const meshes: Mesh[] = [];
     const faces = shellFaces(entities, zones);
-    // Fixed posters (view.ts): one batch per page of the shared atlas, never outlined.
+    // Fixed posters (view.ts): one batch per page of the shared atlas (and one for its displays on a holder), never outlined.
     const posters = new Map<Material, BatchBuffer>();
     for (const entity of entities) {
       const poster = entity.mechanism?.type === 'decal' ? visuals.get('decals').atlasDecal(entity, this.decals, this.draw, later && (start => later(entity, start))) : undefined;

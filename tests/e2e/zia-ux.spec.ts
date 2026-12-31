@@ -86,6 +86,8 @@ test('ZUX-6 : une sortie lâchée dans le vide propose le nœud suivant, là', a
   const graph = page.locator('[data-dlg-graph]');
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(3);
   const drop = async (out: string) => {
+    // The graph is framed on the frame after it is drawn: on a loaded runner, the output still moved after it was measured.
+    await page.evaluate(() => new Promise<void>(done => { requestAnimationFrame(() => requestAnimationFrame(() => done())); }));
     const from = (await graph.locator(`[data-dlg-out="${out}"]`).boundingBox())!;
     const box = (await graph.boundingBox())!;
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
