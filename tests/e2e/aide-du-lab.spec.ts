@@ -1,0 +1,66 @@
+// Aide du Lab (docs/247) : chaque étape éclaire sa zone, dans la pièce vide (la première qu'un
+// auteur ouvre) et dans Complexe ; « Aide » joue le chapitre de l'onglet ouvert et ne change rien.
+import { expect, test, type Page } from '@playwright/test';
+import { LAB_GUIDE } from '../../src/content/lab-guide';
+import { atelier, hooks } from './ui';
+
+const guide = (page: Page) => page.locator(hooks.guide.window);
+async function openLab(page: Page, scene: string, name = 'construire') {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto(`./?page=studio&scene=${scene}&edit=1&atelier=${name}`);
+  await expect(page.locator(hooks.tester)).toBeVisible({ timeout: 40_000 });
+}
+
+for (const scene of ['vide', 'complexe']) test(`tout le tuto : chaque étape montre sa zone (${scene})`, async ({ page }) => {
+  test.setTimeout(process.env.CI ? 240_000 : 120_000);
+  await openLab(page, scene);
+  await page.locator(hooks.open.aide).click();
+  await guide(page).locator(hooks.guide.raccourcis).click();
+  await guide(page).locator(hooks.guide.toutLeTuto).click();
+  for (const chapter of LAB_GUIDE) for (const step of chapter.steps) {
+    const name = `${chapter.id}/${step.id}`;
+    await expect(guide(page), name).toHaveAttribute('data-step', name);
+    await expect(guide(page), name).not.toHaveAttribute('data-waiting', '', { timeout: 25_000 });
+    // « soft » : un seul passage nomme toutes les zones perdues.
+    await expect.soft(guide(page), `${name} : zone introuvable, corriger src/content/lab-guide.ts`).toHaveAttribute('data-found', String(step.show.length));
+    await expect(guide(page).locator('.lab-guide-card'), name).toBeInViewport({ ratio: 1 });
+    await guide(page).locator(hooks.guide.suivant).click();
+  }
+  await expect(guide(page)).toHaveCount(0);
+  await expect(atelier(page, 'construire')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('[data-edit-undo]')).toBeDisabled();
+});
+
+test('Aide : le chapitre de l’onglet ouvert, ses raccourcis, puis tout revient en place', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await openLab(page, 'vide', 'orchestrer');
+  await expect(atelier(page, 'orchestrer')).toHaveAttribute('aria-pressed', 'true', { timeout: 20_000 });
+  await page.locator(hooks.leftTab.arborescence).click();
+  await page.locator(hooks.open.aide).click();
+  await expect(guide(page)).toHaveAttribute('data-step', 'orchestrer/cartes');
+  await expect(guide(page).locator(hooks.guide.precedent)).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(guide(page)).toHaveAttribute('data-step', 'orchestrer/creer');
+  await page.keyboard.press('ArrowLeft');
+  for (let step = 0; step < 5; step++) await guide(page).locator(hooks.guide.suivant).click();
+  await expect(guide(page)).toHaveAttribute('data-step', 'orchestrer/raccourcis');
+  await guide(page).locator(hooks.guide.suivant).click();
+  await expect(guide(page)).toHaveCount(0);
+  await expect(atelier(page, 'orchestrer')).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator(hooks.leftTab.arborescence)).toHaveAttribute('aria-selected', 'true');
+  // Échap ferme ; les commandes de R-01 restent à un clic.
+  await page.locator(hooks.open.aide).click();
+  await page.keyboard.press('Escape');
+  await expect(guide(page)).toHaveCount(0);
+  await page.locator(hooks.open.aide).click();
+  await guide(page).locator(hooks.guide.raccourcis).click();
+  await guide(page).locator(hooks.guide.commandes).click();
+  await expect(page.locator(hooks.dialog.aide)).toBeVisible();
+  await page.locator(hooks.dialog.aide).locator(hooks.fermer).click();
+  // Pendant un test : les commandes, pas la visite.
+  await page.locator(hooks.tester).click();
+  await expect(page.locator(hooks.editer)).toBeVisible({ timeout: 20_000 });
+  await page.locator(hooks.open.aide).click();
+  await expect(page.locator(hooks.dialog.aide)).toBeVisible();
+  await expect(guide(page)).toHaveCount(0);
+});

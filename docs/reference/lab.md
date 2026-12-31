@@ -5,6 +5,7 @@ Le Lab est l'outil de l'auteur : construire un niveau, le tester, l'exporter. Ad
 ## Commun à tous les ateliers
 
 - **Barre du haut** : Annuler, Rétablir, Charger, Exporter, Nouveau niveau, Tester, les sept ateliers, Plan, Réglages du niveau, Aide.
+- **Aide** joue la visite de l'onglet ouvert : la zone expliquée reste éclairée, une carte la commente, puis viennent les raccourcis, « Tout le tuto » et les commandes de R-01. Pendant un test, elle ouvre les commandes. Les étapes sont dans `src/content/lab-guide.ts` : une zone déplacée ou un outil changé se corrige là ([docs/247](../247-aide-du-lab.md)).
 - **Gauche** : ce qu'on ajoute ou cherche. **Centre** : la vue ou le graphe. **Droite** : l'inspecteur de l'objet choisi.
 - La sélection suit d'un atelier à l'autre. Une remarque ou un lien ouvre l'atelier où le point se règle ([docs/140](../140-coherence-du-lab.md)).
 - Le **plan 2D** remplace la vue 3D quand la hauteur ne compte pas.

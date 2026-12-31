@@ -5,6 +5,7 @@ import { controlsHelp, labRobotBoot, preferenceFields, profileField, readPrefere
 import { closeOutside } from './color-picker/field-palette';
 import { icon } from './icons';
 import { tabStep } from './dom';
+import { lazyPart } from './lab-outdated';
 import { brightness } from './player-corner';
 import { bindPanelToggle, bindSplitter, rememberLayout } from './panel-columns';
 
@@ -52,7 +53,7 @@ export function studioLayout(host: HTMLElement, title: string, inspector: string
           <button class="icon-button has-icon" type="button" data-open-level data-edit-only aria-label="Réglages du niveau" title="Réglages du niveau : général, ambiance, objectifs, textes, chargement, Ghost Protocol, Browser Protocol, performances, statistiques, vérification">${icon('flag')}</button>
           <button type="button" class="has-icon" data-note-here data-play-only title="Noter : cliquez l’endroit dans la vue, puis écrivez, sans quitter le test. Touche J : la note va tout de suite sous le pointeur de la souris. Elle vous attend dans Construire">${icon('edit')}<span>Noter</span></button>
           <button type="button" class="has-icon" data-open-test data-play-only aria-pressed="false" title="Contrôles du test : passer une étape, volumes, luminosité, vitesse, repère, portes, batterie">${icon('sliders')}<span>Contrôles du test</span></button>
-          <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide">${icon('help')}</button>
+          <button type="button" class="icon-button has-icon" data-open-help aria-label="Aide" title="Aide : la visite de l’onglet ouvert et ses raccourcis ; pendant un test, les commandes de R-01">${icon('help')}</button>
           <button type="button" class="icon-button has-icon" data-open-settings data-edit-only aria-label="Réglages du Lab" title="Réglages du Lab (profil, chargement, mesures, sons, mode BD…) ; ceux du jeu sont sur l’engrenage de la vue">${icon('settings')}</button>
         </div>
       </div>
@@ -136,8 +137,6 @@ ${floorPlanMarkup}
         ${controlsHelp}
         <h3>En test</h3>
         <p><kbd>J</kbd> : écrire une note d’auteur sur l’endroit visé par la souris (« Noter » : sur le prochain clic) ; le test attend, puis reprend.</p>
-        <h3>En édition</h3>
-        <p>Outils à droite de la vue : sélection (par défaut : un clic choisit, glisser tourne la vue), déplacement (flèches), rotation (anneaux), échelle (poignées, « Garder les proportions » juste dessous). Clic : choisir un objet ou une face (<kbd>Maj</kbd>+clic, ou <kbd>Maj</kbd>+glisser un cadre : plusieurs, qui se rangent ou se remplacent avec la barre au bas de la vue) · <kbd>R</kbd> : tourner du pas de rotation · <kbd>Suppr</kbd> · <kbd>Ctrl</kbd>+<kbd>Z</kbd>/<kbd>Y</kbd> (ou les flèches de l’en-tête). La barre au-dessus de la vue règle le pas de la grille (5 cm par défaut) et de la rotation (10° par défaut) et porte les actions sur la sélection : copier (<kbd>Ctrl</kbd>+<kbd>C</kbd>), coller (<kbd>Ctrl</kbd>+<kbd>V</kbd>), supprimer (<kbd>Suppr</kbd>), lier (<kbd>K</kbd>), libérer (<kbd>Maj</kbd>+<kbd>K</kbd>), cacher (<kbd>Ctrl</kbd>+<kbd>H</kbd>), tout montrer (<kbd>Alt</kbd>+<kbd>H</kbd>), bloquer le déplacement. <kbd>F</kbd> cadre la sélection, <kbd>I</kbd> l’isole. Vue : glisser dans le vide ou clic molette maintenu pour tourner autour du pivot, clic droit ou <kbd>Z</kbd><kbd>Q</kbd><kbd>S</kbd><kbd>D</kbd> pour glisser la vue à la même hauteur, <kbd>Ctrl</kbd> + clic droit pour la glisser aussi en hauteur, molette pour zoomer ; cube : clic sur une face, glisser pour tourner ; curseurs du zoom (à gauche) et de la hauteur de la caméra (à droite).</p>
         <form method="dialog"><button data-close>Fermer</button></form>
       </dialog>
       <dialog class="studio-modal" data-settings aria-label="Réglages du Lab">
@@ -256,7 +255,7 @@ ${floorPlanMarkup}
       next.focus();
     };
   }
-  for (const [button, dialog] of [['[data-open-help]', '[data-help]'], ['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-assets]', '[data-assets]'], ['[data-open-new]', '[data-new-room]']] as const) {
+  for (const [button, dialog] of [['[data-open-settings]', '[data-settings]'], ['[data-open-load]', '[data-load]'], ['[data-open-export]', '[data-export]'], ['[data-open-assets]', '[data-assets]'], ['[data-open-new]', '[data-new-room]']] as const) {
     // One click opens the window, the next closes it (« Charger », lot OUTILS-2, note 4).
     host.querySelector<HTMLButtonElement>(button)!.onclick = () => {
       const window = host.querySelector<HTMLDialogElement>(dialog)!;
@@ -264,6 +263,14 @@ ${floorPlanMarkup}
       else window.showModal();
     };
   }
+  // « Aide » (docs/247): in edition, the visit of the open atelier; in a test, R-01's commands.
+  const help = host.querySelector<HTMLDialogElement>('[data-help]')!;
+  const guide = lazyPart('Aide du Lab', () => import('./lab-guide'));
+  host.querySelector<HTMLButtonElement>('[data-open-help]')!.onclick = async () => {
+    if (help.open) help.close();
+    else if (shell.dataset.mode !== 'edit') help.showModal();
+    else (await guide())?.openLabGuide(shell, () => help.showModal());
+  };
   // Ateliers (docs/41): « Construire » is the editor itself, so it only has to close the atelier
   // that is open. Its pressed state mirrors the other segments'.
   const build = host.querySelector<HTMLButtonElement>('[data-atelier-build]')!;
