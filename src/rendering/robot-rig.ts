@@ -29,7 +29,7 @@ export interface RobotRig {
   readonly triangles: number;
   setPose(pose: SuspensionPose): void;
   crouch(seconds: number): void;
-  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger' | 'arms' | 'legs'>): void;
+  express(mood: Pick<MoodPose, 'lift' | 'pitch' | 'roll' | 'shift' | 'tracks' | 'stagger' | 'arms' | 'legs' | 'standing'>): void;
   closeEyes(closed: number): void;
   fold(folded: boolean): void;
   /** The robot mode, for a model that changes shape with it (the low-poly one only folds its head). */

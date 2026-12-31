@@ -286,3 +286,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0313](0313-meubler-sans-trace.md) | Meubler une pièce écrit des objets ordinaires : ni thème ni tirage gardés dans le niveau |
 | [0319](0319-solide-qui-penche-porte-et-pousse.md) | Un solide qui penche porte R-01, un solide qui tourne pousse les caisses |
 | [0321](0321-squelette-garde-a-cote-de-la-forme.md) | Le squelette d'un GLB est gardé à côté de la forme, reliée à la publication |
+| [0317](0317-humeurs-debout-ecrites-en-gestes.md) | Les humeurs de R-01 debout sont écrites comme des gestes |

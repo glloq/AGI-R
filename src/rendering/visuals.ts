@@ -38,6 +38,8 @@ export interface Visuals {
   readonly screens: typeof import('./screen-visuals');
   /** R-01's photos and what the projectors throw (lot OPTIM-5). */
   readonly photo: typeof import('./photo-visuals');
+  /** What R-01 does of its moods on its two legs (docs/245). */
+  readonly standing: typeof import('../runtime/standing-moods');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -108,5 +110,11 @@ export const visuals = new Systems<Visuals>({
     label: 'photos et projections',
     load: () => import('./photo-visuals'),
     needs: ({ level, text }) => /"type":"photo-projector"|"kind":"photo"/.test(text) || robotTakesPhotos(level),
+  },
+  standing: {
+    label: 'mouvements de R-01 debout',
+    optional: true,
+    load: () => import('../runtime/standing-moods'),
+    needs: ({ text }) => /"robotModes":\{[^}]*"humanoid"/.test(text),
   },
 });

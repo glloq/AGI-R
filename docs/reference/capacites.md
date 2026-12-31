@@ -37,6 +37,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | une barrière qui se lève, un tourniquet, une pale, un pont-levis, une bascule : l'obstacle tourne avec l'objet, porte R-01 en penchant et pousse les caisses | Animer › « Rotation » d'un objet solide | [224](../224-obstacles-qui-tournent.md) |
 | une cinématique, un plan de caméra | Animer › Séquences et Cinématiques | [144](../144-camera-de-cinematique.md) |
 | un geste de R-01 | Animer › Robot | [36](../36-animations-robot.md), [202](../202-bras-mains-jambes-dans-les-gestes.md) |
+| changer ce que R-01 fait de lui-même, en humanoïde seulement | Personnages › R-01 › Ses formes › **Humanoïde** | [245](../245-humanoide-anime.md) |
 | une ligne de production | Déco et construction › **Industrie** | [161](../161-usine-automatisee.md), [172](../172-options-des-machines.md) |
 | un objet qu'on pousse, traîne ou porte | l'objet choisi › **Porter, traîner, pousser** | [193](../193-porter-trainer-pousser.md) |
 
