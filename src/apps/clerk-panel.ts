@@ -6,6 +6,7 @@ import { gestureClip, momentChoice, puppetClips, setMoment, type MomentChoice, t
 import { puppetIn, puppetOf, type Puppet } from '../content/puppets';
 import { puppetGestureKeys } from './puppet-keys';
 import type { Entity, Room } from '../content/room';
+import { choiceFold } from './choice-fold';
 import { el } from './dom';
 
 /**
@@ -45,6 +46,9 @@ export function clerkExitsSection(entity: Entity, room: Room, edit: (change: (ro
   return section;
 }
 
+/** A character with no more moments than this shows them all (the Z-PET, the slime). */
+const MOMENTS_IN_SIGHT = 5;
+
 /**
  * « Gestes » of a character of the kit (lot CLERK-2; the Z-PET, docs/199): what it does at each moment,
  * its own way, a ready-made gesture or an animation of the level. ✎ copies the gesture into « Animer »,
@@ -61,6 +65,7 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
   const worn = entity.importedModel ? knownModel(entity.importedModel)?.manifest : undefined;
   if (worn && puppet.mark && !puppetIn(worn.parts)) section.append(el('p', { className: 'hint' }, `Ce modèle n’a pas les articulations du ${puppet.name.toLowerCase()} : ses gestes ne s’y voient pas. Remettez le modèle d’origine, puis refaites la copie dans Meshs.`));
   const clips = puppetClips(room, id);
+  const rows: { readonly row: HTMLElement; readonly made: boolean }[] = [];
   for (const { event, words: what, gesture: usual, route, knock } of puppet.moments) {
     if ((route && !entity.route) || (knock && !entity.companion?.knock)) continue;
     const chosen = momentChoice(room, id, event, puppet, mode);
@@ -93,8 +98,12 @@ export function puppetGesturesSection(entity: Entity, room: Room, edit: (change:
       })();
       row.append(open);
     }
-    section.append(row);
+    rows.push({ row, made: Boolean(chosen) });
   }
+  // A long list keeps in sight what the author chose; the moments it plays its own way wait under it (docs/246).
+  const own = rows.length > MOMENTS_IN_SIGHT ? rows.filter(({ made }) => !made).map(({ row }) => row) : [];
+  section.append(...rows.map(({ row }) => row).filter(row => !own.includes(row)));
+  if (own.length) section.append(choiceFold('moments', own.length === rows.length ? 'Choisir un geste' : 'Autres moments', `${own.length} à sa façon`, ...own));
   section.append(el('p', { className: 'hint' }, `Chaque choix est une réaction visible dans Orchestrer. ✎ copie le geste dans Personnages : ${puppet.joints} y ont chacun leur curseur${puppet.voiced ? ', et la voix du geste reste' : ''}.${puppet.note ? ` ${puppet.note}` : ''}`));
   return section;
 }

@@ -131,8 +131,8 @@ export const entityFieldsMarkup = `
 
 /** Game settings of a display: when the player sees it, and whether it is a needed clue. */
 export const displayBehaviourMarkup = `
-  <fieldset class="entity-decal" data-decal-behaviour hidden>
-    <legend>Visibilité et indice</legend>
+  <details class="settings-advanced choice-fold" data-decal-behaviour data-remember="decal-behaviour" hidden>
+    <summary>Visibilité et indice <span class="summary-detail" data-decal-behaviour-summary></span></summary>
     <label>Visibilité <select data-decal-reveal>
       <option value="always">Toujours visible</option>
       <option value="robot-lamp">Sous la lampe du robot</option>
@@ -140,7 +140,7 @@ export const displayBehaviourMarkup = `
     </select></label>
     <label data-decal-light-label>Lampe <select data-decal-light></select></label>
     <label class="inline"><input data-decal-clue type="checkbox"> Indice nécessaire (jamais réduit ni masqué par la qualité graphique)</label>
-  </fieldset>
+  </details>
 `;
 
 /** Collisions of a kit prop with a top and legs: a physical setting, not an appearance. */
@@ -162,8 +162,8 @@ export const sandboxEditorMarkup = `
           <ul class="connection-list" data-room-links></ul>
         </details>
         <details class="edit-group" open data-interactions data-remember="interactions"><summary>Fonctionnement</summary>
-        ${displayBehaviourMarkup}
         <div class="object-settings" data-object-settings></div>
+        ${displayBehaviourMarkup}
         </details>
         <details class="edit-group" open data-handling-group data-remember="handling" hidden><summary>Porter, traîner, pousser <span class="summary-detail" data-handling-summary></span></summary>
         <div data-handling-body></div>

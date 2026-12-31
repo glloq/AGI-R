@@ -2,7 +2,7 @@
 // dans l'inspecteur (ADR 0085).
 import { expect, test, type Page } from '@playwright/test';
 import { openTestRoom, selectEntity, shelllessRoom } from './helpers';
-import { hooks } from './ui';
+import { hooks, openChoice } from './ui';
 
 /** The room as it is, from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -27,6 +27,7 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   await expect(free.locator('button')).toHaveCount(12);
   await expect(free.locator('button').first()).toHaveText('');
   await expect(free).toHaveAttribute('data-value', 'bulb');
+  await openChoice(page, 'lamp');
   await free.locator('[data-lamp-look="globe"]').click();
   await expect(page.locator('[data-inspector-lamp-picker]')).toHaveAttribute('data-value', 'globe');
   await expect(page.locator('[data-inspector-lamp-picker] [data-lamp-look="globe"] img')).toHaveAttribute('src', /^data:image\/png/);
@@ -112,6 +113,7 @@ test('plan : lampes au plafond en images, posées, changées, retirées ; le mê
   await selectEntity(page, 'plan-lamp-lampe-2');
   const inspector = page.locator('[data-inspector-lamp-picker]');
   await expect(inspector.locator('button')).toHaveCount(13);
+  await openChoice(page, 'lamp');
   await inspector.locator('[data-lamp-look="panel"]').click();
   await expect(view).toHaveAttribute('data-edit-selection', 'plan-lamp-lampe-2');
   await expect(page.locator('[data-inspector-lamp-picker]')).toHaveAttribute('data-value', 'panel');

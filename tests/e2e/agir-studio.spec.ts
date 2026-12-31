@@ -1,7 +1,7 @@
 // AGI-R Studio : une seule interface pour construire, configurer et tester.
 import { expect, test, type Page } from '@playwright/test';
 import { approachPrompt, editorAction, editorTool, entityCount, fixtureRoom, frameSelection, openFiles, openTestRoom, readLevelFile, ROOM_SCHEMA_VERSION, selectEntity, setProfile } from './helpers';
-import { hooks } from './ui';
+import { hooks, openChoice } from './ui';
 
 /** The room as it is (edited or not), from « Exporter » in the header. */
 async function downloadRoom(page: Page) {
@@ -1325,6 +1325,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
   const preview = settings.locator('[data-step-preview="lever"]');
   await expect(preview.locator('.step-mark')).toHaveCount(3);
   // Every field applies on its own when it is left: no « Apply » button (docs/34).
+  await openChoice(preview, 'detents');
   await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').fill('-40 ; 0 ; 20 ; 40');
   await preview.getByLabel('Crans (degrés, croissants, 2 à 12)').blur();
   await expect(settings.locator('[data-step-preview="lever"] .step-mark')).toHaveCount(4);

@@ -270,12 +270,12 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   assemblyPanel.hidden = true;
   const head = q<HTMLElement>('[data-inspector-head]');
   head.before(assemblyPanel);
-  // « Garniture » (outil Déco, greg 2026-12-21): how the chosen furniture is filled, above its assembly.
+  // « Garniture » (outil Déco, greg 2026-12-21): how the chosen furniture is filled, under its name and model.
   const garnishPanel = document.createElement('div');
   garnishPanel.className = 'garnish-panel';
   garnishPanel.dataset.garnishPanel = '';
   garnishPanel.hidden = true;
-  assemblyPanel.before(garnishPanel);
+  head.after(garnishPanel);
   const transformSummary = q<HTMLElement>('[data-transform-summary]');
   rememberFolds(panel);
   let textures: Choice[] = [];
@@ -1454,7 +1454,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const current = prop();
     const wiring = draft && current ? entityConnections(draft, current.id) : undefined;
     // The plan wires a door to its second leaf, and rewrites it: not a link of the author's.
-    const targets = (wiring?.output?.targets ?? []).filter(target => !current!.id.startsWith('plan-door-') || target.id !== current!.id.replace('plan-door-', 'plan-leaf-'));
+    const ownLeaf = current?.id.startsWith('plan-door-') ? current.id.replace('plan-door-', 'plan-leaf-') : undefined;
+    const targets = (wiring?.output?.targets ?? []).filter(target => target.id !== ownLeaf);
     const rows: HTMLElement[] = [];
     const spare: HTMLElement[] = [];
     /** Objects it commands, however they listen. */
@@ -1555,7 +1556,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       const number = output.type === 'number';
       const out: HTMLElement[] = [];
       // What goes by the signal of its trap or its trip, or through a gate « ET » of the machines (docs/73, TABLES-2).
-      const unwired = number ? [] : rewardsOf(room, current.id).map(id => entity(id)!).filter(item => !targets.some(target => target.id === item.id));
+      const unwired = number ? [] : rewardsOf(room, current.id).map(id => entity(id)!).filter(item => item.id !== ownLeaf && !targets.some(target => target.id === item.id));
       const gates = new Set(unwired.flatMap(item => room.links.filter(link => link.to === item.id).map(link => link.from)));
       const shown = targets.filter(target => !gates.has(target.id));
       for (const target of shown) {

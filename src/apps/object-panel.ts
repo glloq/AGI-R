@@ -72,6 +72,7 @@ import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
+import { choiceFold } from './choice-fold';
 import { doorTabs } from './plan/door-tabs';
 import { hasPartsSection, placeNumbers } from './parts-panel';
 import { formSection } from './form-panel';
@@ -256,7 +257,8 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     });
     picker.set(planned ? own?.look : worn);
     picker.element.dataset.inspectorLampPicker = '';
-    return el('div', {}, el('h4', {}, 'Modèle de lampe'), picker.element);
+    const look = planned ? own?.look : worn;
+    return choiceFold('lamp', 'Modèle de lampe', look ? LAMP_LOOK_SPECS[look].label : planned ? 'du style de la pièce' : '', picker.element);
   }
 
   function lightSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'light' }>) {
@@ -456,9 +458,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       };
       list.append(chip);
     }
-    part.append(el('h4', {}, `Lignes, dans l’ordre (${SCORE_ROWS} au plus)`), list);
+    // The lines shown are read in one sentence; the counters to choose from are under it (docs/246).
+    const said = el('p', { className: 'score-lines-now' }, lines.map((line, index) => `${index + 1}. ${scoreLineLabel(line)}`).join(' · ') || 'Aucune ligne choisie');
+    said.dataset.scoreLinesNow = '';
+    const basic = el('button', { type: 'button', onclick: () => put({}) }, 'Revenir aux lignes de base');
+    part.append(el('h4', {}, 'Lignes, dans l’ordre'), said, choiceFold('score-lines', 'Choisir les lignes', `${lines.length} sur ${SCORE_ROWS}`, list, basic));
     part.append(checkbox('Compléter l’écran par des compteurs pris au hasard', scores.random !== false, on => put({ ...scores, random: on ? undefined : false })));
-    part.append(el('button', { type: 'button', onclick: () => put({}) }, 'Revenir aux lignes de base'));
     return part;
   }
 
@@ -851,7 +856,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       // The field keeps the focus, which normally keeps the panel: redraw the preview anyway.
       void render(true);
     };
-    section.append(field('Crans (degrés, croissants, 2 à 12)', list));
+    section.append(choiceFold('detents', 'Tous les crans d’un coup', '', field('Crans (degrés, croissants, 2 à 12)', list)));
     section.querySelector('.hint')!.textContent = 'Aperçu du panneau ouvert avec E. Choisissez un cran (clic, glisser ou flèches), puis réglez-le au curseur.';
     return section;
   }
@@ -1127,7 +1132,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const target: PlanElement | undefined = owner ? { kind: 'duct', id: owner } : element.kind === 'lamp' || element.kind === 'door' || element.kind === 'portal' ? undefined : element;
     open.hidden = !actions.openPlan || !target;
     open.onclick = () => { if (target) actions.openPlan?.(target, entity.position[1]); };
-    section.append(el('h3', {}, element.kind === 'duct' || element.kind === 'portal' ? 'Conduit' : 'Pièce'), open);
+    // An opening and a lamp have all their settings in their own sheet: no empty « Pièce » frame above it.
+    if (!open.hidden || (element.kind !== 'lamp' && element.kind !== 'door')) section.append(el('h3', {}, element.kind === 'duct' || element.kind === 'portal' ? 'Conduit' : 'Pièce'));
+    section.append(open);
     // Walls, floors, ceilings: their place belongs to the plan; the lock opens it by hand.
     if (entity.structure === 'wall' || entity.structure === 'floor' || entity.structure === 'ceiling') {
       const locked = editor.isLocked(entity.id);
@@ -1451,6 +1458,14 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     const showDoor = () => picker.set({ kind: door.kind, look: door.look, motion: door.motion, flip: door.flip, tint: door.tint }, nowhere);
     showDoor();
     picker.element.dataset.inspectorDoorPicker = '';
+    // Ten pictures of leaves behind the one worn; the few passages and robot flaps stay in sight. Another tab opens them.
+    const grid = picker.element.querySelector<HTMLElement>('.door-tabs-grid')!;
+    if (door.kind === 'door' || door.kind === 'sliding') {
+      const models = choiceFold('door', 'Modèle', door.look ? DOOR_LOOK_SPECS[door.look].label : 'Panneau lisse');
+      grid.replaceWith(models);
+      models.append(grid);
+      picker.element.addEventListener('click', event => { if ((event.target as Element).closest('[data-door-family]') && !models.open) models.querySelector('summary')!.click(); });
+    }
     const size = (key: 'width' | 'height', label: string) => {
       const input = el('input', { type: 'number', min: '0.4', max: key === 'width' ? '8' : '7.5', step: '0.05', value: String(door[key]) });
       input.dataset.inspectorDoorField = key;
@@ -2237,7 +2252,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       const planDoor = planDoorSection(room, entity);
       // A machine of a line, a zone: one sheet, what it does then its numbers then its plugs (docs/246).
       const parts = form && hasPartsSection(entity) ? form : undefined;
-      const top = [planElement, parts ? undefined : form].filter(node => node !== undefined);
+      const top = [planElement?.querySelector('h3') ? planElement : undefined, parts ? undefined : form].filter(node => node !== undefined);
       if (actions.planSlot) actions.planSlot.replaceChildren(...top);
       else body.append(...top);
       if (planDoor) body.append(planDoor);
