@@ -27,7 +27,7 @@ Cinquième passe (COMPLEXE-7, greg, 2027-01-01, réponse point par point à 30 e
 
 Ils vont dans `tests/fixtures/maps/complexe-valides-accueil/`, un niveau à part : ils occupent les mêmes places que les objets validés avant. CLERK n'ouvrant plus la trappe du conduit sombre, elle s'ouvre à l'approche de R-01. Le tableau projeté s'intitule « Scores » au lieu de « Résultats de R-01 » (greg : « juste afficher les scores »).
 
-Restent à juger ou à corriger : les boutons de la plateforme à vérins (1), la musique par couches (14), la lumière à l'entrée de la salle rouge (18).
+Restent à juger ou à corriger : les boutons de la plateforme à vérins (1), la musique par couches (14), avec un bouton par piste depuis MUSIQUE-7, la lumière à l'entrée de la salle rouge (18).
 
 ## Ce qui reste malgré un oui
 
@@ -46,7 +46,7 @@ Restent à juger ou à corriger : les boutons de la plateforme à vérins (1), l
 
 | | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 | COMPLEXE-5 | COMPLEXE-6 | COMPLEXE-7 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Objets | 241 | 174 | 153 | 140 | 129 | 160 (255 juste avant) |
+| Objets | 241 | 174 | 153 | 140 | 129 | 173 (255 juste avant ; 160 sans les boutons de la musique) |
 | Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) | 75 % : haut-parleurs 6 / 8 | 63 % | non mesurée |
 | Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré | non mesuré | non mesuré | non mesuré |
 
