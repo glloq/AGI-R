@@ -42,7 +42,7 @@ export type LogicOpen =
   /** `part`: the lines of a character to show at once (docs/238). */
   | { readonly at: 'object'; readonly entity: string; readonly part?: 'modes' | 'plays' }
   /** A character of the level, R-01 without `entity`: its sheet in « Personnages » (docs/238). */
-  | { readonly at: 'character'; readonly entity?: string; /** One of its animations, open on its keys. */ readonly clip?: string; /** Its nature: what it does with R-01 by itself. */ readonly part?: 'nature' };
+  | { readonly at: 'character'; readonly entity?: string; /** One of its animations, open on its keys. */ readonly clip?: string; /** One of its sheets. */ readonly part?: 'nature' | 'fight' };
 
 /** What a line does with an object it names. */
 export type LogicRole = 'commands' | 'listens' | 'reads';

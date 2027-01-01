@@ -100,6 +100,7 @@ Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester �
 
 Réglables pour toutes les humeurs, ou pour une seule. Le jeu n'en lit que des champs facultatifs.
 
+- **Au contact** (`slime.grab`) : la batterie qu'un slime chasseur prend à R-01 chaque fois qu'il le touche (2 % d'origine). Un curieux ne blesse pas : Combat le dit et propose « Le rendre chasseur ». Si seules certaines humeurs sont chasseuses, elles sont nommées. Le réglage vaut pour toutes ses humeurs, et se trouve aussi dans Construire, à côté des canons.
 - **Avant de tirer** (`slime.aim`, `modeTraits[mode].aim`, `slime.rest`) : combien de temps un slime vise avant de tirer (1,2 s d'origine), et son repos entre deux tirs. Le mouvement « Viser » joue pendant ce temps.
 - **Points faibles** (`entity.armor.sides`, ou `modeTraits[mode].armor`) : devant, derrière, à gauche, à droite, dessus, vus de l'avant du personnage. Ailleurs, il pare.
 - **Encaisse** (`armor.hits`) : combien de tirs avant que « reçoit un tir laser » arrive. Deux déclencheurs de plus : « encaisse un tir » (chacun) et « pare un tir ». « Ses réactions » choisit le mouvement de chacun. Les tirs déjà encaissés sont gardés dans la sauvegarde.

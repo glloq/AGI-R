@@ -8,6 +8,8 @@
 .char-left:not([hidden]), .char-right:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
 /* Its sheets, side by side; in sight while the one shown scrolls under them. */
 .studio-shell[data-characters] .studio-right > .char-tabs:not([hidden]) { position: sticky; top: -8px; z-index: 4; display: flex; gap: 3px; margin: -8px -10px 8px; padding: 8px 10px 6px; border-bottom: 1px solid #3d535e; background: #17242c; }
+/* `nav` is shown by the style of the page: once the atelier is left, they go. */
+.char-tabs[hidden] { display: none; }
 .char-tabs button { flex: 1 1 auto; min-width: 0; padding: 6px 4px; font-size: .84rem; }
 .char-tabs button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .char-left h3 { margin: 8px 0 2px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }

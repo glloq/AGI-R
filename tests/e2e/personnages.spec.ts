@@ -596,3 +596,42 @@ test('Personnages : cliquer son corps ouvre ses curseurs, le dupliquer garde ses
     await expect(page.locator('[data-slime-laser="stun"]:visible')).toHaveCount(1);
   }
 });
+
+test('Ennemis : Construire n’a plus les onglets de Personnages, et les dégâts d’un slime au contact se règlent à côté de ceux de son tir', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="boss"]').click({ timeout: 60_000 });
+  const tabs = page.locator('.char-tabs'), fight = page.locator('[data-character-fight]');
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  // The boss hunts in its last phase only.
+  await expect(fight).toContainText('Seulement quand il est chasseur : « Phase 3 »');
+  await expect(fight.locator('[data-slime="grab"]')).toBeVisible();
+  await expect(fight.locator('[data-slime="damage"]')).toBeVisible();
+  // From a mood, straight to what holds in all.
+  await page.locator('[data-character-moves] [data-character-mode]', { hasText: 'Phase 3' }).click();
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  await page.locator('[data-character-fight-common]').click();
+  await expect(fight.locator('[data-slime="grab"]')).toBeVisible();
+  // Construire: no tab of Personnages over its sheet, and a way back to the fight.
+  await page.locator('[data-character-behaviour="@moments"]').click();
+  await page.locator('[data-character-build]').click();
+  await expect(page.locator('[data-slime-settings]:visible')).toHaveCount(1);
+  await expect(tabs).toBeHidden();
+  const open = page.locator('[data-open-fight="boss"]');
+  await open.click();
+  await expect(fight).toBeVisible();
+  await expect(page.locator('[data-character-behaviour="@fight"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Ennemis : un slime curieux dit pourquoi il ne blesse pas au contact, et devient chasseur d’un clic', async ({ page }) => {
+  await page.goto('/?page=studio&scene=vide&edit=1&atelier=personnages');
+  await page.locator('[data-character-add]').click({ timeout: 60_000 });
+  await page.locator('[data-character-cast="slime"]').click();
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  const fight = page.locator('[data-character-fight]');
+  await expect(fight).toContainText('sans le blesser');
+  await expect(fight.locator('[data-slime="grab"]')).toHaveCount(0);
+  await fight.locator('[data-slime-hunt]').click();
+  const grab = fight.locator('[data-slime="grab"]');
+  await grab.fill('12');
+  await expect(grab.locator('xpath=../output')).toHaveText('12 %');
+});

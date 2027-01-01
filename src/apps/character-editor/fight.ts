@@ -15,6 +15,8 @@ export interface FightHost extends Pick<LifeHost, 'update' | 'figure'> {
   laser(): void;
   /** Lays the mood in which shots leave it, « Vaincu ». */
   beaten(): void;
+  /** Shows what holds in every mood. */
+  everywhere(): void;
   /** Opens « Ses réactions ». */
   reactions(): void;
 }
@@ -37,6 +39,12 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
   box.dataset.characterFight = own ?? '';
   const { slime } = entity;
   if (slime && own === undefined) box.append(slimeSection(entity, host.update, 'fight'));
+  if (slime && own !== undefined) {
+    const common = button(slime.laser ? 'Batterie prise au contact et par tir ›' : 'Batterie prise au contact ›', () => host.everywhere(), 'Le même réglage dans toutes ses humeurs');
+    common.className = 'link-button';
+    common.dataset.characterFightCommon = '';
+    box.append(common);
+  }
   if (slime?.laser && own !== undefined) {
     const fires = el('input', { type: 'checkbox', checked: traits?.laser !== false });
     fires.dataset.characterModeLaser = '';
