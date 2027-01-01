@@ -13,7 +13,7 @@ import type { FloorPlan } from './room';
 type Stairs = FloorPlan['stairs'][number];
 type Door = FloorPlan['doors'][number];
 type Direction = Stairs['direction'];
-type Side = 'west' | 'east' | 'north' | 'south';
+export type Side = 'west' | 'east' | 'north' | 'south';
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const storeyOf = (item: { readonly storey?: number | undefined }) => item.storey ?? 0;
 const DIRECTIONS: readonly Direction[] = ['+x', '-x', '+z', '-z'];
@@ -42,9 +42,9 @@ export function seatedCage(rect: Rect, spec: Spec, rise: number): { x: number; z
 }
 
 /** Whether its flights hold between the walls. */
-const holds = (rect: Rect, { inside }: CageShape) => inside.width <= rect.width - 2 * FACE + 2e-3 && inside.depth <= rect.depth - 2 * FACE + 2e-3;
+export const holds = (rect: Rect, { inside }: CageShape) => inside.width <= rect.width - 2 * FACE + 2e-3 && inside.depth <= rect.depth - 2 * FACE + 2e-3;
 
-const sideOf = (rect: Rect, door: Pick<Door, 'x' | 'z'>): Side | undefined => {
+export const sideOf = (rect: Rect, door: Pick<Door, 'x' | 'z'>): Side | undefined => {
   const inX = door.x > rect.x - 1e-3 && door.x < rect.x + rect.width + 1e-3;
   const inZ = door.z > rect.z - 1e-3 && door.z < rect.z + rect.depth + 1e-3;
   return SIDES.find(side => (alongX(side) ? inX && same(door.z, side === 'north' ? rect.z : rect.z + rect.depth, 0.05) : inZ && same(door.x, side === 'west' ? rect.x : rect.x + rect.width, 0.05)));
@@ -78,10 +78,10 @@ export function waySpan(rect: Rect, shape: CageShape, side: Side, width: number,
 const alongOf = (side: Side, door: Pick<Door, 'x' | 'z'>) => (alongX(side) ? door.x : door.z);
 const clamp = (value: number, [low, high]: readonly [number, number]) => Math.min(high, Math.max(low, value));
 
-interface Core { readonly id: string; readonly rect: Rect; readonly stairs: readonly Stairs[]; readonly storeys: ReadonlySet<number> }
+export interface Core { readonly id: string; readonly rect: Rect; readonly stairs: readonly Stairs[]; readonly storeys: ReadonlySet<number> }
 
 /** The stairwells in their own shaft: the same rectangle on every storey, with a flight in it. */
-function shafts(plan: FloorPlan): Core[] {
+export function shafts(plan: FloorPlan): Core[] {
   if (storeyCount(plan) < 2 || !plan.stairs.some(item => item.shaft && item.core !== undefined)) return [];
   return [...new Set(plan.stairs.flatMap(item => (item.shaft && item.core !== undefined ? [item.core] : [])))].flatMap(id => {
     const rooms = plan.rooms.filter(room => room.core === id);
@@ -91,7 +91,7 @@ function shafts(plan: FloorPlan): Core[] {
   });
 }
 
-const riseOf = (plan: FloorPlan, stairs: Stairs) => storeyElevation(plan, storeyOf(stairs) + 1) - storeyElevation(plan, storeyOf(stairs));
+export const riseOf = (plan: FloorPlan, stairs: Stairs) => storeyElevation(plan, storeyOf(stairs) + 1) - storeyElevation(plan, storeyOf(stairs));
 const doorsOf = (plan: FloorPlan, core: Core) => plan.doors.flatMap(door => {
   const side = core.storeys.has(storeyOf(door)) ? sideOf(core.rect, door) : undefined;
   return side ? [{ door, side }] : [];

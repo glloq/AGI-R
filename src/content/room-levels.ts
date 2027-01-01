@@ -1,5 +1,6 @@
 import { checkFloorPlan, doorBase, MAX_ELEVATION, MAX_ROOM_HEIGHT, MIN_HEADROOM, planSegments, roomRaise, withRoomHeight } from './floor-plan';
 import { storeyCount, storeyElevation, storeyHeight, storeyLabel, storeyPlan, tallRoomOf, tallRoomPieces } from './floor-plan-storeys';
+import { fittedStairs } from './stairs-fit';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
 import { roomCeilingY, roomRects } from './room-rects';
 
@@ -24,7 +25,7 @@ const GONE = 'Cette pièce n’existe plus.';
 
 /** The new plan, or the first problem it has that the old one did not. */
 export function accepted<T extends object>(before: FloorPlan, after: FloorPlan, extra: T): Made<T> {
-  const plan = floorPlanSchema.parse(after);
+  const plan = fittedStairs(floorPlanSchema.parse(after), before);
   const old = new Set(checkFloorPlan(before));
   const added = checkFloorPlan(plan).find(issue => !old.has(issue));
   return added ? { reason: added } : { plan, ...extra };
@@ -79,7 +80,7 @@ export function roomOntoStoreys(whole: FloorPlan, id: string, top: number): Made
 /** A room's ceiling in metres over its own floor's place (2 to 24): checked on the whole plan, for what stands over it. */
 export function setRoomCeiling(whole: FloorPlan, id: string, value: number): Made {
   if (!whole.rooms.some(item => item.id === id)) return { reason: GONE };
-  return accepted(whole, withoutEmptyTop(whole, withRoom(whole, id, item => withRoomHeight(whole, item, value))), {});
+  return accepted(whole, withoutEmptyTop(whole, carried(whole, withRoom(whole, id, item => withRoomHeight(whole, item, value)), id)), {});
 }
 
 /**
@@ -97,16 +98,33 @@ export function setStoreyHeight(whole: FloorPlan, storey: number, value: number 
     return value === undefined ? rest : { ...rest, height: value };
   });
   const plan = { ...whole, storeys } as FloorPlan;
-  const grown = storeyHeight(plan, storey) - storeyHeight(whole, storey);
-  if (value === undefined || Math.abs(grown) < EPS) return accepted(whole, plan, {});
-  const next = storeyElevation(whole, storey + 1);
-  const rooms = plan.rooms.map(room => (storeyOf(room) <= storey && roomTopStorey(whole, room) > storey ? withRoomHeight(whole, room, (room.height ?? whole.height) + grown) : room));
-  const ducts = plan.ducts.map(duct => {
-    if (storeyOf(duct) > storey || !duct.levels) return duct;
-    const floor = next - storeyElevation(whole, storeyOf(duct));
-    return duct.levels.some(level => level >= floor - EPS) ? { ...duct, levels: duct.levels.map(level => (level >= floor - EPS ? cents(level + grown) : level)) } : duct;
+  return accepted(whole, carried(whole, plan), {});
+}
+
+/**
+ * What goes through several storeys, once the storeys above have moved (docs/256): the ceiling of the tall
+ * rooms (but `except`, whose height was just chosen) and the high points of the ducts go with them. Stairs,
+ * stairwells and lifts follow on their own (stairs-fit.ts).
+ */
+function carried(before: FloorPlan, plan: FloorPlan, except?: string): FloorPlan {
+  const moved = (from: number, to: number) => storeyElevation(plan, to) - storeyElevation(plan, from) - storeyElevation(before, to) + storeyElevation(before, from);
+  if (!Array.from({ length: storeyCount(before) }, (_, storey) => storey).some(storey => Math.abs(moved(0, storey)) > EPS)) return plan;
+  const rooms = plan.rooms.map(room => {
+    const old = room.id === except ? undefined : before.rooms.find(item => item.id === room.id);
+    const top = old ? roomTopStorey(before, old) : 0;
+    const grown = old && top > storeyOf(old) ? moved(storeyOf(old), top) : 0;
+    return Math.abs(grown) > EPS ? withRoomHeight(before, room, (room.height ?? before.height) + grown) : room;
   });
-  return accepted(whole, { ...plan, rooms, ducts }, {});
+  const ducts = plan.ducts.map(duct => {
+    const own = storeyOf(duct);
+    const levels = duct.levels?.map(level => {
+      let up = own;
+      while (up + 1 < storeyCount(before) && level >= storeyElevation(before, up + 1) - storeyElevation(before, own) - EPS) up += 1;
+      return up > own ? cents(level + moved(own, up)) : level;
+    });
+    return levels?.some((level, index) => level !== duct.levels![index]) ? { ...duct, levels } : duct;
+  });
+  return { ...plan, rooms, ducts };
 }
 
 /** Where the storey above stands over this one's floor, when there is one. */
