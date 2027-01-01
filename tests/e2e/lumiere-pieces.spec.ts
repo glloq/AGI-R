@@ -59,3 +59,25 @@ test('lumière des pièces : la pièce copie le niveau, prend une couleur et une
   expect(hall.light).toBeUndefined();
   expect(hall.lightLevel).toBeUndefined();
 });
+
+test('arborescence : les lampes sont dans la partie « Lumière » de leur pièce, la lumière du niveau reste seule en tête', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 90_000);
+  // Two rooms; « Salle » has four lamps.
+  await openTestRoom(page, fixtureRoom('../../fixtures/campagne-r01/levels/reference'), { atelier: 'construire' });
+  await page.locator(hooks.leftTab.arborescence).click();
+  const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
+  const lamps = tree.locator('[data-tree-item^="plan-light-salle-"]');
+  await page.locator('[data-tree-expand]').click();
+  const light = tree.locator('[data-tree-item="room-light:salle"]');
+  // Each lamp once, under the light of its room; none under the light of the level.
+  await expect(lamps).toHaveCount(4);
+  await expect(light.locator('[data-tree-item^="plan-light-salle-"]')).toHaveCount(4);
+  await expect(tree.locator('[data-tree-item="global-light"] [data-tree-item]')).toHaveCount(0);
+
+  // Folded, the room shows its light only; the lamp set from the inspector opens the line again.
+  await light.locator(':scope > .scene-tree-row > .scene-tree-toggle').click();
+  await expect(lamps).toHaveCount(0);
+  await light.locator(':scope > .scene-tree-row').click();
+  await page.locator('[data-light-inspector="salle"] [data-light-lamp="plan-light-salle-2"]').click();
+  await expect(light.locator('[data-tree-item="plan-light-salle-2"]')).toHaveAttribute('aria-selected', 'true');
+});

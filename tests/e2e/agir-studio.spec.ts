@@ -1270,11 +1270,11 @@ test('lumière du niveau : trois soleils d’ambiance sans ombre, visibles dans 
   await page.locator(hooks.editer).click();
   await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
-  // One row for the light of the level, then every lamp of the level under it (LUMIERE-1).
+  // One row for the light of the level; the lamps stand under the light of their room (ARBRE-LUMIERE).
   const globalRow = tree.locator('[data-tree-item="global-light"] > .scene-tree-row');
   await expect(globalRow).toContainText('Lumière du niveau');
   await expect(globalRow).not.toContainText('Soleil à ombre');
-  await expect(tree.locator('[data-tree-item^="light-source:"]').first()).toBeVisible();
+  await expect(tree.locator('[data-tree-item="global-light"] [data-tree-item]')).toHaveCount(0);
   // The row shows the level's light in the inspector itself (LUMIERE-PIECE), the row chosen.
   await globalRow.click();
   const light = page.locator('[data-object-settings] [data-light-inspector="level"]');
