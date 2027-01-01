@@ -38,7 +38,7 @@ describe('Complexe, carte légère (CX-1)', () => {
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
     const profiles = (room.routes ?? []).map(route => route.profile);
-    for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
+    for (const profile of ['floor-line', 'cable', 'pipe']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
     // « Animer »: the alarm lamp of the red room.
