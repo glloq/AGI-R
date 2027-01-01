@@ -16,7 +16,7 @@ Une plateforme carrée volante (`form: platform`, `kind` 0, `mount` 1, sans ramb
 | `period` | durée d'un mouvement, 1 à 20 s |
 | `toward` | `still` : le côté qui descend (0° : l'avant, où il n'y a pas de vérin) |
 | `mode` | `always`, `auto` (R-01 dessus) ou `signal` (`on` : l'objet qui la commande) |
-| `dials` | un bouton à crans peut choisir le mouvement, l'angle (5° par cran) et la vitesse (8, 5, 3, 1,6 s) en jeu |
+| `dials` | un sélecteur rotatif ou un bouton à crans peut choisir le mouvement, l'angle (5° par cran) et la vitesse (8, 5, 3, 1,6 s) en jeu |
 
 Au repos, elle est à 7 cm du sol et à plat : R-01 y monte en roulant. En `auto`, elle se lève 1,2 s après, à plat, puis penche ; elle se repose 2,5 s après son départ. L'angle s'arrête avant qu'un coin touche le sol : la fiche donne l'angle vraiment atteint pour sa taille et sa hauteur.
 
@@ -43,7 +43,15 @@ Au repos, elle est à 7 cm du sol et à plat : R-01 y monte en roulant. En `auto
 
 ## 4. Dans Complexe
 
-Accueil, mur nord : la plateforme (6 vérins, 1,4 m, 60 cm de haut) et trois boutons (mouvement, angle, vitesse). Part `99-plateforme-verins.ts`, essai joué `tests/complexe-verins.test.ts`.
+Accueil, mur nord : la plateforme (6 vérins, 1,4 m, 60 cm de haut) et trois sélecteurs rotatifs (mouvement, angle, vitesse), leurs positions écrites autour (greg, 2027-01-01 : les boutons à crans n'étaient pas intuitifs). Part `99-plateforme-verins.ts`, essai joué `tests/complexe-verins.test.ts`.
+
+### Le sélecteur rotatif et ses noms
+
+`mechanism.face` d'un `selector` (facultatif, `title` : un titre sous le bouton) écrit le nom de chaque position autour du bouton. R-01 le tourne alors sans ouvrir de liste : E d'une position, T dans l'autre sens, en boucle ; touche tenue, il continue (une position toutes les demi-secondes). Sans `face`, E ouvre la liste des positions, comme avant.
+
+- Fiche du sélecteur : « Noms écrits autour du bouton » et « Titre sous le bouton ». Un sélecteur neuf les a ; ceux des niveaux existants ne changent pas. Pour des noms longs, élargir l'objet : les lettres grandissent avec la place.
+- Le bouton pointe la position choisie, dans le sens des aiguilles, en éventail autour du haut (`content/selector-face.ts`) : les repères de la plaque sont à la même place, avec ou sans noms.
+- Coût : les noms sont une image de la page commune des affiches, sans matériau ni texture de plus ; un appel de dessin par sélecteur.
 
 ## 5. Ce que cela coûte
 

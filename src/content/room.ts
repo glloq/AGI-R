@@ -512,7 +512,8 @@ const mechanisms = z.discriminatedUnion('type', [
    * positions (its panel shows the names); a step button goes to its next step at each press and
    * back to 1 after the last; a keypad sends the number typed and confirmed (0 before).
    */
-  z.strictObject({ type: z.literal('selector'), axis: z.enum(['x', 'y', 'z']), labels: list(text(1, 16), 2, 12) }),
+  /** `face` (docs/195): the names written around the knob, and a title under it; R-01 then turns it both ways without a panel. */
+  z.strictObject({ type: z.literal('selector'), axis: z.enum(['x', 'y', 'z']), labels: list(text(1, 16), 2, 12), face: z.optional(z.strictObject({ title: z.optional(text(1, 24)) })) }),
   z.strictObject({ type: z.literal('step-button'), count: int(2, 12), labels: z.optional(list(text(1, 16), 2, 12)) })
     .check(z.refine(item => item.labels === undefined || item.labels.length === item.count, 'Bouton à crans : un nom par cran.')),
   z.strictObject({ type: z.literal('keypad'), digits: int(1, 6) }),

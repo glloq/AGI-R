@@ -113,6 +113,8 @@ export function describe(entity: Entity, state: {
     case 'lever':
       return { kind: 'detents', axis: mechanism.axis, angles: mechanism.detents, index: Math.min(mechanism.detents.length - 1, Math.max(0, step)) };
     case 'selector':
+      // Its names are on it: E turns it at once, no panel.
+      if (mechanism.face) return { kind: 'direct' };
       return { kind: 'choices', labels: mechanism.labels, index: Math.min(mechanism.labels.length - 1, Math.max(0, step)) };
     case 'keypad':
       return { kind: 'keypad', digits: mechanism.digits, value: typeof state.output === 'number' ? state.output : 0 };

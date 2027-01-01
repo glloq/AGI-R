@@ -50,7 +50,7 @@ export const visuals = new Systems<Visuals>({
   decals: {
     label: 'affiches et marquages',
     load: () => import('./surfaces/decal'),
-    needs: ({ text }) => /"type":"decal"|"image"/.test(text),
+    needs: ({ text }) => /"type":"decal"|"image"|"type":"selector"[^}]*"face"/.test(text),
   },
   lines: {
     label: 'lignes au sol, câbles et tuyaux',
