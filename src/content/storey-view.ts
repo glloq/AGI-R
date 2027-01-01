@@ -58,6 +58,16 @@ export function floorsOf(room: Pick<Room, 'floorPlan' | 'entities'>, storey: num
   return room.entities.filter(entity => entity.structure === 'floor' && !entity.shape && storeyOfEntity(elevations, entity) === storey).map(entity => entity.id);
 }
 
+/**
+ * The floors in sight while one works at this height: its storey's and every one under it (ETAGES-VUS-1,
+ * greg 2027-01-01). Up high and thin, « Masquer les plafonds » took them for ceilings: a storey just
+ * added showed its walls only. The ones above stay away, or they would cover the work.
+ */
+export function floorsUpTo(room: Pick<Room, 'floorPlan' | 'entities'>, height: number): string[] {
+  const count = levelStoreys(room).filter(item => item.elevation <= height + 0.01).length;
+  return Array.from({ length: Math.max(0, count - 1) }, (_, index) => floorsOf(room, index + 1)).flat();
+}
+
 /** The storeys of a level that has several, with their names; none for a level of one storey. */
 export function levelStoreys(room: Pick<Room, 'floorPlan'>): { readonly label: string; readonly elevation: number }[] {
   const plan = room.floorPlan;

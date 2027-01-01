@@ -8,7 +8,7 @@ import type { startSession } from './session';
 import { collisionBodies, routeBodies } from '../content/collision-bodies';
 import { COLLISION_TIERS, collisionTiers, TIER_COLOURS, TIER_LABELS } from '../content/collision-tiers';
 import { ceilingsOf, isDetectionZone, setViewAids, viewAids } from './view-aids-pref';
-import { floorsOf, levelStoreys, otherStoreys, storeyOfEntity, storeyOfView } from '../content/storey-view';
+import { floorsOf, floorsUpTo, levelStoreys, otherStoreys, storeyOfEntity, storeyOfView } from '../content/storey-view';
 import { mountBuildPlan } from './plan/build-plan';
 
 /** View aids icons (lot C2), kept here: icons.ts is in the game's bundle. */
@@ -93,9 +93,9 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
   /** The storey shown alone (« Étage seul »), and the document it was worked out for. */
   let floor: { storey: number; room: Room } | undefined;
 
-  /** The ceilings of the view: the floor of the storey shown alone is none of them, nor what stands on it. */
+  /** The ceilings of the view: the floor of the storey shown alone, or of any storey, is none of them, nor what stands on it. */
   function ceilingsShown(room: Room, storey: number | undefined) {
-    const floors = new Set(storey === undefined ? [] : floorsOf(room, storey));
+    const floors = new Set(storey === undefined ? floorsUpTo(room, Infinity) : floorsOf(room, storey));
     return ceilingsOf(floors.size ? room.entities.filter(entity => !floors.has(entity.id)) : room.entities);
   }
 
@@ -109,7 +109,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const hidden = ceilingIds.length > 0 && ceilingIds.every(id => editor.isHidden(id));
     ceilings.setAttribute('aria-pressed', String(hidden));
     ceilings.disabled = !ceilingIds.length;
-    ceilings.title = hidden ? 'Plafonds masqués dans l’éditeur (le jeu les garde) : cliquer pour les réafficher' : 'Masquer tous les plafonds dans l’éditeur (le jeu les garde)';
+    const several = Boolean(room && levelStoreys(room).length);
+    ceilings.title = (hidden ? `Plafonds masqués dans l’éditeur (le jeu les garde)${several ? ' ; les étages au-dessus de celui où vous travaillez n’ont pas de sol, pour voir dedans' : ''} : cliquer pour les réafficher` : 'Masquer tous les plafonds dans l’éditeur (le jeu les garde)');
     const aids = viewAids();
     cutaway.setAttribute('aria-pressed', String(aids.cutaway));
     cutaway.title = aids.cutaway

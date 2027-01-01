@@ -40,7 +40,7 @@ import type { PlanElement } from '../content/floor-plan-element';
 import { rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
-import { floorsOf, levelStoreys } from '../content/storey-view';
+import { floorsUpTo, levelStoreys, storeyOfView } from '../content/storey-view';
 import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content/room-edit';
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, withAssemblyTree } from '../content/hierarchy';
@@ -764,21 +764,35 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const byHand = new Set<string>();
   let toolAsked: ReadonlySet<string> = new Set();
   /**
-   * Height of the storey the tool « Pièces » last worked on: « Masquer les plafonds » hides large
-   * slabs up high, the floor of an upper storey among them. The one worked on stays in sight (docs/190).
+   * Height one works at: the storey a tool is on, the one the camera turns in, or the last one added
+   * (ETAGES-VUS-1). « Masquer les plafonds » never hides the floors up to there, nor what stands on them.
    */
   let workHeight = 0;
   let workFloors: ReadonlySet<string> = new Set();
-  function findWorkFloors(): ReadonlySet<string> {
-    if (!draft || !workHeight) return new Set();
-    const storey = levelStoreys(draft).findIndex(item => Math.abs(item.elevation - workHeight) < 0.01);
-    return new Set(storey > 0 ? floorsOf(draft, storey) : []);
+  /** What « Masquer les plafonds » would take with those floors, and leaves in sight. */
+  let workKept: ReadonlySet<string> = new Set();
+  function findWorkFloors() {
+    workFloors = new Set(draft && workHeight ? floorsUpTo(draft, workHeight) : []);
+    const ceilings = new Set(workFloors.size ? ceilingsOf(draft!.entities.filter(item => !workFloors.has(item.id))) : []);
+    workKept = new Set(workFloors.size ? ceilingsOf(draft!.entities).filter(id => !ceilings.has(id)) : []);
+  }
+  /** The camera went up or down to another storey: its floor and those under it are in sight. */
+  let turnedIn: number | undefined;
+  function followPivot() {
+    const y = host.session().edit.focusPoint?.[1];
+    const elevations = draft ? levelStoreys(draft).map(item => item.elevation) : [];
+    if (y === undefined || !elevations.length) return;
+    const now = storeyOfView(elevations, y, turnedIn);
+    if (now === turnedIn) return;
+    turnedIn = now;
+    workHeight = elevations[now]!;
+    applyVisibility();
   }
   /** Not shown in the view: hidden by the author or a tool, or on another storey than the one shown alone. */
   function off(id: string) {
     // An atelier's own preview (`previewMask`) chooses its storey itself.
     if (previewMask) return hidden.has(id);
-    if (!storeyView) return hidden.has(id) && (!workFloors.has(id) || byHand.has(id) || toolAsked.has(id));
+    if (!storeyView) return hidden.has(id) && (!workKept.has(id) || byHand.has(id) || toolAsked.has(id));
     return storeyView.mask.has(id) || (hidden.has(id) && (!storeyView.kept.has(id) || byHand.has(id) || toolAsked.has(id)));
   }
   /**
@@ -800,7 +814,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   function applyVisibility() {
     const edit = host.session().edit;
     zonesAway = findZonesAway();
-    workFloors = findWorkFloors();
+    findWorkFloors();
     if (previewMask) edit.hide(new Set([...hidden, ...previewMask, ...zonesAway]));
     else if (storeyView) edit.hide(new Set([...[...hidden, ...storeyView.mask].filter(off), ...zonesAway]), storeyView.floors);
     else edit.hide(new Set([...[...hidden].filter(off), ...zonesAway]), workFloors.size ? workFloors : undefined);
@@ -1904,9 +1918,13 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const known = new Set(before.entities.map(item => item.id));
     const added = [...viewAids().ceilings ? ceilingsOf(now.entities) : [], ...now.entities.filter(item => item.backstage).map(item => item.id)].filter(id => !known.has(id));
     for (const id of added) hidden.add(id);
+    // A storey more, from any tool or the plan: in sight at once (ETAGES-VUS-1).
+    const [storeys, had] = [levelStoreys(now), levelStoreys(before)];
+    const more = storeys.length > had.length;
+    if (more) workHeight = storeys.at(-1)!.elevation;
     show(now, before);
     // The view first knows the ceiling, then hides it (a view built again has hidden it already).
-    if (added.length) applyVisibility();
+    if (added.length || more) applyVisibility();
   }
   function travel(previous: Room[], next: Room[]) {
     const target = previous.pop();
@@ -1944,6 +1962,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     hidden.clear();
     storeyView = undefined;
     if (!back) workHeight = 0;
+    turnedIn = undefined;
     byHand.clear();
     toolHidden = new Set();
     // Backstage logic blocks are not part of the picture: hidden until the author asks for them
@@ -2383,6 +2402,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       }) }, id);
     } else showSelection();
   };
+  stage.addEventListener('edit-pivot', followPivot, { signal });
   stage.addEventListener('pointerup', event => endDrag(event, true), { capture: true, signal });
   // « Sélection »: a press that did not turn the view (under 5 px) chooses the object under it.
   stage.addEventListener('pointerup', event => {
