@@ -75,6 +75,7 @@ test('Pièces : un hall monte sur deux étages et une pièce d’étage donne de
   await drag(page, a, b);
   await expect(side.locator('[data-room-message]')).toContainText('reliée par un passage à « Hall »');
   await expect(side.locator('[data-room-item]')).toHaveCount(2);
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/outil.png` });
 });
 
 // PIECES-24 (greg, 2026-12-28 : « on doit rendre ça optionnel »): the steps of an opening towards a lower floor.
@@ -100,6 +101,7 @@ for (const link of ['passage', 'door'] as const) {
     await expect(box).not.toBeChecked();
     await box.check();
     await expect(page.locator('[data-inspector-door-climb]')).toBeChecked();
+    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/marches-${link}.png` });
     await page.locator('[data-inspector-door-climb]').uncheck();
     await expect(page.locator('[data-inspector-door-climb]')).not.toBeChecked();
   });

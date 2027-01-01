@@ -9,6 +9,7 @@ test.use({ viewport: { width: 1680, height: 960 } });
 type At = readonly [number, number, number];
 let shot = 0;
 const snap = async (page: Page) => {
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${String(++shot).padStart(2, '0')}.png` });
 };
 
 async function screen(view: Locator, at: At) {
@@ -64,6 +65,7 @@ test('Conduits : une gaine tirée jusqu’à l’étage, et le conduit mené là
   await page.keyboard.press('Enter');
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-2');
   await expect(view).toHaveAttribute('data-duct-levels', '0,0');
+  await page.waitForTimeout(process.env.SHOTS ? 3000 : 0);
   await snap(page);
   await page.keyboard.press('Escape');
   // Caché par le sol de l'étage : choisi dans la liste.
@@ -91,6 +93,7 @@ test('Conduits : une branche et une gaine tirées d’un conduit en pente (CONDU
   await snap(page);
   await page.mouse.up();
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
+  await page.waitForTimeout(process.env.SHOTS ? 2000 : 0);
   await snap(page);
   await page.keyboard.press('Escape');
 
@@ -105,5 +108,6 @@ test('Conduits : une branche et une gaine tirées d’un conduit en pente (CONDU
   await page.keyboard.press('Escape');
   await expect(view).toHaveAttribute('data-duct-shafts', /^top:/);
   await expect(view).toHaveAttribute('data-duct-points', /^\S+ \S+(,\S+ \S+){5}$/);
+  await page.waitForTimeout(process.env.SHOTS ? 4000 : 0);
   await snap(page);
 });

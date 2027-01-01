@@ -23,6 +23,7 @@ async function drag(page: Page, [ax, ay]: readonly [number, number], [bx, by]: r
   await page.mouse.up();
 }
 
+const shot = async (page: Page, name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${name}.png` }); };
 
 test('depuis la pièce vide : deux étages d’un coup contre la grande pièce, une ouverture posée puis glissée d’un étage à l’autre', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);

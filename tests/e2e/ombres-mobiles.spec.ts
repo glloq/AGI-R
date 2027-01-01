@@ -41,6 +41,7 @@ test('dans le Lab, l’ombre suit l’objet qu’on glisse et rejoint les autres
   await page.mouse.move(grip![0] + 150, grip![1] + 80, { steps: 8 });
   await expect(canvas).toHaveAttribute('data-contact-moving', '1');
   await expect.poll(async () => Number(await canvas.getAttribute('data-contact-shadows'))).toBeLessThan(still);
+  if (process.env.SHOT) { await page.waitForTimeout(300); await canvas.screenshot({ path: process.env.SHOT }); }
   await page.mouse.up();
   await expect(canvas).toHaveAttribute('data-contact-moving', '0');
   await expect(canvas).toHaveAttribute('data-contact-shadows', String(still));

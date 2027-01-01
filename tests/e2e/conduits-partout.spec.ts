@@ -10,6 +10,7 @@ test.use({ viewport: { width: 1680, height: 960 } });
 type At = readonly [number, number, number];
 let shot = 0;
 const snap = async (page: Page) => {
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${String(++shot).padStart(2, '0')}.png` });
 };
 
 async function screen(view: Locator, at: At) {

@@ -10,6 +10,7 @@ test.use({ viewport: { width: 1680, height: 960 } });
 type At = readonly [number, number, number];
 let shot = 0;
 const snap = async (page: Page) => {
+  if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${String(++shot).padStart(2, '0')}.png` });
 };
 
 async function screen(view: Locator, at: At) {
@@ -88,6 +89,7 @@ test('Conduits : une gaine tirée vers le haut, puis une vers le bas (CONDUITS-1
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
   await expect(view).toHaveAttribute('data-duct-shafts', /^bottom:.*>conduit-4$/);
   await expect(page.locator('[data-duct-shaft]')).toHaveCount(1);
+  await page.waitForTimeout(process.env.SHOTS ? 4000 : 0);
   await snap(page);
 });
 
@@ -104,6 +106,7 @@ test('Conduits : le bouton « Vers le bas » rejoint le conduit dessous (CONDUIT
   await click(page, view, [0, 1.85, 0.5]);
   await page.locator('[data-duct-here="down"]').click();
   await expect(view).toHaveAttribute('data-duct-shafts', /^bottom:.*>conduit-1$/);
+  await page.waitForTimeout(process.env.SHOTS ? 4000 : 0);
   await snap(page);
   // Retirée d'un clic dans la fiche.
   await page.locator('[data-duct-shaft] [data-duct-fall-remove]').click();

@@ -97,6 +97,7 @@ test('Choisir plusieurs : un cadre sur le fond, tous les trouvés, le départ re
   await field.fill('étagère');
   await page.locator('[data-dlg-search-pick]').click();
   await expect(picked).toHaveAttribute('data-dlg-picked', '2');
+  if (process.env.SHOT) await page.screenshot({ path: process.env.SHOT });
   await page.locator('[data-dlg-tool-remove]').click();
   await expect(graph.locator('[data-dlg-node]')).toHaveCount(4);
 });
