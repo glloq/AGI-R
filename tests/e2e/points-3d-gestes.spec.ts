@@ -165,7 +165,7 @@ test('points 3D : conduit, les flèches suivent le point tiré et le tracé gard
 
 test('points 3D : trajet d’une plateforme, point choisi, flèches, « + », touches et Suppr (POINTS-2)', async ({ page }) => {
   const { view, left } = await start(page, 'platform');
-  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').press('Enter');
   await expect(view).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const sheet = page.locator('[data-form-settings="platform"]');
   await page.locator('details.platform-fold').evaluateAll(folds => folds.forEach(fold => { (fold as HTMLDetailsElement).open = true; }));

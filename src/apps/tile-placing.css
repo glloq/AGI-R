@@ -1,0 +1,8 @@
+/* POSE-1 (docs/250): what follows the pointer, at the foot of the view, where « Ranger » would be. */
+.placing-bar { position: absolute; left: 12px; right: 150px; bottom: 56px; z-index: 6; scroll-margin-bottom: 36px; width: fit-content; max-width: calc(100% - 162px); margin: 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 6px 8px 6px 12px;
+  border: 1px solid #4cd964; border-radius: 10px; background: rgba(14, 21, 26, .95); color: #e8eef0; font-size: 13px; box-shadow: 0 8px 24px rgba(0, 0, 0, .45); }
+.placing-bar[hidden], .placing-bar [hidden], [data-placing] > .arrange-bar { display: none; }
+.placing-bar button { display: inline-flex; align-items: center; gap: 6px; height: 32px; margin: 0; padding: 0 10px; }
+.placing-bar svg { width: 16px; height: 16px; }
+[data-placing] canvas[data-robot-model], [data-placing] canvas[data-build-plan-canvas] { cursor: copy; }
+.studio-shell [data-panel="left"] :is([data-catalog-item], [data-equipment-model], [data-equipment-poster], [data-route-decor])[aria-pressed="true"] { border-color: #4cd964; box-shadow: inset 0 0 0 1px #4cd964; }

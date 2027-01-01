@@ -16,7 +16,7 @@ test('projecteur : posé, il projette une image ; animation, autre aspect, puis 
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-model^="projector:"]')).toHaveCount(7);
   await expect(side.locator('[data-equipment-model="kit:projection-screen"], [data-equipment-model="kit:tripod-canvas"]')).toHaveCount(2);
-  await side.locator('[data-equipment-model="projector:desk-projector"]').click();
+  await side.locator('[data-equipment-model="projector:desk-projector"]').press('Enter');
   const id = (await view.getAttribute('data-edit-selection'))!;
   expect(id).not.toBe('');
   const picture = page.locator('[data-screen-section]');

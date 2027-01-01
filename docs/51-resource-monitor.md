@@ -275,6 +275,6 @@ Recommandations sur les **trois premiers contributeurs** des métriques ≥ 70 %
 - Appels de rendu estimés **sans élimination hors champ**. Le scénario (salle + voisines) est pessimiste par rapport au compteur mesuré, qui ne voit que le champ de la caméra.
 - Temps GPU : page Benchmark seulement.
 - Le moniteur ne vit que dans le Lab (page studio / sandbox). Mesh Studio n'existe pas dans ce dépôt ; la page 2D `/atelier` n'a pas de barre.
-- L'impact d'un ajout suppose un clic au centre de la vue : déposé ailleurs, il peut tomber dans une autre salle.
+- L'impact d'un ajout suppose une pose au centre de la vue : posé ailleurs, il peut tomber dans une autre salle.
 - Une seule optimisation applicable (ombre décorative d'une ponctuelle). Aucune n'est « sûre ».
 - La taille des modèles fournis avec le jeu n'est pas comptée dans l'export d'un niveau : ils sont dans le Player.

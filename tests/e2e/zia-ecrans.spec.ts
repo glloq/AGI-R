@@ -14,7 +14,7 @@ test('écran de ZIA : posé depuis le rail, teinte réglée, son visage dans la 
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="zia:monitor"]').click();
+  await side.locator('[data-equipment-model="zia:monitor"]').press('Enter');
   await expect(view).toHaveAttribute('data-edit-selection', /^monitor-\d+$/);
   const id = await view.getAttribute('data-edit-selection');
   await expect(side.locator(`[data-equipment-item="${id}"] [data-equipment-tags]`)).toHaveText('ZIA · Vert phosphore');

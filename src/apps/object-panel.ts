@@ -923,7 +923,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (room.entities.filter(entity => !entity.structure && !entity.id.startsWith('plan-')).length < STARTING_OBJECTS) section.append(
       el('h4', {}, 'Pour commencer'),
       el('ul', { className: 'room-start hint' },
-        el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), d’un clic ou glissé dans la vue.'),
+        el('li', {}, 'Ajouter : un outil ou un objet du catalogue (à gauche), cliqué puis posé d’un clic dans la vue, ou glissé.'),
         el('li', {}, 'Choisir : un clic dans la vue ou l’arborescence ; glisser tourne la vue.'),
         el('li', {}, 'Le robot (départ, capsule, capacités) : « Robot R‑01 » dans l’arborescence.'),
         el('li', {}, 'Pièces, étages, murs et portes : l’outil « Pièces » (Outils › Architecture).'),

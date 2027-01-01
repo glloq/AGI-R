@@ -24,7 +24,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   const side = left.locator('[data-equipment-side]');
   await expect(side.locator('[data-equipment-group="Bureau et accueil"]')).toBeVisible();
   await expect(side.locator('[data-equipment-model]')).toHaveCount(49);
-  await side.locator('[data-equipment-model="prefab:dressed-desk"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-desk"]').press('Enter');
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Bureau');
   await item.click();
@@ -44,7 +44,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(page.locator('[data-garnish-panel] [data-garnish="none"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('0 objet');
   // Several arrangements (greg 2026-12-21): the workbench becomes a welding station, its cart beside it.
-  await side.locator('[data-equipment-model="prefab:dressed-workbench"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-workbench"]').press('Enter');
   await side.locator('[data-equipment-item]').last().click();
   await expect(page.locator('[data-garnish-panel] [data-garnish-arrangement="0"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-garnish-panel] [data-garnish-arrangement="3"]').click();
@@ -52,7 +52,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('[data-garnish-panel] [data-garnish-state]')).toContainText('6 objets');
   // MEUBLES-1 (docs/134): the parametric shelving, wider in the inspector, carries more objects.
-  await side.locator('[data-equipment-model="prefab:dressed-shelving"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-shelving"]').press('Enter');
   await side.locator('[data-equipment-item]').last().click();
   await expect(page.locator('[data-form-settings="shelving"]')).toBeVisible();
   const state = page.locator('[data-garnish-panel] [data-garnish-state]');
@@ -61,7 +61,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect.poll(async () => Number((await page.locator('[data-garnish-panel] [data-garnish-state]').textContent())!.match(/(\d+) objet/)![1])).toBeGreaterThan(before);
   await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
   // MEUBLES-3 (docs/134): the adjustable table turned into an L desk, its return takes objects too.
-  await side.locator('[data-equipment-model="prefab:dressed-worktable"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-worktable"]').press('Enter');
   await side.locator('[data-equipment-item]').last().click();
   await expect(page.locator('[data-form-settings="worktable"]')).toBeVisible();
   const objects = async () => Number((await page.locator('[data-garnish-panel] [data-garnish-state]').textContent())!.match(/(\d+) objet/)![1]);
@@ -70,21 +70,21 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
   await expect.poll(objects).toBeGreaterThan(straight);
   await expect(page.locator('[data-garnish-panel] [data-garnish="tidy"]')).toHaveAttribute('aria-pressed', 'true');
   // MEUBLES-4 (docs/134): the adjustable cabinet, one more column, more objects on its boards.
-  await side.locator('[data-equipment-model="prefab:dressed-cabinet"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-cabinet"]').press('Enter');
   await side.locator('[data-equipment-item]').last().click();
   await expect(page.locator('[data-form-settings="cabinet"]')).toBeVisible();
   const columns = await objects();
   await page.locator('[data-form-settings="cabinet"] [data-form-param="cols"]').fill('3');
   await expect.poll(objects).toBeGreaterThan(columns);
   // MEUBLES-5 (docs/134): the adjustable control desk, more modules, more keyboards on its surface.
-  await side.locator('[data-equipment-model="prefab:dressed-console"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-console"]').press('Enter');
   await side.locator('[data-equipment-item]').last().click();
   await expect(page.locator('[data-form-settings="console"]')).toBeVisible();
   const modules = await objects();
   await page.locator('[data-form-settings="console"] [data-form-param="modules"]').fill('4');
   await expect.poll(objects).toBeGreaterThan(modules);
   // MEUBLES-6 (docs/134): the adjustable counter, a longer run takes more objects.
-  await side.locator('[data-equipment-model="prefab:dressed-counter"]').click();
+  await side.locator('[data-equipment-model="prefab:dressed-counter"]').press('Enter');
   await side.locator('[data-equipment-item]').last().click();
   await expect(page.locator('[data-form-settings="counter"]')).toBeVisible();
   const run = await objects();
@@ -94,7 +94,7 @@ test('Déco › Garniture : poser un bureau garni, changer sa garniture dans l�
     // Pictures for greg: each furniture with several arrangements, one after the other.
     const view = page.locator('canvas[data-robot-model]');
     for (const model of (process.env.AGI_R_SHOT_MODELS ?? 'workbench,pallet,table,storage-rack').split(',')) {
-      await side.locator(`[data-equipment-model="prefab:dressed-${model}"]`).click();
+      await side.locator(`[data-equipment-model="prefab:dressed-${model}"]`).press('Enter');
       await side.locator('[data-equipment-item]').last().click();
       await expect(page.locator('[data-garnish-panel]')).toBeVisible();
       const count = Math.max(1, await page.locator('[data-garnish-panel] [data-garnish-arrangement]').count());

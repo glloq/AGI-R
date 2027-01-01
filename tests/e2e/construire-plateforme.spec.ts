@@ -20,7 +20,7 @@ test('plateforme : un clic la pose, sa fiche en images la change, l’aide au sa
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="form:platform"]').click();
+  await side.locator('[data-equipment-model="form:platform"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Plateforme');
   await expect(side.locator('[data-equipment-item]').last()).toContainText('30 cm, carrée, béton');
@@ -59,7 +59,7 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
-  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const sheet = page.locator('[data-form-settings="platform"]');
   const move = sheet.locator('[data-platform-movement]');
@@ -107,7 +107,7 @@ test('plateforme mobile : les points se tirent dans la vue, chaque point a sa vi
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
-  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const sheet = page.locator('[data-form-settings="platform"]');
   await unfold(page);
@@ -157,7 +157,7 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="form:platform"]').click();
+  await side.locator('[data-equipment-model="form:platform"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const sheet = page.locator('[data-form-settings="platform"]');
   const trap = sheet.locator('[data-platform-trap]');
@@ -180,12 +180,12 @@ test('piège : la plateforme s’effondre ou tombe sur signal, un trou noir se p
   await expect(sheet.locator('[data-platform-trap]')).toHaveAttribute('data-platform-trap', 'none');
 
   // The hole into the dark, under it.
-  await side.locator('[data-equipment-model="pit"]').click();
+  await side.locator('[data-equipment-model="pit"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^pit(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Trou noir');
   // P-3b: a checkpoint, where a fall sends R-01 once it went through it; with the start and the exit (docs/182).
   await openTool(page.locator('[data-panel="left"]'), 'level');
-  await side.locator('[data-equipment-model="checkpoint"]').click();
+  await side.locator('[data-equipment-model="checkpoint"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^checkpoint(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Point de reprise');
 });
@@ -199,7 +199,7 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="prefab:springboard"]').click();
+  await side.locator('[data-equipment-model="prefab:springboard"]').press('Enter');
   const item = side.locator('[data-equipment-item]').last();
   await expect(item).toContainText('Lance R-01 à 1 m');
   await expect(item).not.toContainText('Va et vient');
@@ -212,15 +212,15 @@ test('tremplin : sa carte le pose, sa fiche « Tremplin » règle 0,5 / 1 / 1,5 
   await expect(page.locator('.platform-spring [data-spring-height="1.5"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Lance R-01 à 1,5 m');
   // A parametric platform has the same sheet, under « Piège ».
-  await side.locator('[data-equipment-model="form:platform"]').click();
+  await side.locator('[data-equipment-model="form:platform"]').press('Enter');
   await unfold(page);
   await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="none"]')).toHaveAttribute('aria-pressed', 'true');
   await page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]').click();
   await expect(page.locator('[data-form-settings="platform"] .platform-spring [data-spring-height="0.5"]')).toHaveAttribute('aria-pressed', 'true');
   // The toboggan and the belt laid on the floor.
-  await side.locator('[data-equipment-model="prefab:slide"]').click();
+  await side.locator('[data-equipment-model="prefab:slide"]').press('Enter');
   await left.locator('[data-platform-tab="belt"]').click();
-  await side.locator('[data-equipment-model="floor-belt"]').click();
+  await side.locator('[data-equipment-model="floor-belt"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^floor-belt(-\d+)?$/);
   await expect(side.locator('[data-equipment-item]').last()).toContainText('Tapis au sol');
 });
@@ -234,7 +234,7 @@ test('parcours en un clic : le pont sur un trou pose quai, pont mobile, trou noi
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   const before = await side.locator('[data-equipment-item]').count();
-  await side.locator('[data-equipment-model="prefab:course-bridge"]').click();
+  await side.locator('[data-equipment-model="prefab:course-bridge"]').press('Enter');
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 5);
   for (const text of ['Quai de départ', 'Pont mobile', 'Trou noir', 'Point de reprise', 'Quai d’arrivée']) await expect(side).toContainText(text);
   // The moving deck has its sheet « Mouvement », in circuit.
@@ -291,7 +291,7 @@ test('rampe liée : ajoutée depuis la fiche de la plateforme, réglée, elle su
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="form:platform"]').click();
+  await side.locator('[data-equipment-model="form:platform"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', /^forme-platform-\d+$/);
   const platformId = (await canvas.getAttribute('data-edit-selection'))!;
   const sheet = page.locator('[data-form-settings="platform"]');
@@ -325,7 +325,7 @@ test('tapis roulant : prolongé tout droit puis en virage depuis sa fiche', asyn
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
   await left.locator('[data-platform-tab="belt"]').click();
-  await left.locator('[data-equipment-side] [data-equipment-model="floor-belt"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="floor-belt"]').press('Enter');
   const belt = page.locator('[data-form-settings="belt"]');
   await expect(belt).toHaveAttribute('data-belt-pieces', '1');
   await expect(belt.locator('[data-belt-side="west"]')).toBeDisabled();
@@ -351,7 +351,7 @@ test('plateforme mobile : « Ouvrir dans Animer » montre son trajet, réglable 
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
-  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform"]').press('Enter');
   const sheet = page.locator('[data-form-settings="platform"]');
   await unfold(page);
   await sheet.locator('[data-platform-move="cycle"]').click();
@@ -375,7 +375,7 @@ test('plateforme : rambarde de l’outil (barreaux) sur les côtés libres, puis
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Plateformes');
-  await left.locator('[data-equipment-side] [data-equipment-model="form:platform:human"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="form:platform:human"]').press('Enter');
   const sheet = page.locator('[data-form-settings="platform"]');
   // The railings are offered once « Rambarde » is chosen (docs/139).
   await sheet.locator('[data-platform-edge="none"]').click();

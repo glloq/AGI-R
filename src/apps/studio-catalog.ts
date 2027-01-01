@@ -5,6 +5,7 @@ import { movingSections } from '../content/moving-catalog';
 import { FORM_FAMILIES, formLabel, formShapes } from '../content/forms';
 import { drawnPictures } from './drawn-pictures';
 import type { KitAssetId } from '../content/asset-kit';
+import { clickTile } from './equipment-side';
 import { TOOL_GROUPS } from './route-tool';
 
 /** Other words for what the tools of « Outils » make (FINITION-9). */
@@ -110,13 +111,15 @@ function functionsOf(value: string): DecorFunction[] {
 const shortName = (label: string) => label.replace(/\s*\(.*\)\s*$/, '');
 
 /**
- * Builds the catalogue panel. Dragging an entry previews its placement in the view; a click adds
- * it at the centre of the view.
+ * Builds the catalogue panel. Dragging an entry previews its placement in the view; a click
+ * hands it to the pointer, Entrée adds it at the centre of the view.
  */
 export function mountCatalog(root: HTMLElement, actions: {
   dragStart(value: string): void;
   dragEnd(): void;
   add(value: string): void;
+  /** A tile clicked with the pointer: its object follows it until a click in the view (POSE-1, docs/250). */
+  pick?(value: string, label: string): void;
   /** The pointer or the keyboard is on an entry (its label and tile), or left it (undefined). */
   hover?(value: string | undefined, label?: string, anchor?: HTMLElement): void;
   /** Opens a tool of « Outils » (its key): what is drawn there is no tile here. */
@@ -245,7 +248,7 @@ export function mountCatalog(root: HTMLElement, actions: {
     button.type = 'button';
     button.draggable = true;
     button.dataset.catalogItem = value;
-    button.title = `${label}${variants ? ` (+${variants} variante${variants > 1 ? 's' : ''})` : ''} : glisser dans la vue, ou cliquer pour ajouter au centre`;
+    button.title = `${label}${variants ? ` (+${variants} variante${variants > 1 ? 's' : ''})` : ''} : cliquer, puis cliquer sa place dans la vue ; ou glisser`;
     // The picture is the main cue; the short caption keeps the element findable and accessible.
     const image = document.createElement('img');
     image.alt = '';
@@ -266,7 +269,7 @@ export function mountCatalog(root: HTMLElement, actions: {
       actions.dragStart(value);
     };
     button.ondragend = () => actions.dragEnd();
-    button.onclick = () => actions.add(value);
+    button.onclick = event => clickTile(actions, event, value, shortName(label));
     if (actions.hover) {
       const hover = actions.hover;
       button.addEventListener('pointerenter', () => hover(value, shortName(label), button));

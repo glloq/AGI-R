@@ -34,11 +34,11 @@ test('« Lampes » : toutes les lampes par endroit, posées sans recharger la vu
   const edits = async () => Number(await canvas.getAttribute('data-light-edits') ?? 0);
   const first = await edits();
   // A spot (it goes anywhere: the face at the centre of the view): its light joins this view.
-  await side.locator('[data-equipment-model="spot-light"]').click();
+  await side.locator('[data-equipment-model="spot-light"]').press('Enter');
   await expect(title).toContainText(`(${before + 1})`);
   await expect.poll(edits).toBe(first + 1);
   // A hanging lamp, clicked while the view looks at the floor: it goes to the ceiling above.
-  await side.locator('[data-equipment-model="kit:pendant-cone"]').click();
+  await side.locator('[data-equipment-model="kit:pendant-cone"]').press('Enter');
   await expect(title).toContainText(`(${before + 2})`);
   await expect.poll(edits).toBe(first + 2);
   let saved = await downloadRoom(page);

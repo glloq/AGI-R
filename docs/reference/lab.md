@@ -25,7 +25,7 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 | Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
 | Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |
 
-Tous les outils se manient pareil, et l'inspecteur le dit tant que rien n'est choisi : **poser** (une tuile cliquée pose au centre de la vue, sur le mur, le plafond ou le sol qui convient ; glissée, là où on la lâche ; un tracé se fait point par point), **choisir** (un clic dans la vue ou dans la liste « du niveau » de l'outil), **régler** (à droite, une seule fiche à la fois). Un escalier ou un ascenseur ajoute l'étage du dessus s'il manque.
+Tous les outils se manient pareil, et l'inspecteur le dit tant que rien n'est choisi : **poser** (une tuile cliquée suit la souris dans la vue, la molette la tourne, chaque clic en pose une, Échap arrête (docs/250) ; glissée, elle va là où on la lâche ; Entrée sur une tuile la pose au centre de la vue ; un tracé se fait point par point), **choisir** (un clic dans la vue ou dans la liste « du niveau » de l'outil), **régler** (à droite, une seule fiche à la fois). Un escalier ou un ascenseur ajoute l'étage du dessus s'il manque.
 
 Maj + glisser choisit des objets au cadre, Maj + clic un par un ; une barre au bas de la vue les met à égale distance, côte à côte, ou les remplace ([docs/233](../233-ranger-et-remplacer.md)). Le clic droit glisse la vue à la même hauteur, Ctrl + clic droit la monte et la descend aussi.
 

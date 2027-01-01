@@ -556,7 +556,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   const search = page.getByLabel('Rechercher', { exact: true });
   // Sections are folded (docs/engine/31): the search opens the one holding the block.
   await search.fill('Bloc');
-  await page.locator('[data-catalog-item="block"]').click();
+  await page.locator('[data-catalog-item="block"]').press('Enter');
   await expect(editCanvas).toHaveAttribute('data-edit-selection', 'block-1');
   await editCanvas.focus();
   await page.keyboard.press('Control+z');
@@ -564,7 +564,7 @@ test('édite la salle dans la vue 3D : sélection, glisser sur la grille, quart 
   // Three pieces and a wire, undone and redone, all from the 3D editor.
   for (const [kind, name] of [['switch', 'Interrupteur'], ['door', 'Porte verticale'], ['lamp', 'Voyant']] as const) {
     await search.fill(name);
-    await page.locator(`[data-catalog-item="${kind}"]`).click();
+    await page.locator(`[data-catalog-item="${kind}"]`).press('Enter');
     await expect(editCanvas).toHaveAttribute('data-edit-selection', `${kind}-1`);
   }
   // « Connexions » shows the wiring of the selection only, by name (docs/34 § 5.5).

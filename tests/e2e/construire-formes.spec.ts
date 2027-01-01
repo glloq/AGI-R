@@ -13,7 +13,7 @@ test('formes : un engrenage posé depuis le catalogue garde ses cotes réglables
   const left = page.locator('[data-panel="left"]');
   await left.getByRole('button', { name: 'Formes', exact: true }).click();
   await left.getByText('Pièces mécaniques').click();
-  await left.locator('[data-catalog-item="form:gear"]').click();
+  await left.locator('[data-catalog-item="form:gear"]').press('Enter');
 
   // Selected at once: the kind says it, « Forme » lists its parameters, no « Ouvrir dans Meshs ».
   const settings = page.locator('[data-form-settings="gear"]');

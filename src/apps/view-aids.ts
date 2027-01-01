@@ -353,6 +353,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     sync: draw,
     /** Lot PV-3b: the ray of a page point while the plan covers the view (undefined: aim in 3D). */
     planRay: (x: number, y: number) => buildPlan.ray(x, y),
+    /** What is about to be placed, drawn on that plan (POSE-1). */
+    planGhost: (box: Parameters<typeof buildPlan.ghost>[0], valid: boolean) => buildPlan.ghost(box, valid),
     /** Leaving the editor: everything shown again. */
     reset() {
       alone = undefined;

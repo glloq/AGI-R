@@ -8,7 +8,7 @@ import type { ToolEntry } from './route-tool';
 type Use = readonly [pose: string, choose: string, set: string];
 
 const EQUIPMENT_USE: Use = [
-  'cliquez un modèle, il se pose au centre de la vue, à sa place (sol, mur ou plafond) ; ou glissez-le là où vous le voulez.',
+  'cliquez un modèle, il suit la souris ; la molette le tourne, un clic le pose (sol, mur ou plafond), autant de fois que voulu ; Échap arrête. Ou glissez-le dans la vue.',
   'un clic sur l’objet dans la vue, ou sur son nom dans la liste de l’outil.',
   'ses réglages prennent la place de ce texte. Glissez l’objet pour le déplacer, Suppr le retire.',
 ];
@@ -34,7 +34,7 @@ const USES: Readonly<Record<string, Use>> = {
     'taille, encadrement, ouverture et modèle prennent la place de ce texte. Glissez la porte le long du mur.',
   ],
   stairs: [
-    'entre deux étages, choisissez une cage, un ascenseur ou un escalier, puis cliquez dans la vue (l’étage du dessus s’ajoute s’il manque) ; dans une pièce, cliquez un modèle.',
+    'entre deux étages, choisissez une cage, un ascenseur ou un escalier, puis cliquez dans la vue (l’étage du dessus s’ajoute s’il manque) ; dans une pièce, cliquez un modèle, puis sa place.',
     'un clic sur l’escalier ou l’ascenseur dans la vue.',
     'type, sens et étages desservis prennent la place de ce texte.',
   ],

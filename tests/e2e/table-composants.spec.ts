@@ -30,7 +30,7 @@ test('Lab : poser la table, la régler, câbler son circuit à la souris', async
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'minigame');
-  await left.locator('[data-equipment-model="prefab:logic-table"]').click();
+  await left.locator('[data-equipment-model="prefab:logic-table"]').press('Enter');
   const sheet = page.locator('[data-circuit-settings]');
   await expect(sheet.locator('[data-circuit-start]')).toHaveText(/^Au départ : 2 entrées, 3 composants au tiroir, 2 suffisent/);
   await sheet.locator('[data-circuit-solution]').click();
@@ -74,7 +74,7 @@ test('Lab : écrire le résultat, vider puis composer le tiroir, câbler sa tabl
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'minigame');
-  await left.locator('[data-equipment-model="prefab:logic-table"]').click();
+  await left.locator('[data-equipment-model="prefab:logic-table"]').press('Enter');
   const sheet = page.locator('[data-circuit-settings]'), start = sheet.locator('[data-circuit-start]');
   await expect(sheet.locator('[data-circuit-row]').first()).toBeHidden();
   await sheet.locator('[data-circuit-mode]').selectOption('own');

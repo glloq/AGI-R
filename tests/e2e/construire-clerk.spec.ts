@@ -16,7 +16,7 @@ test('guichet de CLERK : posé, une sortie ajoutée, sa condition choisie, puis 
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Personnages');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="clerk"]').click();
+  await side.locator('[data-equipment-model="clerk"]').press('Enter');
   await side.locator('[data-equipment-item]').filter({ hasText: 'CLERK' }).click();
   const exits = page.locator('[data-clerk-exits]');
   await expect(exits).toHaveAttribute('data-clerk-exits', '0');

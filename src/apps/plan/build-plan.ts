@@ -34,6 +34,10 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
   let marksOf: { room: Room; marks: PlanMark[] } | undefined;
   /** An object being dragged on the plan: where the press was, and how far it went. */
   let dragging: { from: readonly [number, number]; by: [number, number]; ok: boolean } | undefined;
+  /** What is about to be placed from a tile (POSE-1, docs/250): its footprint under the pointer. */
+  let posed: { x: number; z: number; width: number; depth: number; valid: boolean } | undefined;
+  /** A tile's object follows the pointer: a press places it or slides the plan, it chooses nothing. */
+  const placing = () => stage.dataset.placing !== undefined;
   const lease = viewLease();
 
   const marks = () => {
@@ -84,6 +88,13 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
         }
         ctx.restore();
       }
+      if (posed) {
+        const [x, z] = at(posed.x, posed.z);
+        const [w, d] = [Math.max(5, posed.width * view.scale), Math.max(5, posed.depth * view.scale)];
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = posed.valid ? '#4cd964' : '#ff4d4d';
+        ctx.strokeRect(x - w / 2, z - d / 2, w, d);
+      }
       scale = view.scale;
       const pins: Record<string, number[]> = {};
       for (const note of notes(storey)) {
@@ -107,7 +118,7 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       canvas.dataset.planSpots = JSON.stringify(Object.fromEntries(marks().filter(mark => mark.storey === storey).map(mark => [mark.id, at(mark.x, mark.z).map(Math.round)])));
     },
     grab(x, z, storey, event) {
-      if (!editor.editing) return false;
+      if (!editor.editing || placing()) return false;
       const note = noteAt(x, z, storey);
       if (note) {
         editor.chooseNote(note.id);
@@ -140,7 +151,7 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       plan.render();
     },
     pick() {
-      if (editor.editing) editor.select(undefined);
+      if (editor.editing && !placing()) editor.select(undefined);
     },
     tip(x, z, storey) {
       const note = noteAt(x, z, storey);
@@ -195,6 +206,12 @@ export function mountBuildPlan(stage: HTMLElement, editor: Editor, session: () =
       onToggle();
     },
     sync,
+    /** Draws (or takes away) the footprint of what is about to be placed. */
+    ghost(box: { position: readonly number[]; size: readonly number[] } | undefined, valid: boolean) {
+      if (!box && !posed) return;
+      posed = box && { x: box.position[0]!, z: box.position[2]!, width: box.size[0]!, depth: box.size[2]!, valid };
+      if (!plan.element.hidden) plan.render();
+    },
     /** « Étage seul »: the plan opens on the storey the 3D view shows. */
     showStorey(storey: number) { plan.storey = storey; },
     /**

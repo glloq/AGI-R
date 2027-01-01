@@ -1414,7 +1414,7 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   await expect(signals).toBeHidden();
   // A kit crate (added from the catalogue): colour only, and why.
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
-  await page.locator('[data-catalog-item="kit:cargo-crate"]').click();
+  await page.locator('[data-catalog-item="kit:cargo-crate"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'cargo-crate-1');
   // An object's look is its model (lot C1): no « Apparence », the way to Meshs instead, with its kind.
   await expect(material).toBeHidden();
@@ -1434,7 +1434,7 @@ test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droit
   expect(turned.angle).toBe(30);
   // A switch: colour and wiring; it keeps quarter turns (Maj+R with 15° turns it by a quarter and says why).
   await page.getByLabel('Rechercher', { exact: true }).fill('Interrupteur');
-  await page.locator('[data-catalog-item="switch"]').click();
+  await page.locator('[data-catalog-item="switch"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'switch-1');
   await canvas.focus();
   await page.keyboard.press('Shift+R');
@@ -1774,7 +1774,7 @@ test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », coul
   await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await page.getByLabel('Rechercher', { exact: true }).fill('Marquage');
-  await page.locator('[data-catalog-item="decal"]').click();
+  await page.locator('[data-catalog-item="decal"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'decal-1');
   // A display's content is game content (lot C1): in « Fonctionnement », with its colour.
   const appearance = page.locator('[data-interactions]');
@@ -1854,7 +1854,7 @@ test('surface : une seule couleur, motif répété ou image ajustée à la face 
   await page.getByLabel(/^Modèle de niveau/).selectOption('empty');
   await page.locator(hooks.creerEtEditer).click();
   await page.getByLabel('Rechercher', { exact: true }).fill('Bloc');
-  await page.locator('[data-catalog-item="block"]').click();
+  await page.locator('[data-catalog-item="block"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'block-1');
   const appearance = page.locator('[data-appearance]');
   // Without a material: the body colour only, no tint nor placement.
@@ -1957,7 +1957,7 @@ test('catalogue compact : une porte du kit fonctionne dès l’ajout, son modèl
   await page.locator(hooks.creerEtEditer).click();
   const right = page.locator('[data-panel="right"]');
   await page.getByLabel('Rechercher', { exact: true }).fill('porte battante');
-  await page.locator('[data-catalog-item="kit:swing-door"]').click();
+  await page.locator('[data-catalog-item="kit:swing-door"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'swing-door-1');
   // A working door: hinged, with its wiring offered.
   await expect(right.locator('[data-field="door-motion"]')).toHaveValue('swing');
@@ -1974,7 +1974,7 @@ test('catalogue compact : une porte du kit fonctionne dès l’ajout, son modèl
   }).toPass();
   // A speaker added from the decor of announcements is a speaker too.
   await page.getByLabel('Rechercher', { exact: true }).fill('pavillon');
-  await page.locator('[data-catalog-item="kit:pa-horn"]').click();
+  await page.locator('[data-catalog-item="kit:pa-horn"]').press('Enter');
   await expect(canvas).toHaveAttribute('data-edit-selection', 'pa-horn-1');
   const horn = (await downloadRoom(page)).entities.find((entity: { id: string }) => entity.id === 'pa-horn-1');
   expect(horn.mechanism.type).toBe('speaker');
