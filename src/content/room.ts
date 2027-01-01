@@ -771,6 +771,8 @@ const mechanisms = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('conveyor'), axis: z.enum(['x', 'z']), speed: num(-3, 3), acceleration: z._default(num(0.1, 20), 2), on: flag(true), approach: z.optional(num(0.3, 5)),
+    /** It takes the way R-01 comes by (docs/252): always away from the end R-01 stands at; the sign of `speed` is its way at rest. */
+    twoWay: z.optional(z.literal(true)),
     /** The first belt of its line (lot TAPIS-4, optional): it takes its run, way and speed from the commands of that one. A wire of its own comes first. */
     lead: z.optional(id),
     /** Look only (lot CONVOYEURS-1): guide bars, mesh guards or solid sides along its edges; absent, bare. */
@@ -1460,6 +1462,13 @@ export const floorPlanSchema = z.strictObject({
     hand: z.optional(z.enum(['left', 'right'])),
     /** ES-5 (v89): the flights of a stairwell are moving belts that carry R-01 up. */
     belt: z.optional(z.literal(true)),
+    /** With `belt`: its belts take the way R-01 comes by, up from below and down from above (docs/252). */
+    twoWay: z.optional(z.literal(true)),
+    /**
+     * A stairwell that fills its own shaft (docs/252), set outside a room as a lift is: its one way in,
+     * at (x, z) on the wall of the room, is its way out too, the same on every storey.
+     */
+    shaft: z.optional(z.literal(true)),
     /** Open underneath (v87, lot ES-1): R-01 passes under the flight where it is high enough. */
     open: z.optional(z.boolean()),
     /**

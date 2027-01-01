@@ -3488,6 +3488,11 @@ export class World {
         const [x, y, z] = this.player;
         return Math.hypot(out(x, cx, belt.size[0] / 2), out(y, cy, belt.size[1] / 2), out(z, cz, belt.size[2] / 2)) <= distance;
       },
+      beyond: (belt, axis) => {
+        const k = axis === 'x' ? 0 : 2;
+        const out = this.player[k]! - this.position(belt)[k]!;
+        return Math.abs(out) < belt.size[k]! / 2 + this.size.radius ? 0 : out > 0 ? 1 : -1;
+      },
       carry: (belt, dx, dz) => {
         const [cx, cy, cz] = this.position(belt);
         const top = cy + belt.size[1] / 2;

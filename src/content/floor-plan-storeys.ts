@@ -91,6 +91,22 @@ export function tallRoomOf(plan: Pick<FloorPlan, 'rooms'>, id: string): PlanRoom
   return base === undefined ? undefined : plan.rooms.find(room => room.id === base);
 }
 
+/**
+ * The rooms of a stair core or of a lift's shaft (ASC-4, greg 2027-01-01: « ça bloque […] la cage
+ * n'est pas liée avec l'étage au-dessus ») go up to the ceiling of their storey, whatever the height
+ * they were laid with: under a storey taller than the plan's height, a shaft closed at that height
+ * stopped the cabin on its ceiling and left a hole up to the next floor. The last one keeps its own.
+ */
+export function withCoreHeights(plan: FloorPlan): FloorPlan {
+  const goesUp = (room: PlanRoom) => room.core !== undefined && plan.rooms.some(other => other.core === room.core && storeyOf(other) === storeyOf(room) + 1);
+  if (!plan.rooms.some(goesUp)) return plan;
+  return { ...plan, rooms: plan.rooms.map(room => {
+    if (!goesUp(room)) return room;
+    const height = round(storeyHeight(plan, storeyOf(room)) - (room.elevation ?? 0));
+    return Math.abs((room.height ?? plan.height) - height) < 1e-6 ? room : { ...room, height };
+  }) };
+}
+
 /** The plan as built (PIECES-19): each room taller than its storey cut at it, open rooms above for the rest. */
 export function withTallRooms(plan: FloorPlan): FloorPlan {
   if (storeyCount(plan) < 2 || !plan.storeys?.some(item => item.height !== undefined)) return plan;
@@ -274,7 +290,7 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
     const cage = cageShape(stairs, rise);
     const sign = stairs.direction[0] === '+' ? 1 : -1;
     const alongX = stairs.direction[1] === 'x';
-    return { storey, bottom, rise, run: alongX ? cage.rect.width : cage.rect.depth, rect: cage.rect, top: cage.top, alongX, sign, riser: undefined, cage };
+    return { storey, bottom, rise, run: alongX ? cage.rect.width : cage.rect.depth, rect: cage.rect, top: cage.inner ?? cage.top, alongX, sign, riser: undefined, cage };
   }
   // Human steps: as many as 17 cm allow, each 28 cm deep; robot steps: a slope of 1/2.
   const count = Math.ceil(rise / HUMAN_STEP.riser - 1e-6);
@@ -330,7 +346,8 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
       // A lid over it, unless another cage stands on it on the storey above (the climb goes on).
       const stacked = plan.stairs.some(other => other !== stairs && isCage(other) && (other.storey ?? 0) === shape.storey + 1
         && intersection(cageShape(other, shape.rise).rect, shape.cage.rect) !== undefined);
-      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, !stacked));
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, !stacked,
+        (plan.rooms.find(item => item.core !== undefined && item.core === stairs.core && (item.storey ?? 0) === shape.storey + 1)?.height ?? plan.height) - 0.01));
       continue;
     }
     const { rect, alongX, sign } = shape;

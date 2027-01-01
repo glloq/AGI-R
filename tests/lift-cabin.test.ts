@@ -1,9 +1,11 @@
 // Lot ASC-1 (greg 2026-12-20) : l'ascenseur à étages est une cabine fermée derrière des portes
 // d'ascenseur, avec un bouton d'appel et un voyant « présent » à chaque palier.
 import { expect, it } from 'vitest';
-import { floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
-import { storeyElevation } from '../src/content/floor-plan-storeys';
+import { checkFloorPlan, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { storeyElevation, storeyHeight } from '../src/content/floor-plan-storeys';
 import { addCore, coreNeeds } from '../src/content/stair-cores';
+import { complexePlan } from '../src/content/maps/complexe/commun';
+import { floorPlanSchema } from '../src/content/room';
 import { addStoreyOnTop } from '../src/content/rooms-in-view';
 import { World } from '../src/runtime/world';
 
@@ -146,4 +148,31 @@ it('garde la gaine éclairée même découpée dans une pièce noire (ASC-3)', a
   expect(darkRooms(dim, room.entities).filter((dark, index) => shafts[index] && dark)).toEqual([]);
   expect(litShafts(dim).rooms.filter(item => item.core).map(item => item.light as string)).toEqual(['warm', 'warm', 'warm']);
   expect(litShafts(dim).rooms.filter(item => !item.core).every(item => item.light === 'dark')).toBe(true);
+});
+
+// ASC-4 (greg 2027-01-01) : de l'étage de ZIA (4,5 m sous plafond, plan de 2,8 m) à un étage ajouté au-dessus.
+it('une gaine qui part d’un étage plus haut que le plan monte jusqu’à l’étage du dessus, et la cabine s’y ouvre', () => {
+  const added = addStoreyOnTop(floorPlanSchema.parse(complexePlan()));
+  if ('reason' in added) throw new Error(added.reason);
+  const need = coreNeeds('lift', 'robot');
+  const made = addCore(added.plan, { kind: 'lift', climber: 'robot', from: 1, to: 2, rect: { x: -need.length, z: 1, width: need.length, depth: need.across }, link: 'passage' } as never);
+  if ('reason' in made) throw new Error(made.reason);
+  const { plan } = made;
+  expect(checkFloorPlan(plan)).toEqual([]);
+  const room = floorPlanRoom(plan, 'ascenseur-zia', 'Test');
+  const [low, top] = [storeyElevation(plan, 1), storeyElevation(plan, 2)];
+  // The outer wall of the shaft has no hole between the two floors (but the slab's thickness).
+  const outer = room.entities.filter(entity => entity.structure === 'wall' && Math.abs(entity.position[0] + need.length) < 0.1 && Math.abs(entity.position[2] - (1 + need.across / 2)) < entity.size[2] / 2);
+  expect(Math.max(...outer.filter(entity => entity.position[1] < top).map(entity => entity.position[1] + entity.size[1] / 2))).toBeGreaterThan(low + storeyHeight(plan, 1) - 0.01);
+  const deck = room.entities.find(entity => entity.mechanism?.type === 'elevator')!;
+  const config = deck.mechanism?.type === 'elevator' ? deck.mechanism : undefined;
+  const world = new World({ ...room, spawn: [deck.position[0], deck.position[1] + 0.05, deck.position[2]] });
+  const tick = (count: number) => { for (let i = 0; i < count; i++) world.drive(0, 0, 1 / 30); };
+  tick(30);
+  expect(world.liftPanel?.floors).toHaveLength(2);
+  expect(world.apply({ type: 'call-lift', entity: deck.id, stop: 1 })).toBe(true);
+  tick(30 * 14);
+  expect(world.player[1]).toBeCloseTo(top + 0.06, 1);
+  const door = config!.landings![1]!.find(id => id.startsWith('plan-door-'))!;
+  expect(world.active(door)).toBe(true);
 });

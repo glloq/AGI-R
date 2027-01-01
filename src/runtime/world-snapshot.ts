@@ -221,7 +221,7 @@ export const worldSnapshotSchema = z.strictObject({
     level: z.optional(finite),
   }))),
   /** Functional conveyors: belt speed and distance run; absent without conveyors. */
-  conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite }))),
+  conveyors: z.optional(z.record(id, z.strictObject({ speed: finite, travel: finite, way: z.optional(z.literal([-1, 1])) }))),
   /** Surveillance cameras: head yaw offset and pitch, sweep direction; absent without cameras. */
   cameras: z.optional(z.record(id, z.strictObject({ aim: finite, pitch: finite, turn: z.union([z.literal(-1), z.literal(1)]) }))),
   /** Quadrupeds that mind R-01 (docs/201); absent without any. */

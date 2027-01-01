@@ -95,6 +95,19 @@ plafond… bien gérer la contamination de lumière si ça ouvre vers une pièce
   dans une pièce noire dont elle avait copié la lumière (elle était noire). Portes ouvertes sur une
   pièce noire, sa lumière déborde par la baie (GR-5c) ; portes fermées, rien ne passe.
 
+## ASC-4 : une gaine qui part d'un étage plus haut que les autres
+
+greg (2027-01-01) : « ça bloque et n'ouvre pas la porte de l'ascenseur quand je dois arriver au second
+étage […] la cage d'ascenseur n'est pas liée avec l'étage au-dessus ».
+
+- La pièce d'une gaine n'a pas de hauteur à elle : elle prenait celle du plan (2,8 m dans Complexe),
+  alors que l'étage de ZIA fait 4,5 m. Son plafond arrêtait la cabine, et il restait un vide jusqu'à
+  l'étage du dessus.
+- À la construction (`withCoreHeights`, `floor-plan-storeys.ts`), chaque pièce d'une gaine ou d'une cage
+  d'escalier, sauf la dernière, monte jusqu'au plafond de son étage. Rien n'est écrit dans le plan :
+  changer la hauteur d'un étage ensuite emmène la gaine.
+- L'ascenseur posé dans une pièce (sans gaine) perce aussi le plafond d'une pièce plus basse que son étage.
+
 ## Limites
 
 - Deux portes au plus par palier. Le bouton du palier est toujours du même côté de la porte (+x ou +z).
@@ -106,4 +119,5 @@ plafond… bien gérer la contamination de lumière si ça ouvre vers une pièce
 - `tests/lift-cabin.test.ts` : portes, cabine et sa porte, bouton et voyant posés, gaine sans
   dalle ; palier ouvert là où attend la cabine, fermeture avant le départ, parois emportées, R-01
   tourné vers la porte pendant le trajet.
+- ASC-4 : de l'étage de ZIA à un étage ajouté au-dessus, gaine sans vide, cabine arrivée, porte ouverte.
 - Complexe : `tests/complexe.test.ts`, `tests/sound-source-tree.test.ts` (portes de l'étage entre deux pièces).
