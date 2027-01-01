@@ -1,4 +1,4 @@
-import { against, aside, clamp, clock, onWall, own, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
+import { against, aside, clamp, clock, onWall, own, surfaces, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
 
 const LIVED = ['tidy', 'messy', 'sparse'] as const;
 /** A workbench, its stool, often the board of tools over it. */
@@ -25,6 +25,7 @@ export const workshop: FurnishTheme = {
   label: 'Atelier',
   help: 'Établis et tabourets, perceuse, soudure, rayonnages, outils aux murs',
   most: 100,
+  dress: [surfaces(['concrete', '#80878b'], ['painted', '#c9cdbf'], ['panels']), surfaces(['resin', '#6f7a80'], ['brick'], ['panels']), surfaces(['tread-plate', '#8d979c'], ['panels', '#b0b8ba'], ['panels'])],
   palettes: [
     { wood: '#a67c52', metal: '#5e6f3a', seat: '#c0392b', screen: '#d9dde0' },
     { wood: '#8a6a4a', metal: '#6f8796', seat: '#2a3f5f', screen: '#cfd4d6' },

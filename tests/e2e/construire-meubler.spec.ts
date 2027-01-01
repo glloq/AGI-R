@@ -19,12 +19,16 @@ test('une pièce meublée en bureau, un autre tirage, puis rendue vide', async (
   const part = side.locator('[data-room-card-part="furnish"]');
   await expect(part.locator('[data-room-furnish-again]')).toBeHidden();
   await part.locator('[data-room-furnish="office"]').click();
-  await expect(message(page)).toHaveText(/^Pièce meublée : \d+ meubles?, \d+ objets?/);
+  await expect(message(page)).toHaveText(/^Pièce meublée : \d+ meubles?, \d+ objets? en tout, sol et murs assortis/);
   await page.waitForTimeout(1500);
   await page.screenshot({ path: test.info().outputPath('bureau-1.png') });
   await part.locator('[data-room-furnish-again]').click();
   await page.waitForTimeout(1500);
   await page.screenshot({ path: test.info().outputPath('bureau-2.png') });
+  // The furniture only, when the author asks for it.
+  await part.locator('[data-room-furnish-dress]').uncheck();
+  await part.locator('[data-room-furnish="archives"]').click();
+  await expect(message(page)).toHaveText(/objets? en tout \(Ctrl/);
   await part.locator('[data-room-furnish-clear]').click();
   await expect(message(page)).toHaveText(/^Meubles retirés/);
   await expect(part.locator('[data-room-furnish-clear]')).toBeHidden();

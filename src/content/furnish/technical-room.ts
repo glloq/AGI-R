@@ -1,4 +1,4 @@
-import { against, aside, clamp, onWall, own, row, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
+import { against, aside, clamp, onWall, own, row, surfaces, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
 
 /** Server racks side by side in the room, reached from both sides. */
 const bays: FurnishUnit = {
@@ -21,6 +21,7 @@ export const technicalRoom: FurnishTheme = {
   label: 'Salle technique',
   help: 'Baies, batteries, transformateur, citerne et pompe, ventilation, tableaux électriques',
   most: 100,
+  dress: ['technical', surfaces(['resin', '#8d979c'], ['perforated', '#9aa3a8'], ['panels', '#8d979c']), surfaces(['concrete', '#767d80'], ['board-concrete'], ['panels'])],
   palettes: [
     { wood: '#8a6a4a', metal: '#2c343a', seat: '#5e6f3a', screen: '#7d8a8f' },
     { wood: '#8a6a4a', metal: '#4a5a66', seat: '#c9a227', screen: '#8a949c' },
