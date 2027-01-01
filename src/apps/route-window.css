@@ -359,3 +359,27 @@
 .light-shape input { width: 84px; }
 .light-shape-sides { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
 .light-shape-sides button { margin: 0; padding: 0 4px; height: 28px; font-size: 12px; }
+/* PIECES-27: the card of a wall, in the « Pièces » tool and in the inspector. */
+.wall-card { display: grid; gap: 6px; font-size: 12px; }
+.wall-card > b { margin-top: 2px; }
+.wall-card p { margin: 0; }
+.wall-card-row { display: flex; gap: 4px; }
+.wall-card-row button { flex: 1 1 0; min-width: 0; min-height: 28px; margin: 0; padding: 3px 5px; font-size: 12px; overflow-wrap: anywhere; }
+.wall-card-row button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.wall-card .wall-card-door { display: flex; justify-content: space-between; align-items: center; gap: 8px; min-height: 28px; margin: 0; padding: 3px 8px; font-size: 12px; text-align: left; }
+.wall-card-door small { opacity: .75; }
+.wall-card > [data-room-wall-remove] { min-height: 28px; margin: 4px 0 0; }
+/* PIECES-28: the size beside the pointer while a room, a wall or a zone is drawn or moved. */
+.room-tip { position: absolute; left: 0; top: 0; z-index: 4; padding: 2px 8px; border: 1px solid #5fd3b4; border-radius: 6px; background: #0c151bee; color: #eafff8; font-size: 13px; font-weight: 700; white-space: nowrap; pointer-events: none; }
+.room-tip[hidden] { display: none; }
+/* PIECES-30: the tool sorted, choosing first, then drawing, then the floor. */
+.room-side .room-actions { display: grid; gap: 6px; }
+.room-side .room-actions button { height: 30px; margin: 0; padding: 0 6px; font-size: 12px; white-space: nowrap; }
+.room-side .room-actions button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.room-side .room-modes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; }
+.room-side .room-modes-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.room-side .room-modes > b { grid-column: 1 / -1; font-size: 12px; color: #9fd8cb; }
+.room-side :is(.room-actions, .room-options) [hidden], .room-side .room-options[hidden] { display: none; }
+.room-side .room-options { display: grid; gap: 6px; padding: 8px; border-left: 2px solid #d7a464; background: rgb(255 255 255 / .04); }
+.room-side .room-check { display: flex; gap: 6px; align-items: center; font-size: 12px; }
+.room-side .room-check input { width: auto; flex: none; margin: 0; }

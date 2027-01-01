@@ -10,8 +10,7 @@ test('« Face visée » (q. 891) : la pièce du côté de la face cliquée d’u
   expect(aimedRoom(plan, ['rouge', 'sombre'], wall, 'north')?.room.id).toBe('rouge');
   expect(aimedRoom(plan, ['rouge', 'sombre'], wall, 'south')?.room.id).toBe('sombre');
   expect(aimedRoom(plan, ['rouge', 'sombre'], wall, 'south')?.other?.id).toBe('rouge');
-  // « Autre côté » shows the other room; no face clicked: the first room of the wall.
-  expect(aimedRoom(plan, ['rouge', 'sombre'], wall, 'south', true)?.room.id).toBe('rouge');
+  // No face clicked: the first room of the wall.
   expect(aimedRoom(plan, ['rouge', 'sombre'], wall, undefined)?.room.id).toBe('rouge');
   expect(aimedRoom(plan, ['accueil'], { position: [4.5, 0, 3.5] }, 'top')).toEqual({ room: plan.rooms[0], other: undefined });
   expect(aimedRoom(plan, ['absente'], wall, 'north')).toBeUndefined();

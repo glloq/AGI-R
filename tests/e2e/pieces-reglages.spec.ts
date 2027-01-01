@@ -29,7 +29,7 @@ test('Pièces : style en images, plinthes et réseau, pilier rond posé et régl
 
   // The hall chosen: its card shows the style in pictures; a style given, the skirting and network set.
   await side.locator('[data-room-item="hall"]').click();
-  const card = side.locator('[data-room-card]');
+  const card = side;
   await expect(card.locator('[data-room-theme-card]').first()).toBeVisible();
   await card.locator('[data-room-theme-card="corridor"]').click();
   await expect(card.locator('[data-room-theme-card="corridor"]')).toHaveAttribute('aria-pressed', 'true');

@@ -1,7 +1,7 @@
 // Meubler une pièce par thème (docs/241) : un clic la remplit, un autre tirage la change, le retrait et Ctrl+Z la rendent.
 import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
-import { fixtureRoom, openFiles, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, openFiles, openFold, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -17,6 +17,7 @@ test('une pièce meublée en bureau, un autre tirage, puis rendue vide', async (
   const side = page.locator('[data-room-side], [data-room-inspector]');
   await page.locator('[data-room-list] button').first().click();
   const part = side.locator('[data-room-card-part="furnish"]');
+  await openFold(page, 'data-room-card-part="furnish"');
   await expect(part.locator('[data-room-furnish-again]')).toBeHidden();
   await part.locator('[data-room-furnish="office"]').click();
   await expect(message(page)).toHaveText(/^Pièce meublée : \d+ meubles?, \d+ objets? en tout, sol et murs assortis/);
@@ -46,6 +47,7 @@ test('les meubles d’un tirage sont reconnus dans le Lab rouvert', async ({ pag
     await left.locator(hooks.leftTab.outils).click();
     await openTool(left, 'rooms');
     await page.locator('[data-room-list] button').first().click();
+    await openFold(page, 'data-room-card-part="furnish"');
   };
   await chooseRoom();
   await part.locator('[data-room-furnish="office"]').click();

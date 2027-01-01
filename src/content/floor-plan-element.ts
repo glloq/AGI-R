@@ -14,7 +14,7 @@ import { numberedName } from './numbered-name';
  */
 export type PlanElement =
   | { readonly kind: 'room' | 'pillar' | 'partition' | 'door' | 'duct' | 'portal' | 'lamp' | 'stairs' | 'lift' | 'hatch'; readonly id: string; readonly part?: 'floor' | 'ceiling' | 'skirting' | 'wall-base' | 'floor-zone' }
-  | { readonly kind: 'wall'; readonly run: WallRun; readonly rooms: readonly string[] };
+  | { readonly kind: 'wall'; readonly run: WallRun; readonly rooms: readonly string[]; /** Where along it, and the storey it stands on. */ readonly along: number; readonly storey: number };
 
 const exists = (list: readonly { id: string }[], id: string | undefined) => (id !== undefined && list.some(item => item.id === id) ? id : undefined);
 
@@ -66,7 +66,7 @@ export function planElementOf(plan: FloorPlan, entity: Pick<Entity, 'id' | 'posi
     if (!run) return undefined;
     const reach = plan.wall / 2 + 0.05;
     const sides = run.axis === 'x' ? [roomAt(level, x, z - reach), roomAt(level, x, z + reach)] : [roomAt(level, x - reach, z), roomAt(level, x + reach, z)];
-    return { kind: 'wall', run, rooms: [...new Set(sides.filter(Boolean).map(room => whole(room!.id)!))] };
+    return { kind: 'wall', run, along: run.axis === 'x' ? x : z, storey, rooms: [...new Set(sides.filter(Boolean).map(room => whole(room!.id)!))] };
   }
   return undefined;
 }

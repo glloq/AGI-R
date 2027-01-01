@@ -35,6 +35,9 @@ const TOP_BAR = 62;
 export function mountRoomVolume(stage: HTMLElement, host: RoomVolumeHost) {
   const element = el('div', { className: 'room-volume' });
   element.dataset.roomVolume = '';
+  // Apart (PIECES-29): what the gestures take in a pile, and the openings onto each room beside, each in its own fold.
+  const scope = el('div', { className: 'room-volume' });
+  const openings = el('div', { className: 'room-volume' });
   const overlay = el('div', { className: 'room-marks' });
   overlay.dataset.roomMarks = '';
   overlay.hidden = true;
@@ -102,7 +105,7 @@ export function mountRoomVolume(stage: HTMLElement, host: RoomVolumeHost) {
   function show(whole: FloorPlan | undefined, id: string | undefined, alone: boolean, marks: boolean) {
     const room = whole?.rooms.find(item => item.id === id);
     if (!whole || !room || room.core) {
-      element.replaceChildren();
+      for (const part of [element, scope, openings]) part.replaceChildren();
       shown = '';
       return hide();
     }
@@ -121,10 +124,11 @@ export function mountRoomVolume(stage: HTMLElement, host: RoomVolumeHost) {
         el('div', { className: 'room-free', role: 'group', ariaLabel: 'Volume de la pièce' }, ...VOLUMES.map(([value, label, title]) =>
           pick(label, title, value === kind, () => { if (value !== kind) host.setVolume(value, value === 'one' ? 1 : Math.max(2, count)); }, { roomVolumeKind: value }))),
         ...(kind === 'one' ? [] : [row('Étages', ...counter(kind, count, most, 'panel'))]),
-        ...(kind === 'pile' ? [row('Agir sur',
+      );
+      scope.replaceChildren(...(kind === 'pile' ? [row('Agir sur',
           pick('Toute la pile', 'Déplacer, agrandir, habiller ou supprimer prend tous les étages', !alone, () => host.setAlone(false), { roomAlone: 'false' }),
-          pick('Cet étage', 'Seul l’étage choisi change ; sa forme changée, il quitte la pile', alone, () => host.setAlone(true), { roomAlone: 'true' }))] : []),
-        ...sides.map(side => {
+          pick('Cet étage', 'Seul l’étage choisi change ; sa forme changée, il quitte la pile', alone, () => host.setAlone(true), { roomAlone: 'true' }))] : []));
+      openings.replaceChildren(...sides.map(side => {
           const box = el('div', { className: 'room-side-openings' }, el('b', {}, `Ouvre sur « ${side.label} »`),
             ...(side.rows.length > 1 ? [row('Partout', ...LINKS.map(([value, label]) => pick(label, `${label} à chaque étage`, side.rows.every(item => item.kind === value), () => host.open(side.id, side.rows.map(item => item.storey), value), { roomOpenAll: value })))] : []),
             ...side.rows.map(item => {
@@ -159,5 +163,5 @@ export function mountRoomVolume(stage: HTMLElement, host: RoomVolumeHost) {
     frame ??= requestAnimationFrame(follow);
   }
 
-  return { element, show };
+  return { element, scope, openings, show };
 }
