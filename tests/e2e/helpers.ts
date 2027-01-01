@@ -604,6 +604,8 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
     await until(placed);
   }
   const dialog = await openFiles(page, 'Charger');
+  // A second room in the same page: what the first one said must not answer for it.
+  await page.evaluate(() => document.querySelector('[data-edit-status]')?.replaceChildren());
   await dialog.locator('[data-room-file]').setInputFiles({ name: 'salle-de-test.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
   await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouvert en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();

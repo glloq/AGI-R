@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { clipSchema, type AnimationClip, type Animations } from '../src/content/animation/schema';
 import { clipUsage, clipUsages, clipsByUsage, newClipFor, usageLabels } from '../src/content/animation/usage';
 import { clipBounds, frame } from '../src/apps/animation-editor/framing';
+import { pictureShot } from '../src/apps/animation-editor/step-pictures';
 import { EDITOR_LIMITS } from '../src/runtime/orbit-camera';
 
 const clipOf = (id: string, tracks: AnimationClip['tracks'], more: Partial<AnimationClip> = {}): AnimationClip =>
@@ -94,4 +95,24 @@ test('la vue se place au milieu du sujet, assez loin pour le voir entier', () =>
   expect(frame({ min: [0, 0, 0], max: [1, 1, 1] }, true).pitch).toBe(EDITOR_LIMITS.maxPitch);
   const wide = { min: [0, 0, 0] as [number, number, number], max: [8, 0.5, 1] as [number, number, number] };
   expect(frame(wide, false, 3).distance).toBeLessThan(frame(wide, false, 1).distance);
+});
+
+test('la boîte d’une barrière qui se lève contient la barrière levée', () => {
+  const lift = clipOf('lift', [{ id: 'k', type: 'keys', enabled: true, targets: ['bar'], property: 'transform.rotation', pivot: [0, 0, -1], keys: [{ t: 0, v: [0, 0, 0] }, { t: 1, v: [-90, 0, 0] }] }]);
+  const bounds = clipBounds(lift, () => ({ position: [0, 1, 0], size: [0.1, 0.1, 2] }))!;
+  expect(bounds.max[1]).toBeCloseTo(3, 1);
+  expect(bounds.max[2]).toBeCloseTo(1, 1);
+  expect(bounds.min[1]).toBeCloseTo(0.95, 5);
+});
+
+test('l’image d’une étape coupe ce qui est devant et tourne autour d’un objet caché', () => {
+  const model = { key: 'arm', at: [0, 1, 0] as const, size: [1, 1, 1] as const, yaw: 0 };
+  const open = pictureShot(model, []);
+  expect(open.position[0]).toBeGreaterThan(0);
+  // A wall farther than the object's own box is cut away, and so changes nothing.
+  const distance = Math.hypot(...open.position.map((value, axis) => value - model.at[axis]!));
+  expect(open.near).toBeGreaterThan(distance / 2);
+  expect(pictureShot(model, [{ id: 'far', position: [1.5, 1, 1.5], size: [0.1, 3, 0.1] }])).toEqual(open);
+  // A wall right against it, on the usual side: seen from the other one.
+  expect(pictureShot(model, [{ id: 'bricks', position: [0.45, 1, 0.5], size: [0.5, 2, 0.1] }]).position[0]).toBeLessThan(0);
 });

@@ -39,11 +39,11 @@ function multiply(a: Affine, b: Affine, out: Affine) {
   return out;
 }
 
-const apply = (m: Affine, [x, y, z]: Readonly<Vec3>): Vec3 =>
+export const apply = (m: Affine, [x, y, z]: Readonly<Vec3>): Vec3 =>
   [0, 3, 6].map((row, k) => m[row]! * x + m[row + 1]! * y + m[row + 2]! * z + m[9 + k]!) as Vec3;
 
 /** The turn of Three.js Euler angles in XYZ order (degrees), about `centre`, moved by `offset`. */
-function turnAbout(centre: Readonly<Vec3>, offset: Readonly<Vec3>, turn: Readonly<Vec3>, out: Affine) {
+export function turnAbout(centre: Readonly<Vec3>, offset: Readonly<Vec3>, turn: Readonly<Vec3>, out: Affine) {
   const a = Math.cos(turn[0] * RADIANS), b = Math.sin(turn[0] * RADIANS);
   const c = Math.cos(turn[1] * RADIANS), d = Math.sin(turn[1] * RADIANS);
   const e = Math.cos(turn[2] * RADIANS), f = Math.sin(turn[2] * RADIANS);
