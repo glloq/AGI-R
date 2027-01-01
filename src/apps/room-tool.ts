@@ -366,7 +366,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     <section class="room-chosen" data-room-core-box hidden>
       <h4 data-room-core-title>Cage d’escalier sur plusieurs étages</h4>
       <label data-room-core-kind-box>Type <select data-room-core-kind>${Object.entries(CORE_KINDS).filter(([value]) => value !== 'lift' && value !== 'belt').map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
-      <label data-room-core-climber-box>Pour <select data-room-core-climber><option value="robot">le robot (marches du tank, ascenseur de 1 m)</option><option value="human">un humain (marches de 17 cm, ascenseur de 1,4 m)</option></select></label>
+      <label data-room-core-climber-box>Pour <select data-room-core-climber><option value="robot">le robot (marches du tank, ascenseur de 1,8 m)</option><option value="human">un humain (marches de 17 cm, ascenseur de 2 m)</option></select></label>
       <label title="Le nombre d’étages que la cage relie ; il se change encore une fois la cage posée.">Monte jusqu’à <select data-room-core-to></select></label>
       <p class="room-size" data-room-core-need></p>
     </section>
@@ -1118,6 +1118,14 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     }
   }
 
+  /** The field being typed in is left alone; once entered (« change »), it shows what the plan keeps, refused or not. */
+  let entered: EventTarget | null = null;
+  const typing = (field: Element) => document.activeElement === field && entered !== field;
+  for (const box of [element, inspector]) {
+    box.addEventListener('change', event => { entered = event.target; }, true);
+    box.addEventListener('change', () => { entered = null; });
+  }
+
   function refresh() {
     beside(undefined);
     if (!open) return;
@@ -1194,7 +1202,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     if (whole) {
       const field = q<HTMLInputElement>('[data-room-storey-height]');
       const fixed = whole.storeys?.[storey]?.height;
-      if (document.activeElement !== field) field.value = fixed === undefined ? '' : String(fixed);
+      if (!typing(field)) field.value = fixed === undefined ? '' : String(fixed);
       field.placeholder = `auto (${metres(storeyHeight(whole, storey))})`;
     }
     q<HTMLElement>('[data-room-link-box]').hidden = mode !== 'room' && mode !== 'core';
@@ -1252,7 +1260,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       for (const item of inspector.querySelectorAll<HTMLElement>('[data-room-stairs-only]')) item.hidden = cage;
       for (const item of inspector.querySelectorAll<HTMLElement>('[data-room-cage-only]')) item.hidden = !cage;
       const width = q<HTMLInputElement>('[data-room-stairs-width]');
-      if (document.activeElement !== width) width.value = String(stairs.width);
+      if (!typing(width)) width.value = String(stairs.width);
       q<HTMLSelectElement>('[data-room-stairs-under]').value = stairs.closet ? 'closet' : stairs.open ? 'open' : 'full';
       for (const pick of inspector.querySelectorAll<HTMLSelectElement>('[data-room-stairs-side]')) pick.value = stairs.sides?.[Number(pick.dataset.roomStairsSide)] ?? 'auto';
       q<HTMLSelectElement>('[data-room-stairs-turns]').value = String(stairs.turns ?? 2);
@@ -1267,19 +1275,19 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     }
     if (room && sp) {
       const name = q<HTMLInputElement>('[data-room-name]');
-      if (document.activeElement !== name) name.value = room.label;
+      if (!typing(name)) name.value = room.label;
       const height = q<HTMLSelectElement>('[data-room-height]');
       const value = roomHeight(sp, room);
       if (![...height.options].some(option => Number(option.value) === value)) height.insertAdjacentHTML('beforeend', `<option value="${value}">${String(value).replace('.', ',')}</option>`);
       height.value = String(value);
       const exact = q<HTMLInputElement>('[data-room-height-value]');
-      if (document.activeElement !== exact) exact.value = String(value);
+      if (!typing(exact)) exact.value = String(value);
       const place = q<HTMLSelectElement>('[data-room-elevation]');
       const at = room.elevation ?? 0;
       if (![...place.options].some(option => Number(option.value) === at)) place.insertAdjacentHTML('beforeend', `<option value="${at}">${metres(at)}</option>`);
       place.value = String(at);
       const placed = q<HTMLInputElement>('[data-room-elevation-value]');
-      if (document.activeElement !== placed) placed.value = String(at);
+      if (!typing(placed)) placed.value = String(at);
       const raise = q<HTMLSelectElement>('[data-room-raise]');
       const lifted = roomRaise(room);
       if (![...raise.options].some(option => Math.abs(Number(option.value) - lifted) < EPS)) raise.insertAdjacentHTML('beforeend', `<option value="${lifted}">${Math.round(lifted * 100)} cm</option>`);
@@ -1289,7 +1297,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       q<HTMLInputElement>('[data-room-open]').checked = room.open === true;
       for (const [key, value] of [['width', room.width], ['depth', room.depth], ['x', room.x], ['z', room.z]] as const) {
         const field = q<HTMLInputElement>(`[data-room-${key}]`);
-        if (document.activeElement !== field) field.value = String(value);
+        if (!typing(field)) field.value = String(value);
       }
       const levels = roomLevelsNote(whole!, whole!.rooms.find(item => item.id === room.id) ?? room);
       q<HTMLElement>('[data-room-size]').textContent = `${String(room.width).replace('.', ',')} × ${String(room.depth).replace('.', ',')} m${room.parts?.length ? ` et ${room.parts.length === 1 ? 'une autre partie' : `${room.parts.length} autres parties`}` : ''} · ${String(Math.round(area * 10) / 10).replace('.', ',')} m²${levels ? ` · ${levels}` : ''}`;
@@ -1865,7 +1873,11 @@ const pan = chosenWall && sp ? panAt(sp, chosenWall, wallAlong) : undefined;
   q<HTMLSelectElement>('[data-room-raise]').onchange = event => {
     const value = Number((event.target as HTMLSelectElement).value);
     const id = selected;
-    if (id && edit(sp => checked(sp, floorPlanSchema.parse({ ...sp, rooms: sp.rooms.map(item => item.id === id ? withRoomRaise(sp, item, value) : item) })))) say(value ? `Sol surélevé de ${Math.round(value * 100)} cm. Marches ou rampe devant une ouverture : en option, dans ses réglages.` : 'Sol remis au niveau de l’étage.', 'info');
+    if (id && edit(sp => checked(sp, floorPlanSchema.parse({ ...sp, rooms: sp.rooms.map(item => item.id === id ? withRoomRaise(sp, item, value) : item) })))) {
+      // A stairwell or a lift keeps the storey's floor, without the place for steps: R-01 goes down into it, never back up.
+      const shaft = level() && planSegments(level()!).some(({ door, before, after }) => door && (before?.id === id ? after : after?.id === id ? before : undefined)?.core !== undefined);
+      say(value ? `Sol surélevé de ${Math.round(value * 100)} cm. Marches ou rampe devant une ouverture : en option, dans ses réglages.${shaft ? ' Attention : la cage ou l’ascenseur reste au niveau de l’étage, R-01 y descend sans pouvoir remonter dans la pièce.' : ''}` : 'Sol remis au niveau de l’étage.', 'info');
+    }
     refresh();
   };
   q<HTMLButtonElement>('[data-room-height-all]').onclick = () => {

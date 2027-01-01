@@ -3,7 +3,7 @@ import { intersection, subtractAll, type Rect } from './plan-rects';
 import { cageEntities, cageShape, isCage } from './floor-plan-cages';
 import { flightSides, sideModes, stairTrims } from './floor-plan-stair-trims';
 import { wallsUnderFlight } from './under-flight';
-import { inRoom, roomCeilingY } from './room-rects';
+import { inRoom, roomCeilingY, roomRects } from './room-rects';
 import type { Entity, FloorPlan } from './room';
 
 /*
@@ -97,9 +97,17 @@ export function tallRoomOf(plan: Pick<FloorPlan, 'rooms'>, id: string): PlanRoom
  * n'est pas liée avec l'étage au-dessus ») go up to the ceiling of their storey, whatever the height
  * they were laid with: under a storey taller than the plan's height, a shaft closed at that height
  * stopped the cabin on its ceiling and left a hole up to the next floor. The last one keeps its own.
+ * So does a room a little taller than the height fixed for its storey, under another one (ETAGES-ESSAI-1):
+ * not enough to go through the storey above, its ceiling and walls stood out of that floor, a sill at the
+ * top of every flight and at every door.
  */
 export function withCoreHeights(plan: FloorPlan): FloorPlan {
-  const goesUp = (room: PlanRoom) => room.core !== undefined && plan.rooms.some(other => other.core === room.core && storeyOf(other) === storeyOf(room) + 1);
+  const under = (room: PlanRoom) => plan.rooms.some(other => storeyOf(other) === storeyOf(room) + 1 && roomRects(other).some(a => roomRects(room).some(b => {
+    const common = intersection(a, b);
+    return common !== undefined && common.width > 1e-3 && common.depth > 1e-3;
+  })));
+  const goesUp = (room: PlanRoom) => (room.core !== undefined && plan.rooms.some(other => other.core === room.core && storeyOf(other) === storeyOf(room) + 1))
+    || (plan.storeys?.[storeyOf(room)]?.height !== undefined && roomCeilingY(plan, room) > storeyHeight(plan, storeyOf(room)) + 1e-6 && !tallRoomPieces(plan, room).length && under(room));
   if (!plan.rooms.some(goesUp)) return plan;
   return { ...plan, rooms: plan.rooms.map(room => {
     if (!goesUp(room)) return room;

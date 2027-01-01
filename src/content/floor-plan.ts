@@ -11,6 +11,7 @@ import { coreDoorProblems, settledCores } from './core-doors';
 import { fittedStairs } from './stairs-fit';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
+import { numberedName } from './numbered-name';
 import { closetDoorOf, closetDoorTo, closetLinks } from './floor-plan-stair-trims';
 import { standsAt } from './entity-boxes';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
@@ -261,17 +262,17 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
   if (storeyCount(plan) > 1 || plan.stairs.length || plan.hatches?.length) {
     const stairs = plan.stairs.flatMap(item => {
       const storey = item.storey ?? 0;
-      if (storey + 1 >= storeyCount(plan)) return [`Escalier ${item.id} : il n’y a pas d’étage au-dessus de ${storeyLabel(plan, storey)}.`];
+      if (storey + 1 >= storeyCount(plan)) return [`${numberedName('Escalier', item.id)} : il n’y a pas d’étage au-dessus de ${storeyLabel(plan, storey)}.`];
       const shape = stairsShape(plan, item);
       const below = storeyPlan(plan, storey);
       const above = storeyPlan(plan, storey + 1);
-      if (!roomAt(below, item.x, item.z)) return [`Escalier ${item.id} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
-      if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}${shape.cage ? '' : ` ; il faut ${shape.run.toFixed(2).replace('.', ',')} m de marches pour monter de ${shape.rise.toFixed(2).replace('.', ',')} m : agrandissez la pièce, ou prenez une cage d’escalier`}.`];
+      if (!roomAt(below, item.x, item.z)) return [`${numberedName('Escalier', item.id)} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
+      if (!roomAt(above, shape.top[0], shape.top[1])) return [`${numberedName('Escalier', item.id)} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}${shape.cage ? '' : ` ; il faut ${shape.run.toFixed(2).replace('.', ',')} m de marches pour monter de ${shape.rise.toFixed(2).replace('.', ',')} m : agrandissez la pièce, ou prenez une cage d’escalier`}.`];
       // A stairwell of the tank (lot ES-3) stands wholly inside a room, on both storeys.
       if (shape.cage) {
         const { rect } = shape;
         const corners = [[rect.x + 0.01, rect.z + 0.01], [rect.x + rect.width - 0.01, rect.z + 0.01], [rect.x + 0.01, rect.z + rect.depth - 0.01], [rect.x + rect.width - 0.01, rect.z + rect.depth - 0.01]] as const;
-        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`Escalier ${item.id} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut${item.core === undefined ? '' : ' ; une pièce voisine l’empêche de s’agrandir'}.`];
+        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`${numberedName('Escalier', item.id)} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut${item.core === undefined ? '' : ' ; une pièce voisine l’empêche de s’agrandir'}.`];
       }
       return [];
     });

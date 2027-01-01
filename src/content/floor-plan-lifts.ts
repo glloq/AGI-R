@@ -344,7 +344,7 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
     part(`facade-${key}-d`, 'Façade de la cabine', ...box(side, b, side.to, 0, height), metal);
     part(`facade-${key}-h`, 'Façade de la cabine', ...box(side, a, b, top, height), metal);
     // Its sill, under its leaves, up to the landing's.
-    part(`seuil-${key}`, 'Seuil de la cabine', ...box(side, a, b, -LIFT_DECK, 0, SILL.cabin, -(wall / 2 + inset + SILL.cabin / 2)), SILL_LOOK, { solid: false });
+    part(`seuil-cabine-${key}`, 'Seuil de la cabine', ...box(side, a, b, -LIFT_DECK, 0, SILL.cabin, -(wall / 2 + inset + SILL.cabin / 2)), SILL_LOOK, { solid: false });
     // Its leaves: outside the front (between it and the landing), sliding apart behind it.
     const look = DOOR_LOOK_SPECS.elevator.model;
     const yaw = side.across ? (side.n[0] > 0 ? 3 : 1) : side.n[1] > 0 ? 2 : 0;
