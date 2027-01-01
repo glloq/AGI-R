@@ -18,8 +18,25 @@ La cage était une boîte posée au fond d'une pièce plus grande, toujours tour
 
 Le « Grand escalier droit » reste tel quel : il arrive forcément au bout opposé à son départ, et l'outil le dit.
 
+## Les murs et l'ouverture sont ceux du plan
+
+Retour de greg le même jour : la première version mettait ses propres murs, percés d'une entrée fixe, contre ceux de la pièce. La porte ne bougeait pas et les polygones étaient en double.
+
+- La cage n'a plus de murs à elle : ceux de sa pièce suffisent. Il lui reste ses volées, ses paliers, son noyau et un garde-corps en haut. Un mur n'est ajouté que là où la pièce est plus grande que les marches (un étage plus bas que les autres).
+- L'entrée est une ouverture du plan : elle se glisse, s'élargit, prend une porte ou un encadrement, comme les autres.
+- **L'escalier se tourne vers elle.** Glissée au-delà du palier, sur le même mur ou un autre, elle fait tourner toute la cage (`settledCores`, appelé par `rebuiltByPlan`), et les ouvertures des autres étages vont au même endroit quand une pièce est derrière. Un escalier autour d'un noyau s'ouvre dans ses angles, un escalier à paliers à ses deux bouts.
+- Une ouverture ajoutée devant les marches est refusée, et le message le dit.
+- Une pièce tracée à un autre étage s'ouvre là où l'auteur a mis l'ouverture.
+- En jeu, l'étage du dessus se dessine quand R-01 est dans la cage ou dans la pièce qui y donne (`viewTops`) : avant, on voyait du vide en levant la tête.
+
+L'ascenseur garde son dessin et ses propres règles.
+
+## Monter sur plusieurs étages
+
+« Monte jusqu'à » se règle avant la pose, puis à tout moment : dans la liste des cages de l'outil, ou en cliquant la cage ou un de ses murs. Les étages qui manquent sont ajoutés ; l'ouverture se place au même endroit quand une pièce est derrière. Baisser le réglage retire le haut de la cage et les étages restés vides (`setCoreTop`). Refusé, avec la raison, si une pièce occupe la place au-dessus ou si l'étage est trop haut pour la cage. Les cages posées avant docs/252, le grand escalier droit et l'ascenseur gardent leurs étages.
+
 ## Données
 
 Champs optionnels, sans migration : `stairs[].shaft` (cage dans sa propre gaine), `stairs[].twoWay`, et `twoWay` du mécanisme `conveyor`. Sans eux, rien ne change : les cages déjà posées gardent leur dessin et leur sens.
 
-Code : `coreSpot`, `wayInto`, `coreWays` (`src/content/stair-cores.ts`), `linkWay` (`src/content/rooms-in-view.ts`), `shaftFrame` (`src/content/floor-plan-cages.ts`), sens des bandes dans `src/runtime/animation/conveyors.ts`.
+Code : `settledCores`, `seatedCage`, `firstWay` (`src/content/core-doors.ts`), `coreSpot`, `wayInto`, `coreWays` (`src/content/stair-cores.ts`), `linkWay` (`src/content/rooms-in-view.ts`), `shaftFrame` (`src/content/floor-plan-cages.ts`), sens des bandes dans `src/runtime/animation/conveyors.ts`.

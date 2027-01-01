@@ -7,6 +7,7 @@ import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHa
 import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
+import { coreDoorProblems, settledCores } from './core-doors';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
 import { closetLinks } from './floor-plan-stair-trims';
@@ -246,10 +247,10 @@ const metres = (value: number) => String(Math.round(value * 100) / 100).replace(
  * not there, it is checked with the whole building (lot CONDUITS-15).
  */
 export function checkFloorPlan(input: FloorPlanInput, alone = false): string[] {
-  const plan = floorPlanSchema.parse(input);
+  const plan = settledCores(floorPlanSchema.parse(input));
   // Only the upper part of a tall room is lower than that (PIECES-23): it has no floor.
   const low = plan.rooms.filter(room => !room.open && room.height !== undefined && room.height < 2 - EPS);
-  return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...planProblems(withCoreHeights(plan), undefined, alone)];
+  return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...coreDoorProblems(plan), ...planProblems(withCoreHeights(plan), undefined, alone)];
 }
 
 /** The same of a plan already read: a storey as it is built holds parts of tall rooms lower than a room may be. */
@@ -1985,7 +1986,8 @@ function routesAfter(routes: Room['routes'], before: FloorPlan | undefined, afte
  */
 export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const asked = floorPlanSchema.parse(input);
-  const plan = room.floorPlan ? withStepsOnlyAsked(floorPlanSchema.parse(room.floorPlan), asked) : asked;
+  // A stairwell follows its opening moved (docs/252).
+  const plan = settledCores(room.floorPlan ? withStepsOnlyAsked(floorPlanSchema.parse(room.floorPlan), asked) : asked, room.floorPlan);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));

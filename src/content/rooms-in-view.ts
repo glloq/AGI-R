@@ -196,7 +196,7 @@ export function linkWay(plan: FloorPlan, way: CoreWay, link: RoomLink, roomId: s
     && segment.from <= along - way.width / 2 + 1e-3 && segment.to >= along + way.width / 2 - 1e-3);
   if (!wall) return { plan, linked: [] };
   const at: Point = [way.x, way.z];
-  const made = interpretStroke(plan, at, at, { step: 0, reach: 0.05, click: 0.3, opening: link, width: way.width });
+  const made = interpretStroke(plan, at, at, { step: 0.002, reach: 0.05, click: 0.3, opening: link, width: way.width });
   if (made.kind === 'invalid') return { plan, linked: [], refused: made.reason };
   return made.kind === 'opening' ? { plan: made.plan, linked: [wall.other] } : { plan, linked: [] };
 }

@@ -553,10 +553,11 @@ export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): Ro
 
 /**
  * The highest storey R-01 may see from each room (pure): the one its room goes up to (a tall room, or
- * open rooms over it), or that of a room an opening of its own gives on.
+ * open rooms over it, or a stairwell in its shaft: docs/252), or that of a room an opening of its own gives on.
  */
-export function viewTops(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>>): number[] {
-  const tops = plan.rooms.map(room => topStorey(plan, room));
+export function viewTops(plan: Storeyed & Partial<Pick<FloorPlan, 'doors' | 'stairs'>>): number[] {
+  const climbs = (room: FloorPlan['rooms'][number]) => plan.stairs?.some(({ shaft, core, storey }) => shaft && core === room.core && (storey ?? 0) === roomStorey(room));
+  const tops = plan.rooms.map(room => topStorey(plan, room) + (climbs(room) ? 1 : 0));
   // Open rooms from the top down: the room under one sees as far as it does.
   plan.rooms.map((room, index) => ({ room, index })).filter(({ room }) => room.open).sort((a, b) => roomStorey(b.room) - roomStorey(a.room)).forEach(({ room, index }) =>
     plan.rooms.forEach((under, at) => {
@@ -1024,7 +1025,7 @@ export class RoomLightMask {
     return (this.grid?.fold.levels.length ?? 0) > 0;
   }
 
-  constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = [], most = MAX_DUCT_BOXES) {
+  constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors' | 'stairs'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = [], most = MAX_DUCT_BOXES) {
     if (!plan) return;
     plan = litShafts(plan as typeof plan & { lifts?: FloorPlan['lifts'] });
     this.ducts = ductShells(entities).slice(0, most);

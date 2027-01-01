@@ -229,6 +229,20 @@ test('cage à tapis roulant collée au mur, comme l’ascenseur : aperçu, entr�
   await both.uncheck();
   await expect(side.locator('[data-room-message]')).toContainText('vers le haut seulement');
   await both.check();
+  // How high it climbs, changed once laid: in the list, then on the stairwell clicked.
+  await side.locator('[data-room-core-list-top="cage-1"]').selectOption('3');
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 belt robot 0 3$/);
+  await expect(side.locator('[data-room-storey-pick]')).toHaveCount(4);
+  await side.locator('[data-room-storey-pick="0"]').click();
+  await side.locator('[data-room-mode="pick"]').click();
+  const [[sx, sy]] = await screen(view, [[3.6, 0.02, 3]]) as [[number, number]];
+  await page.mouse.click(sx, sy);
+  const top = side.locator('[data-room-core-top]');
+  await expect(top).toHaveValue('3');
+  await page.screenshot({ path: test.info().outputPath('cage-etages.png') });
+  await top.selectOption('1');
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 belt robot 0 1$/);
+  await expect(side.locator('[data-room-storey-pick]')).toHaveCount(2);
   // Upstairs, a room drawn against it opens in front of its way in, solid walls chosen.
   await openTool(left, 'rooms');
   await side.locator('[data-room-storey-pick="1"]').click();
