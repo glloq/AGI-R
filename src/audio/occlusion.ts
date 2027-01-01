@@ -38,12 +38,13 @@ export function soundBarriers(entities: Room['entities']) {
   const bottom = (entity: Entity) => entity.position[1] - entity.size[1] / 2;
   const floors = entities.filter(entity => entity.solid && entity.structure === 'floor');
   const ground = Math.min(...floors.map(entity => bottom(entity) + entity.size[1]));
-  return entities.filter(entity => entity.solid && entity.form?.shape !== 'stair-rail' && (
+  const barriers = entities.filter(entity => entity.solid && entity.form?.shape !== 'stair-rail' && (
     entity.structure === 'wall' || entity.structure === 'lintel' || entity.structure === 'door' ||
     entity.mechanism?.type === 'door' ||
     (isSoundSlab(entity) && !entity.colliders && entity.size[1] >= 0.05 && entity.size[1] <= 0.5 && bottom(entity) >= ground + SLAB_CLEARANCE) ||
     (entity.structure === undefined && (entity.finish === 'industrial-wall' || LEGACY_WALL_ID.test(entity.id)))
   ));
+  return barriers.filter(entity => !isLowGate(entity, barriers));
 }
 
 /**
@@ -51,6 +52,14 @@ export function soundBarriers(entities: Room['entities']) {
  * back: it goes over a guard, a skirting or a duct on the floor.
  */
 const WALL_PIECE_HEIGHT = 1.5;
+
+/** A gate of a low wall (docs/206), nothing over it: the sound goes over, like over its wall. A low door under a lintel is a door. */
+function isLowGate(door: Entity, barriers: readonly Entity[]) {
+  if (door.mechanism?.type !== 'door' || door.structure !== undefined || door.size[1] >= WALL_PIECE_HEIGHT) return false;
+  const top = door.position[1] + door.size[1] / 2;
+  const beside = (other: Entity, axis: 0 | 2) => Math.abs(other.position[axis] - door.position[axis]) < (other.size[axis] + door.size[axis]) / 2 - 0.005;
+  return !barriers.some(other => other.id !== door.id && !isSoundSlab(other) && other.position[1] + other.size[1] / 2 > top + 0.3 && beside(other, 0) && beside(other, 2));
+}
 
 /** Whether the path from `origin` along `direction` (its whole length) enters a box on the way. */
 const enters = (hit: number | undefined) => hit !== undefined && hit > 1e-6 && hit < 1 - 1e-6;

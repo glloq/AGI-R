@@ -31,6 +31,19 @@ Demande de greg (2026-12-25) : finir les outils de Construire réglés par des p
 - Un tronçon de tapis déplacé à la main emmène les points de sa ligne ; refusé, il revient à sa place.
 - Un trajet garde au moins un point ; « Fixe » le retire en entier. Un nouveau point prend la vitesse de sa partie, sans arrêt.
 
+## Les trajets dans la vue (TRAJETS-3)
+
+Demande de greg (2027-01-01) : voir les points de passage des personnages dans la vue 3D, un trait avec des points à déplacer.
+
+- Dans Construire, choisir un robot mobile, un slime ou une plateforme montre son trajet, et lui seul (greg, 2027-01-01) : un trait épais, une flèche par partie, ses points numérotés. Il reste montré quand « Traits » et « Infos » sont éteints.
+- Les points sont par-dessus l'image : un clic sur l'un d'eux le choisit et garde le personnage choisi, même devant un autre objet.
+- Le trait passe aux pieds d'un personnage, sur le dessus d'une plateforme.
+- Un « + » après le dernier point continue le trajet ; sur un circuit, il est sur le chemin du retour.
+- Un robot mobile ou un slime sans trajet montre un « + » devant lui : le tirer lui donne son premier point, en aller-retour. Un robot qui suit R-01 ou porte une caisse, CLERK et Z-PET n'en ont pas.
+- « Personnages » ne montre aucun trajet : le personnage y est seul (docs/238).
+
+Code : `src/content/ways.ts` (les trajets), `src/apps/way-overlay.ts` (le dessin, par-dessus l'image, rien dans la scène 3D), `src/apps/way-points.ts` (les gestes).
+
 ## Limites
 
 - Le marquage reste au sol : pas de flèche Y, comme la ronde d'un slime.
@@ -39,4 +52,4 @@ Demande de greg (2026-12-25) : finir les outils de Construire réglés par des p
 
 ## Tests
 
-`tests/points-follow.test.ts`, `tests/e2e/points-3d-gestes.spec.ts`.
+`tests/points-follow.test.ts`, `tests/ways.test.ts`, `tests/e2e/points-3d-gestes.spec.ts`, `tests/e2e/trajets-personnages.spec.ts`.

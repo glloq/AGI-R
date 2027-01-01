@@ -1,6 +1,6 @@
 # 243 — Une musique qui évolue avec le joueur
 
-Lots MUSIQUE-5 et MUSIQUE-6, demandes de greg du 2026-12-30, et MUSIQUE-7, du 2027-01-01. Décisions : ADR 0315, ADR 0320. Suite de [136](136-musique-midi.md) et de [185](185-musiques-pretes.md).
+Lots MUSIQUE-5 et MUSIQUE-6, demandes de greg du 2026-12-30, MUSIQUE-7 et MUSIQUE-8, du 2027-01-01. Décisions : ADR 0315, ADR 0320. Suite de [136](136-musique-midi.md) et de [185](185-musiques-pretes.md).
 
 ## Dans le Lab
 
@@ -45,12 +45,28 @@ La première répartition fait commencer une mélodie, pas la basse : de petits 
 
 Accueil, mur est : l'interrupteur « Musique » lance « Quart de nuit ». À sa gauche, un bouton, un voyant et une plaque par piste : Clavinet (joue dès le départ), Basse, Batterie, Cuivre.
 
+## Niveaux 1 à 3 (MUSIQUE-8)
+
+Demande de greg du 2027-01-01. Rien d'autre ne change dans ces niveaux.
+
+| Endroit | Musique | Ce qui la fait avancer |
+|---|---|---|
+| Niveau 1, salle des sauts | Bascule entraînante ; silence en bas | un palier, une piste : piano, percussions, violoncelle, clarinette (compteur « paliers atteints ») |
+| Niveau 1, question de Rouge | la tension du niveau ; cœur seul au départ | une relance ou une mauvaise réponse, une piste : horloge, cordes, piano (compteur « relances de Rouge ») |
+| Niveau 2, test 06 | Galop des pistons, première moitié ; flûte seule | l'étape de la course : basse et percussions au « GO », thème après l'arrêt ; flûte seule après un échec ; silence à l'arrivée |
+| Niveau 3 | Quart de nuit ; silence sans courant | les objectifs, avec les lumières des rayonnages : courant, conduit de CLERK, ventilation, serveurs |
+
+- Niveau 3 : un haut-parleur par pièce de travail, tous sur le courant. Ils jouent ensemble, le plus proche s'entend.
+- Les musiques sont dans `niveau-1/musique-montee.ts`, `niveau-2/musique-course.ts`, `niveau-3/musique.ts`.
+- Un portillon de muret n'étouffe plus le son (`soundBarriers`) : au niveau 2, la musique baissait d'un coup derrière chacun.
+
 ## Mesures
 
 - Jeu au démarrage : 454,2 → 454,4 ko gzip. Rien d'autre à charger pour un niveau sans musique.
 - « Quart de nuit » : 2,3 ko dans le niveau.
 
 - Volume (MUSIQUE-7) : toutes les musiques montent de 4 dB (`LOUDNESS` 0,4 → 0,65). Dans Complexe, devant l'interrupteur, le clavinet seul mesure -21 dBFS dans le navigateur, pour un fond à -41.
+- Niveaux 1 à 3, calculé aux places de R-01 : chaque entrée monte le niveau au-dessus de 250 Hz de 0,6 à 4 dB. Les bips du chronomètre dépassent la musique de 40 dB à leur hauteur.
 
 ## Limites
 

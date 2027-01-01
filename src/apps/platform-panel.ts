@@ -4,6 +4,7 @@ import { ROUTE_POINTS, type Entity, type Room } from '../content/room';
 import { ruleSources } from '../content/wiring-rules';
 import { routeClipId, routeLeg } from '../content/route-clips';
 import { firstPoints, mobileRobot, travelling } from '../content/mobile-robots';
+import { HANDLED } from '../content/ways';
 import { carriable, carryPlaces, COURIER_GAP, COURIER_GAPS, COURIER_SPEEDS, NEW_COURIER, storeyWords, type Courier } from '../content/couriers';
 import { reactionEntities } from '../content/reactions';
 import { withFormChange } from '../content/forms';
@@ -488,9 +489,6 @@ function signalSources(entity: Entity, room: Room | undefined) {
 function numberSources(entity: Entity, room: Room | undefined) {
   return room ? ruleSources(room).filter(source => source.type === 'number' && source.entity !== undefined && source.entity !== entity.id && !source.key.startsWith('@')) : [];
 }
-
-/** Mechanisms a mobile robot may drop to travel: pushed, or taken in hand. */
-const HANDLED = ['push-block', 'item'];
 
 /**
  * « Déplacement » of a mobile robot of the kit (lot ROBOTS-1, docs/133): the moving platforms'

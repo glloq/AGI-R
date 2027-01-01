@@ -23,7 +23,7 @@ test('robot mobile : posé depuis Plateformes, il part tout seul sur son trajet'
   await expect(sheet.locator('[data-platform-move="none"]')).toHaveAttribute('aria-pressed', 'true');
   await sheet.locator('[data-platform-move="cycle"]').click();
   await expect(sheet.locator('[data-route-points="1"]')).toBeVisible();
-  await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toBeVisible();
+  await expect(page.locator('.way-own')).toHaveAttribute('data-way-parts', '1');
   await sheet.locator('[data-route-add]').click();
   await expect(sheet.locator('[data-route-points="2"]')).toBeVisible();
   // ROBOTS-2: round what bars its way, the longest detour beside it.

@@ -145,3 +145,13 @@ test('Son : un point sonore posé dans une pièce en hauteur se tient au-dessus 
   expect(floorUnder(lifted, 0, 500, 500)).toBe(0);
   expect(floorUnder(lifted, 1, 500, 500)).toBe(storeyElevation(plan, 1));
 });
+
+test('le son passe par-dessus le portillon d’un muret, pas à travers une porte basse sous son linteau', () => {
+  const gate = (more: Partial<Entity> = {}) => box('portillon', [0, 0.47, 0], [1.8, 0.94, 0.06], { mechanism: { type: 'door', travel: [0, -1, 0], seconds: 0.5 }, ...more } as Partial<Entity>);
+  const lintel = box('linteau', [0, 1.9, 0], [1.8, 1.9, 0.12], { structure: 'lintel' });
+  const ceiling = box('plafond', [0, 3, 0], [6, 0.1, 6], { structure: 'ceiling' });
+  const ids = (...entities: Entity[]) => soundBarriers([building[0]!, ceiling, ...entities]).map(entity => entity.id);
+  expect(ids(gate())).not.toContain('portillon');
+  expect(ids(gate(), lintel)).toContain('portillon');
+  expect(ids(gate({ structure: 'door' }))).toContain('portillon');
+});
