@@ -1,7 +1,7 @@
 // Lot VERINS-1 (greg, 2026-12-25) : la plateforme à vérins posée d'un clic, réglée dans sa fiche
 // (mouvement, angle, côté), rendue à une plateforme simple ; et la case du robot qui la fait réagir ou non.
 import { expect, test } from '@playwright/test';
-import { fixtureRoom, openRobotSettings, openTestRoom, openTool } from './helpers';
+import { faceTowards, fixtureRoom, goTo, openRobotSettings, openTestRoom, openTool, selectEntity, untilPlayable } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -48,4 +48,41 @@ test('réglages du robot : « Réagit aux plateformes qui penchent » se décoch
   await box.uncheck();
   await expect(box).not.toBeChecked();
   expect(await canvas.evaluate(element => (element as HTMLCanvasElement & { keptView?: boolean }).keptView)).toBe(true);
+});
+
+// Lot VERINS-2 (greg, 2027-01-01) : un bouton rotatif, ses positions écrites autour.
+test('sélecteur aux noms écrits autour : E et T le tournent en jeu, sans panneau', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 75_000);
+  const room = fixtureRoom('salles/crans') as ReturnType<typeof fixtureRoom> & { entities: { id: string; mechanism?: object }[] };
+  const entities = room.entities.map(item => item.id === 'selector' ? { ...item, mechanism: { ...item.mechanism, face: { title: 'Vitesse' } } } : item);
+  await openTestRoom(page, { ...room, entities }, { start: 'sandbox' });
+  await untilPlayable(page);
+  const canvas = page.locator('canvas[data-robot-model]');
+  await expect(canvas).toHaveAttribute('data-robot-position', /,/);
+  await canvas.focus();
+  await goTo(page, -2, 0.95);
+  await faceTowards(page, -2, 0.4, 'Sélecteur de vitesse');
+  const trace = page.locator('[data-trace]');
+  await page.keyboard.press('e');
+  await expect(trace).toContainText('selector · cran 2');
+  await expect(page.getByRole('dialog', { name: 'Sélecteur de vitesse' })).toHaveCount(0);
+  await page.keyboard.press('t');
+  await expect(trace).toContainText('selector · cran 1');
+  await page.keyboard.press('t');
+  await expect(trace).toContainText('fast-lamp · actif');
+});
+
+test('fiche d’un sélecteur : les noms autour du bouton se cochent, avec un titre', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 150_000 : 60_000);
+  await openTestRoom(page, fixtureRoom('salles/crans'), { atelier: 'construire' });
+  await selectEntity(page, 'selector');
+  const names = page.locator('[data-selector-face] input');
+  await expect(names).not.toBeChecked();
+  await expect(page.locator('[data-field="face-title"]')).toHaveCount(0);
+  await names.check();
+  await page.locator('[data-field="face-title"]').fill('Vitesse');
+  await page.locator('[data-field="face-title"]').press('Tab');
+  await expect(names).toBeChecked();
+  await expect(page.locator('[data-field="face-title"]')).toHaveValue('Vitesse');
+  if (process.env.AGI_R_SHOTS) await page.screenshot({ path: `${process.env.AGI_R_SHOTS}/selecteur-fiche.png` });
 });

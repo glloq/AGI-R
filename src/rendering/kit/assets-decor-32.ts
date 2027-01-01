@@ -1,4 +1,5 @@
 import type { KitAssetId } from '../../content/asset-kit';
+import { FACE, selectorAngle } from '../../content/selector-face';
 import { rgb, type Mesher, type Vec3 } from './mesher';
 import { black, copper, darkSteel, fitted, hazard, shades, skin, steel, white, type Builder } from './parts';
 
@@ -101,13 +102,22 @@ const wallCrank: Builder = ({ body, light, turn = body }, { size, color }) => {
 };
 
 /** Rotary selector: a plate with its position marks; the knob and its pointer (the `turn` part) turn about z. */
-const selectorKnob: Builder = ({ body, light, turn = body }, { size, color }) => {
+const selectorKnob: Builder = ({ body, light, turn = body }, { size, color, mechanism }) => {
   const [w, h, d] = size;
   const c = shades(color);
   const put = fitted(size);
   const s = Math.min(w, h);
+  const own = mechanism?.type === 'selector' ? mechanism : undefined;
+  const count = own?.labels.length ?? 3, last = selectorAngle(count, count - 1);
   put(body, [-0.5, 0.5], [0, 1], [-0.5, -0.25], pale);
-  dial(body, 0.4 * s, -0.25 * d + skin, 0.06 * s, 3, -Math.PI / 3, Math.PI / 3);
+  if (own?.face) {
+    // Its names are painted around it (rendering/surfaces/selector-face.ts): a smaller knob, a long pointer.
+    dial(body, FACE.marks * s / 2, -0.25 * d + skin, 0.045 * s, count, -last, last);
+    turn.prism([0, 0, 0], 2, -0.25 * d, 0.22 * d, FACE.knob * s / 2, 12, darkSteel, FACE.knob * s / 2 * 0.9);
+    turn.box([0, 0.1 * s, 0.3 * d], [0.065 * s, 0.22 * s, 0.2 * d], c.base);
+    return;
+  }
+  dial(body, 0.4 * s, -0.25 * d + skin, 0.06 * s, count, -last, last);
   light.disc([0.36 * s, -0.36 * s, -0.25 * d + skin], 2, 0.05 * s, 6, c.light, 1);
   turn.prism([0, 0, 0], 2, -0.25 * d, 0.22 * d, 0.27 * s, 10, darkSteel, 0.24 * s);
   turn.box([0, 0.1 * s, 0.32 * d], [0.07 * s, 0.24 * s, 0.2 * d], c.base);

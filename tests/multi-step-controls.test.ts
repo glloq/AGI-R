@@ -4,6 +4,8 @@ import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { migrateRoom, roomSchema } from '../src/content/room-migrations';
 import { numberControlsRoom } from './fixtures/scenes/number-controls-lab';
 import { World } from '../src/runtime/world';
+import { actionSpots } from '../src/runtime/action-spots';
+import { selectorAngle } from '../src/content/selector-face';
 import { act } from './hands-kit';
 
 /** The robot in front of a control (north of it, facing it). */
@@ -37,11 +39,45 @@ describe('commandes à plusieurs crans (SN-3, schéma v18)', () => {
     expect(world.signalValue('selector')).toBe(2);
     expect(act(world, { type: 'set-step', entity: 'selector', index: 2 })).toBe(true);
     expect(world.active('fast-lamp')).toBe(true);
-    expect(world.angle('selector')).toBeCloseTo(Math.PI / 3, 9);
+    // The last of three: an eighth of a turn clockwise from the top.
+    expect(world.angle('selector')).toBeCloseTo(-Math.PI / 4, 9);
     // Back to the first one after the last.
     expect(act(world, { type: 'interact', entity: 'selector' })).toBe(true);
     expect(world.signalValue('selector')).toBe(1);
     expect(act(world, { type: 'set-step', entity: 'selector', index: 3 })).toBe(false);
+  });
+
+  it('sélecteur aux noms écrits autour : E le tourne dans un sens, T dans l’autre, sans panneau (docs/195)', () => {
+    const room = numberControlsRoom();
+    const entities = room.entities.map(entity => entity.id === 'selector' && entity.mechanism?.type === 'selector' ? { ...entity, mechanism: { ...entity.mechanism, face: { title: 'Vitesse' } } } : entity);
+    const world = new World({ ...room, entities });
+    at(world, -2, 0.78);
+    const selector = world.room.entities.find(entity => entity.id === 'selector')!;
+    expect(world.affordance('selector')).toEqual({ kind: 'direct' });
+    expect(actionSpots(world, { targets: [selector], target: selector, firstPerson: false }).buttons.map(spot => `${spot.act} ${spot.verb}`)).toEqual(['use Tourner', 'back Autre sens']);
+    // A short press: one position. Back from the first: the last, it goes round.
+    for (const [back, expected] of [[false, 2], [true, 1], [true, 3], [false, 1]] as const) {
+      expect(world.apply({ type: 'operate', entity: 'selector', on: true, back })).toBe(true);
+      for (let i = 0; i < 5; i++) world.drive(0, 0, 1 / 30);
+      expect(world.apply({ type: 'operate', entity: 'selector', on: false })).toBe(true);
+      expect(world.signalValue('selector')).toBe(expected);
+    }
+    // Held, it goes on, slowly enough to stop on a position; a save in the middle is taken up again.
+    world.apply({ type: 'operate', entity: 'selector', on: true });
+    const restored = World.restore({ ...room, entities }, JSON.parse(JSON.stringify(world.snapshot())))!;
+    for (const one of [world, restored]) {
+      for (let i = 0; i < 15; i++) one.drive(0, 0, 1 / 30);
+      expect(one.signalValue('selector')).toBe(3);
+    }
+  });
+
+  it('les positions d’un sélecteur : en éventail autour du haut, dans le sens des aiguilles, jamais l’une sur l’autre', () => {
+    for (let count = 2; count <= 12; count++) {
+      const angles = Array.from({ length: count }, (_, index) => selectorAngle(count, index));
+      expect(angles[0]! + angles.at(-1)!).toBeCloseTo(0, 9);
+      expect(angles.at(-1)! - angles[0]!).toBeLessThanOrEqual(1.5 * Math.PI + 1e-9);
+      for (let i = 1; i < count; i++) expect(angles[i]! - angles[i - 1]!).toBeGreaterThan(0.4);
+    }
   });
 
   it('bouton à crans et levier : la somme de leurs crans ouvre la porte', () => {

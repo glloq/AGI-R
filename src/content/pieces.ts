@@ -165,7 +165,7 @@ const pieces = {
   slider: { label: 'Coulisse', solid: true, size: [0.3, 0.34, 0.12], y: 0.3, mechanism: { type: 'slider', travel: [0, 0.6, 0], positions: { start: 0, step: 50 }, blocksLight: true } },
   'timed-button': { label: 'Bouton temporisé', solid: false, size: [0.16, 0.16, 0.08], y: 0.4, mechanism: { type: 'timed-button', seconds: 4 } },
   // Multi-step controls (v18, docs/35): they send a number.
-  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.18, 0.18, 0.08], y: 0.42, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'] } },
+  selector: { label: 'Sélecteur rotatif', solid: false, size: [0.3, 0.3, 0.08], y: 0.42, mechanism: { type: 'selector', axis: 'z', labels: ['Arrêt', 'Lent', 'Rapide'], face: {} } },
   'step-button': { label: 'Bouton à crans', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'step-button', count: 3 } },
   keypad: { label: 'Clavier à chiffres', solid: false, size: [0.2, 0.3, 0.05], y: 0.42, mechanism: { type: 'keypad', digits: 3 } },
   counter: { label: 'Compteur', solid: false, size: [0.14, 0.2, 0.07], y: 0.4, mechanism: { type: 'counter', presses: 3 } },

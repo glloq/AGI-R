@@ -73,7 +73,8 @@ import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import type { Air } from './flight';
-import { canThrow, handGesture, handGets, headGets, type HandGesture } from '../content/hand-traits';
+import { canThrow, handGesture, handGets, headGets, manyTurns, type HandGesture } from '../content/hand-traits';
+import { selectorAngle } from '../content/selector-face';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody, type RobotDriveProfile } from './robot-body';
@@ -258,6 +259,8 @@ const ARMS_AGILITY = 1.2;
 const SPOT_SPEED = 0.1;
 /** A crank kept turning (MAINS-7) goes on a step every so many ticks: 6 a second. */
 const WIND_TICKS = 5;
+/** The same for a selector: slow enough to stop on a position. */
+const SELECT_TICKS = 14;
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
@@ -1607,7 +1610,7 @@ export class World {
     this.traction.restore(state.drive);
     const drag = state.gripper.drag && this.draggables.find(block => block.id === state.gripper.drag!.held);
     if (state.gripper.drag && !(drag && this.gripper.grab(drag, this.position(drag), this.blocks.angle(drag), this.player, this.heading, state.gripper.drag.by))) return false;
-    if (state.winding && this.entities.get(state.winding.entity)?.mechanism?.type !== 'crank') return false;
+    if (state.winding && !['crank', 'selector'].includes(this.entities.get(state.winding.entity)?.mechanism?.type ?? '')) return false;
     this.winding = state.winding && { ...state.winding };
     [this.stride, this.lost, this.sinceBump] = state.travel ?? [0, 0, Infinity];
     this.teeter = state.balance?.teeter ?? 0;
@@ -2353,8 +2356,8 @@ export class World {
     const step = typeof value === 'number' ? Math.round(value) : 1;
     if (mechanism?.type === 'lever') return offset + mechanism.detents[Math.min(mechanism.detents.length - 1, Math.max(0, step - 1))]!;
     if (mechanism?.type === 'crank') return offset + (step - 1) * 2 * Math.PI / (mechanism.perTurn ?? mechanism.stops);
-    // A selector turns its knob 30° per position.
-    if (mechanism?.type === 'selector') return offset + (step - 1) * Math.PI / 6;
+    // A selector points its knob at the mark of its position, clockwise.
+    if (mechanism?.type === 'selector') return offset - selectorAngle(mechanism.labels.length, Math.min(mechanism.labels.length, Math.max(1, step)) - 1);
     if (mechanism?.type === 'gear') {
       const input = this.inputValue(id, 'in');
       const turn = typeof input === 'number' ? positionAt(mechanism.positions ?? defaultPositions.turn, input)
@@ -5756,11 +5759,11 @@ export class World {
     return done;
   }
 
-  /** A step of a crank, one way or the other; between its two ends when it has some (MAINS-7). */
+  /** A step of a crank, or of a selector with its names around it, one way or the other; between its two ends when a crank has some (MAINS-7). */
   private wind(id: string, back: boolean): boolean {
     const mechanism = this.entities.get(id)?.mechanism, prior = this.outputs.get(id);
-    if (mechanism?.type !== 'crank' || typeof prior !== 'number') return false;
-    const { stops, ends } = mechanism;
+    if (!mechanism || !manyTurns({ mechanism }) && mechanism.type !== 'crank' || typeof prior !== 'number') return false;
+    const { stops, ends } = mechanism.type === 'crank' ? mechanism : { stops: (mechanism as Extract<Mechanism, { type: 'selector' }>).labels.length, ends: false };
     const next = Math.round(prior) + (back ? -1 : 1);
     if (ends && (next < 1 || next > stops)) return false;
     return this.commitOutput(id, (next - 1 + stops) % stops + 1);
@@ -5779,7 +5782,7 @@ export class World {
       return true;
     }
     const target = this.reachable(id);
-    if (target?.mechanism?.type !== 'crank' || !this.wind(id, back)) return false;
+    if (!target || !this.wind(id, back)) return false;
     this.reactions?.activate(id);
     this.winding = { entity: id, back, ticks: 0 };
     return true;
@@ -5788,7 +5791,7 @@ export class World {
   /** A tick of the crank kept turning: out of reach, at its end or refused, it stops. */
   private windStep() {
     const winding = this.winding!;
-    if (++winding.ticks < WIND_TICKS) return;
+    if (++winding.ticks < (this.entities.get(winding.entity)?.mechanism?.type === 'selector' ? SELECT_TICKS : WIND_TICKS)) return;
     winding.ticks = 0;
     if (!this.reachable(winding.entity) || !this.wind(winding.entity, winding.back)) this.winding = undefined;
     this.changes++;
