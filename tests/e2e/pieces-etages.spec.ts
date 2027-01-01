@@ -2,7 +2,7 @@
 // de chaque pièce ; du mal pour créer une map avec plusieurs pièces au même niveau ») : tout depuis
 // l'outil « Pièces » de la vue 3D, sans ouvrir le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { entityCount, fixtureRoom, openTestRoom, openTool, selectEntity, openMeasures } from './helpers';
+import { entityCount, fixtureRoom, fromAbove, openTestRoom, openTool, selectEntity, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -212,7 +212,10 @@ test('Pièces : escalier posé, choisi, réglé, glissé et supprimé dans la vu
   await drag(page, p, q);
   await expect(view).toHaveAttribute('data-room-partitions', /^mur-\d+$/);
   await side.locator('[data-room-mode="pick"]').click();
-  const [[wx, wy]] = await screen(view, [[1, 1.2, 3.3]]) as [[number, number]];
+  // What the view cuts away is not under the pointer (PIECES-26): every wall shown, seen from above.
+  await page.locator('[data-aid="cutaway"]').click();
+  await fromAbove(page);
+  const [[wx, wy]] = await screen(view, [[1, 2.5, 3.3]]) as [[number, number]];
   await page.mouse.click(wx, wy);
   await expect(view).toHaveAttribute('data-room-chosen-partition', /^mur-\d+$/);
   await side.locator('[data-room-partition-remove]').click();

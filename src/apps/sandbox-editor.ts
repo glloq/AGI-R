@@ -443,7 +443,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     },
     // « Conduits » (lot CD-1): the room rebuilt from its plan, as the inspector's plan section does.
     commitPlan: room => commitPlan(room, undefined),
-    // « Pièces » (PIECES-4): the storeys above the one shaped, hidden while it works; only what it hid comes back.
+    // « Pièces » (PIECES-26): the storeys above the one drawn on, hidden while it draws; only what it hid comes back.
     hideForTool: ids => {
       const next = new Set(ids.filter(id => toolHidden.has(id) || !hidden.has(id)));
       for (const id of toolHidden) if (!next.has(id)) hidden.delete(id);
@@ -455,6 +455,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     },
     look: point => host.session().edit.focus([point[0], point[1], point[2]]),
     inSight: y => !storeyView || (y >= storeyView.elevation - 0.05 && y < storeyView.top - 0.05),
+    pivotHeight: () => host.session().edit.focusPoint?.[1],
+    shown: id => !off(id) && !host.session().edit.cutaway.has(id),
     viewWhole: (centre, radius) => {
       const session = host.session();
       session.edit.focus([centre[0], centre[1], centre[2]]);
