@@ -20,8 +20,8 @@ const LINE_USE: Use = [
 const USES: Readonly<Record<string, Use>> = {
   rooms: [
     'choisissez ce que vous tracez (pièce, cloison, pilier, zone…), puis glissez ou cliquez sur le sol de la vue.',
-    'avec « Choisir », un clic sur une pièce, un mur, une cloison ou un pilier.',
-    'taille, style, meubles et ouvertures prennent la place de ce texte. Glissez un mur pour l’avancer.',
+    'avec « Choisir et modifier », un clic sur une pièce, un mur, une cloison ou un pilier ; un double-clic cadre la pièce.',
+    'sa fiche prend la place de ce texte. Glissez un mur pour l’avancer (Maj : toute la ligne), « + » l’ouvre ; Ctrl+D duplique la pièce, Suppr retire ce qui est choisi.',
   ],
   ducts: [
     'glissez d’un point à un autre dans la vue, ou cliquez point après point ; Entrée finit le conduit.',

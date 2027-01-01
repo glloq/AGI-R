@@ -1,9 +1,9 @@
 import './inspector-sheets.css';
 import { clueUpdates } from '../content/puzzles';
-import { storeyCount, storeyLabel, storeyPlan, withStorey } from '../content/floor-plan-storeys';
+import { storeyCount, storeyLabel, storeyPlan, tallRoomOf, withStorey } from '../content/floor-plan-storeys';
 import { roomOntoStoreys, roomTopStorey, setRoomCeiling, setRoomElevation } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
-import { placeRoom, resizeRoom } from '../content/rooms-in-view';
+import { placeRoom, removeWall, resizeRoom } from '../content/rooms-in-view';
 import { beltCard, wireBeltCard } from './duct-belt-card';
 import { levelLightSettings, patched, roomAmbiencePicker, roomAmbienceText, roomLightSettings, type LightInspectorHost } from './light-inspector';
 import type { EditLight } from '../rendering/view';
@@ -15,6 +15,9 @@ import { surfacePresetPicker } from './surface-preset-picker';
 import { skirtingFields, skirtingText } from './skirting-fields';
 import { floorZoneFields, floorZoneText } from './floor-zone-fields';
 import { wallBaseFields, wallBaseText } from './wall-base-fields';
+import { wallCard, type WallScope } from './wall-card';
+import { panAt, panRooms } from '../content/wall-pans';
+import { movePileWall } from '../content/room-pile';
 import type { Face } from '../content/surface-materials';
 import { ceilingLightsPanel } from './ceiling-lights-panel';
 import { isProjector } from '../content/projectors';
@@ -88,7 +91,7 @@ const FACE_GROUND: Partial<Record<Face, readonly [number, number]>> = { east: [1
 
 /**
  * The room a clicked face of the plan looks into (greg, q. 891): for a wall between two rooms, the
- * one on the side of the face (the other one as `other`); `flip` shows the other side. A face
+ * one on the side of the face (the other one as `other`). A face
  * clicked on top or none: the first room of the wall.
  */
 
@@ -109,14 +112,26 @@ export function doorModelMotions(model: string | undefined): { readonly slide: b
   return { slide: motions.some(item => !item.startsWith('swing')), swing: motions.some(item => item.startsWith('swing')) };
 }
 
-export function aimedRoom(plan: NonNullable<Room['floorPlan']>, ids: readonly string[], entity: Pick<Entity, 'position'>, face: Face | undefined, flip = false) {
+export function aimedRoom(plan: NonNullable<Room['floorPlan']>, ids: readonly string[], entity: Pick<Entity, 'position'>, face: Face | undefined) {
   const found = ids.map(id => plan.rooms.find(room => room.id === id)).filter((room): room is FloorPlanRoom => room !== undefined);
   if (!found.length) return undefined;
   const ground = face ? FACE_GROUND[face] : undefined;
   const facing = (room: FloorPlanRoom) => ground ? (room.x + room.width / 2 - entity.position[0]) * ground[0] + (room.z + room.depth / 2 - entity.position[2]) * ground[1] : 0;
   const ordered = [...found].sort((a, b) => facing(b) - facing(a));
-  if (flip && ordered.length > 1) ordered.reverse();
   return { room: ordered[0]!, other: ordered[1] };
+}
+/** The piece of a wall that stands where another one stood, once rebuilt (an opening cuts it in two): the nearest on its line. */
+function wallPieceOf(room: Room, wall: Extract<PlanElement, { kind: 'wall' }>, line: number) {
+  const [across, along] = wall.run.axis === 'x' ? [2, 0] as const : [0, 2] as const;
+  let best: { entity: Entity; away: number } | undefined;
+  for (const entity of room.entities) {
+    if (entity.structure !== 'wall' || Math.abs(entity.position[across] - line) > 0.02) continue;
+    const away = Math.max(0, Math.abs(entity.position[along] - wall.along) - entity.size[along] / 2);
+    if (best && best.away <= away) continue;
+    const other = room.floorPlan && planElementOf(room.floorPlan, entity);
+    if (other?.kind === 'wall' && other.storey === wall.storey && other.run.axis === wall.run.axis) best = { entity, away };
+  }
+  return best?.entity;
 }
 type Artwork = (typeof ArtworkIds)[number];
 
@@ -162,8 +177,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   let skirtingOpen = false;
   let wallBaseOpen = false;
   let floorZoneOpen = false;
-  /** The wall whose other side is shown in « Face visée ». */
-  let flipped: string | undefined;
+  /** The room whose side of the wall is set, kept after a change even when the wall is cut in other pieces. */
+  let wallSide: string | undefined;
+  /** Whether a wall placed in figures takes its whole line along. */
+  let wallScope: WallScope = 'pan';
 
 
   /** A slider's change waiting to be recorded (one undo step per gesture, not per pixel). */
@@ -1108,24 +1125,31 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     if (!plan || !element) return undefined;
     const section = el('section', { className: 'plan-element' });
     section.dataset.planElement = element.kind === 'wall' ? `wall:${element.rooms.join('|')}` : `${element.kind}:${element.id}`;
-    const commitPlan = (make: (current: NonNullable<Room['floorPlan']>) => unknown, done: string) => {
+    const commitPlan = (make: (current: NonNullable<Room['floorPlan']>) => unknown, done: string, line?: number) => {
       const current = editor.document;
-      if (!current?.floorPlan) return;
+      if (!current?.floorPlan) return false;
       try {
         const next = make(current.floorPlan);
         const built = next ? rebuiltByPlan(current, next as never) : undefined;
         // The piece chosen may go with the change (a belt taken away): another piece of the same element stays chosen.
-        const kept = built?.entities.some(item => item.id === entity.id) ? entity : built?.entities.find(item => {
+        const kept = element.kind === 'wall' ? built && wallPieceOf(built, element, line ?? element.run.line) : built?.entities.some(item => item.id === entity.id) ? entity : built?.entities.find(item => {
           const other = built.floorPlan && planElementOf(built.floorPlan, item);
           return other?.kind === element.kind && 'id' in other && 'id' in element && other.id === element.id;
         });
-        if (built && editor.commitPlan(built, (kept ?? entity).id)) editor.report(`${done} (Ctrl+Z pour revenir).`);
-        else void render(true);
+        if (element.kind === 'wall') wallSide = aimed?.room.id;
+        if (built && editor.commitPlan(built, (kept ?? entity).id)) {
+          editor.report(`${done} (Ctrl+Z pour revenir).`);
+          // The same piece of wall stays chosen: its card says what changed all the same (PIECES-27).
+          if (element.kind === 'wall') void render(true);
+          return true;
+        }
+        void render(true);
       } catch (error) {
         editor.refuse(error instanceof Error ? error.message : String(error));
         // Refused: the fields show the plan as it stays (a box ticked for nothing misled greg, 2026-12-10).
         void render(true);
       }
+      return false;
     };
     /** A plan operation's result, or its reason said. */
     const madePlan = (made: { plan: unknown } | { reason: string }) => {
@@ -1209,10 +1233,37 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       }, { room: () => editor.document }));
       return box;
     };
+    /** The card of the wall, the same as in the « Pièces » tool (PIECES-27). */
+    const wallSheet = (wall: Extract<PlanElement, { kind: 'wall' }>, facing: string) => {
+      const level = storeyPlan(plan, wall.storey);
+      const pan = panAt(level, wall.run, wall.along);
+      if (!pan) return undefined;
+      const base = (id: string) => tallRoomOf(plan, id)?.id ?? id;
+      const sides = panRooms(pan);
+      return wallCard({
+        level: () => editor.document,
+        edit: (make, done) => commitPlan(current => withStorey(current, wall.storey, madePlan(make(storeyPlan(current, wall.storey))) as FloorPlan), done),
+        editRoom: (id, make, done) => commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === base(id) ? make(item) : item) }), done.replace(/\.$/, '')),
+        place: (moved, line) => { commitPlan(current => madePlan(movePileWall(current, wall.storey, moved, line)), 'Mur déplacé : les deux côtés suivent', line); },
+        remove: gone => { commitPlan(current => withStorey(current, wall.storey, madePlan(removeWall(storeyPlan(current, wall.storey), gone)) as FloorPlan), 'Mur supprimé : ses deux pièces n’en font plus qu’une'); },
+        choose: door => {
+          const part = openingPart(editor.document?.entities ?? [], door);
+          if (part) editor.select(part);
+          else actions.openPlan?.({ kind: 'door', id: door }, entity.position[1]);
+        },
+        refuse: reason => editor.refuse(reason),
+        setScope: scope => { wallScope = scope; void render(true); },
+        setSide: id => {
+          wallSide = base(id);
+          void render(true);
+        },
+      }, { run: wall.run, pan, scope: wallScope, along: wall.along, side: sides.find(item => base(item.id) === facing)?.id });
+    };
     // Two tabs over the selection (greg, q. 891): « Face visée », the side of the room the clicked
     // face looks into, its textures first; « Toute la pièce », the room's settings as before.
     let box: HTMLElement = section;
-    const aimed = side ? aimedRoom(plan, rooms, entity, editor.aimedFace, flipped === entity.id) : undefined;
+    const clicked = side ? aimedRoom(plan, rooms, entity, editor.aimedFace) : undefined;
+    const aimed = clicked?.other && clicked.other.id === wallSide ? { room: clicked.other, other: clicked.room } : clicked;
     if (side && aimed) {
       const tabs = el('div', { className: 'surface-tabs', role: 'tablist', 'aria-label': 'Ce que l’on règle' });
       const facePane = el('div', { className: 'surface-pane' });
@@ -1231,23 +1282,15 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         };
         return button;
       };
-      tabs.append(tab('face', 'Face visée', 'La face cliquée dans la vue : ses textures et sa finition'), tab('room', 'Toute la pièce', 'Nom, style, hauteur et revêtements de la pièce'));
+      tabs.append(side === 'walls' ? tab('face', 'Ce mur', 'Ouverture, revêtement de chaque côté, plinthes, bas de mur, position') : tab('face', 'Face visée', 'La face cliquée dans la vue : ses textures et sa finition'), tab('room', 'Toute la pièce', 'Nom, style, hauteur et revêtements de la pièce'));
       facePane.hidden = surfaceTab !== 'face';
       roomPane.hidden = surfaceTab !== 'room';
-      facePane.append(...surfaceOf(aimed.room, side, false));
-      if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
-      if (side === 'walls') facePane.append(wallBaseOf(aimed.room));
-      if (side === 'floor') facePane.append(floorZonesOf(aimed.room));
-      const where = el('p', { className: 'hint' }, side === 'walls' ? `Murs de « ${aimed.room.label} » (tous les murs de la pièce).` : `Pièce « ${aimed.room.label} ».`);
-      facePane.prepend(where);
-      if (aimed.other) {
-        const flip = el('button', { type: 'button', className: 'link-button', title: 'Régler l’autre face de ce mur' }, `Autre côté : « ${aimed.other.label} » ›`);
-        flip.dataset.surfaceFlip = '';
-        flip.onclick = () => {
-          flipped = flipped === entity.id ? undefined : entity.id;
-          void render(true);
-        };
-        where.append(' ', flip);
+      const wall = element.kind === 'wall' ? wallSheet(element, aimed.room.id) : undefined;
+      if (wall) facePane.append(wall);
+      else {
+        facePane.append(el('p', { className: 'hint' }, `Pièce « ${aimed.room.label} ».`), ...surfaceOf(aimed.room, side, false));
+        if (side !== 'ceiling') facePane.append(skirtingOf(aimed.room));
+        if (side === 'floor') facePane.append(floorZonesOf(aimed.room));
       }
       section.append(tabs, facePane, roomPane);
       box = roomPane;
@@ -2401,7 +2444,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   }
   // Another face of the same wall or floor clicked: « Face visée » follows it.
   const stopAimed = editor.onAimedFace(() => {
-    flipped = undefined;
+    wallSide = undefined;
     if (editor.selection?.structure) void render(true);
   });
   const stop = editor.onChange(() => {

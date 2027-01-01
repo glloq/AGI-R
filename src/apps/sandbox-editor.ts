@@ -457,10 +457,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     inSight: y => !storeyView || (y >= storeyView.elevation - 0.05 && y < storeyView.top - 0.05),
     pivotHeight: () => host.session().edit.focusPoint?.[1],
     shown: id => !off(id) && !host.session().edit.cutaway.has(id),
-    viewWhole: (centre, radius) => {
+    viewWhole: (centre, radius, near) => {
       const session = host.session();
       session.edit.focus([centre[0], centre[1], centre[2]]);
-      session.orbit = { ...session.orbit, distance: Math.max(session.orbit.distance, radius * 2.1) };
+      session.orbit = { ...session.orbit, distance: near ? radius * 2.1 : Math.max(session.orbit.distance, radius * 2.1) };
     },
     viewHeight: y => {
       const edit = host.session().edit;
