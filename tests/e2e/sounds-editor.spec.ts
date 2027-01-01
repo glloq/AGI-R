@@ -316,7 +316,7 @@ test('Sons : la ligne de budget « Sons » remplace celle du niveau et détaille
   await expect(details.locator('[data-sound-measure="size"]')).toContainText('/ 6 Kio');
   await expect(details.locator('[data-sound-measure="speakers"]')).toContainText('6 / 8');
   await expect(details.locator('[data-sound-measure="replaced"]')).toContainText('1');
-  await expect(details).toContainText('Sons continus : Volée 2 · Cage en lacets cage, Ventilation de l’étage');
+  await expect(details).toContainText('Haut-parleurs : Réunir deux haut-parleurs voisins');
   await expect(details).toContainText('Tous les sons sont synthétisés');
   await track.press('Escape');
   await expect(details).toBeHidden();
