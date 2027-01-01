@@ -431,3 +431,20 @@ l'inspecteur, pour le conduit sélectionné, de façon simple ».
   conduit choisi, avec son aspect. Une branche garde le style de son conduit : sans tapis au départ.
 
 Essai : `tests/e2e/conduits-27.spec.ts`.
+
+## 29. CONDUITS-28 (2027-01-01) : une seule gaine vue de dehors
+
+Retour de greg : « apparence extérieure des conduits de ventilation trop découpée (sol, mur, plafond) ». Trois
+causes, toutes de dessin ; la pose et le nombre d'objets ne changent pas.
+
+- **Un trait noir entre la paroi et le dessous, dans les pentes.** La paroi s'arrêtait au sol du conduit, et la dalle
+  de 5 cm dépassait dessous. Les parois descendent maintenant jusque sous la dalle (`wallFoot`), qui tient entre
+  elles comme le toit. Au sol, et sur le sol d'un étage, elles s'arrêtent au sol.
+- **Un trait vertical à chaque changement de pente.** Une paroi inclinée ne voyait pas la paroi à plat qui la prolonge
+  (`rimOf`, `slanted`, `shearEnds`). Seuls les vrais bouts et coins gardent leur trait.
+- **Un motif décalé au pli** (briques, pierre, tôle). Il pend maintenant du dessus de la gaine (`hung`, patches.ts), à
+  plat comme en pente.
+- Un conduit en hauteur a aussi son trait de contour dessous, comme au sol (`FacePatch.base`).
+
+Un niveau enregistré prend les parois prolongées à la première modification de son plan ; les traits et le motif,
+tout de suite. Essai : `tests/conduits-28.test.ts`.
