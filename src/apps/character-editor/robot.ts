@@ -97,7 +97,7 @@ export function robotBody(host: RobotHost) {
     const found: HTMLElement[] = [];
     for (const mood of robotMoves.filter(item => item.group === group && (!item.standing || (host.shape() ?? 'humanoid') === 'humanoid'))) {
       const version = versionOf(room, mood), mine = version?.gesture;
-      const { line, name } = host.row(mood.label, mine ? (version!.shared ? 'modifié, toutes formes' : 'modifié') : mood.standing && !host.shape() ? 'humanoïde' : 'd’origine', open === `mood:${mood.id}`, () => { choose(`mood:${mood.id}`); gestures()?.react(mood.id); }, () => gestures()?.react(mood.id), `${mood.label}\n${mood.when}`);
+      const { line, name } = host.row(mood.label, mine ? (version!.shared ? 'modifié, toutes formes' : 'modifié') : mood.standing && !host.shape() ? 'humanoïde' : '', open === `mood:${mood.id}`, () => { choose(`mood:${mood.id}`); gestures()?.react(mood.id); }, () => gestures()?.react(mood.id), `${mood.label}\n${mood.when}`);
       name.dataset.characterBuilt = mood.id;
       if (mine) name.dataset.own = mine.id;
       found.push(line);
