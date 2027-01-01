@@ -14,3 +14,5 @@
 - **SEUIL-1** (2027-01-01) : la lueur d'une ouverture est calculée à chaque sommet au lieu du centre de sa cellule de 50 cm (bandes au sol) ; ni sommet, ni appel, ni texture de plus. Rendu logiciel, porte rouge de Complexe ouverte, 12 passages alternés : 2 765 → 2 760 ms par seconde de jeu (dans le bruit). Non mesuré sur matériel.
 - **Pistes restantes** : les passes des projecteurs habillent maillages à os, instanciés et simples d'un seul matériau (3 à 7 changements de programme par image dans leur faisceau) ; ne pas importer `floor-plan-ducts` (+12 ko) ni `floor-plan-storeys` (+4 ko) dans le rendu.
 - **Revu le** : 2027-01-01.
+
+- **GRAPHISME-1** (2027-01-01, docs/257) : ombre plus dense sous les meubles à pieds, une valeur par sommet déjà là, aucun pixel de plus. `?sols=nets` (éteint) : filtrage anisotrope × 4 des sols, + 8 à 18 % en rendu logiciel. Non mesuré sur matériel.

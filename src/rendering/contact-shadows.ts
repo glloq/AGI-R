@@ -32,6 +32,11 @@ export const LIFT = 0.004;
 const MAX_AREA = 6;
 /** Below this share of its box on the ground, a model stands on legs: its box shades lightly too. */
 const LEGS_COVER = 0.6;
+/**
+ * Darkness of that light shade (GRAPHISME-1, docs/257): a low table hides the ground from the room
+ * and reads dark under it, a tall one leaves it open. 0.2 at any height left chairs floating.
+ */
+export const legsShade = (height: number) => 0.2 + 0.25 * Math.min(1, 0.6 / Math.max(0.3, height));
 /** Never drawn where they stand in play, or drawn elsewhere (carried, printed, world-turned). */
 const NO_PATCH = new Set(['decal', 'zone']);
 /** Their visual turns freely in the world (aim): the box stands for the model. */
@@ -160,7 +165,7 @@ export function ownPatches(entity: Entity, plain = false): { shade?: ContactPatc
   const legs = cover < LEGS_COVER;
   return {
     // Light shade under the box of a model on legs (table top, tank on its feet).
-    ...(legs ? { shade: { x: 0, y: 0, z: 0, width: w, depth: d, opacity: 0.2, margin: Math.min(0.12, margin), round: 0, angle } } : {}),
+    ...(legs ? { shade: { x: 0, y: 0, z: 0, width: w, depth: d, opacity: legsShade(h), margin: Math.min(0.12, margin), round: 0, angle } } : {}),
     parts: parts.map(part => ({
       x: part.x * cos + part.z * sin, y: 0, z: -part.x * sin + part.z * cos, width: part.width, depth: part.depth, round: part.round, angle,
       opacity: legs ? Math.max(darkness, 0.5) : darkness,
