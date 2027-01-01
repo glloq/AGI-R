@@ -36,7 +36,7 @@ import { stairsShape, storeyCount, storeyElevation, storeyHeight, storeyLabel, s
 import { hatchProblems } from '../content/floor-plan-hatches';
 import { addLift, DOOR_TIME, liftFrom, servedStoreys } from '../content/floor-plan-lifts';
 import { addWell, voidProblems } from '../content/floor-plan-voids';
-import { addCore, CORE_KINDS, coreNeedsIn, coreRectAt, coreSpot, coreWays, fitsIn, isShaft, nextDirection, overlapsRooms, planCores, removeCore, setCoreTop, setCoreTwoWay, wayInto, type Climber, type CoreKind, type Direction } from '../content/stair-cores';
+import { addCore, CORE_KINDS, coreNeedsIn, coreRectAt, coreSpot, coreTops, coreWays, fitsIn, isShaft, nextDirection, overlapsRooms, planCores, removeCore, setCoreTop, setCoreTwoWay, wayInto, type Climber, type CoreKind, type Direction } from '../content/stair-cores';
 import { pickHit } from '../runtime/editor-pick';
 import { mountRoomCard } from './room-tool-card';
 import { mountRoomParts } from './room-tool-parts';
@@ -439,7 +439,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   const inspector = document.createElement('div');
   inspector.className = 'room-side';
   inspector.dataset.roomInspector = '';
-  for (const box of element.querySelectorAll('[data-room-chosen], [data-room-stairs-box], [data-room-partition-box], [data-room-lifts-box], [data-room-wells-box], [data-room-hatches-box]')) inspector.append(box);
+  for (const box of element.querySelectorAll('[data-room-core-chosen], [data-room-chosen], [data-room-stairs-box], [data-room-partition-box], [data-room-lifts-box], [data-room-wells-box], [data-room-hatches-box]')) inspector.append(box);
   if (!host.inspect) element.append(inspector);
   /** What the inspector shows (« room piece-2 »), so that it changes only with the choice. */
   let inspected = '';
@@ -1307,8 +1307,9 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     levelPart.show();
     levelPart.element.hidden = section !== 'rooms';
     q<HTMLElement>('[data-room-list-box]').hidden = section !== 'rooms';
-    // How high the stairwell climbs (docs/252), whether its flight or its room was clicked.
-    const chosenCore = stairs?.core ?? whole?.rooms.find(item => item.id === selected)?.core;
+    // How high the stairwell climbs (docs/252), whether its flight, its room or one of its walls was clicked.
+    const chosenRooms = selected ? [selected] : sp && chosenWall ? wallRooms(sp, chosenWall) : [];
+    const chosenCore = stairs?.core ?? whole?.rooms.find(item => item.core && chosenRooms.includes(item.id))?.core;
     const climbing = whole && whole.stairs.some(item => item.shaft && item.core === chosenCore) ? planCores(whole).find(item => item.id === chosenCore) : undefined;
     q<HTMLElement>('[data-room-core-chosen]').hidden = !climbing;
     if (climbing) {
@@ -1322,10 +1323,10 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const cores = whole ? planCores(whole) : [];
     q<HTMLElement>('[data-room-cores-box]').hidden = section !== 'climb' || !cores.length;
     const coreList = q<HTMLUListElement>('[data-room-cores]');
-    coreList.innerHTML = cores.map(item => `<li class="room-hatch"><span>${escape(CORE_KINDS[item.kind])} <small>${item.climber === 'human' ? 'humain' : 'robot'} · ${escape(storeyLabel(whole!, item.from))} → ${escape(storeyLabel(whole!, item.to))}</small></span>
-      ${item.kind === 'belt' ? `<label class="room-check" title="Les tapis partent dans le sens où R-01 arrive. Décoché : ils ne font que monter."><input type="checkbox" data-room-core-two-way="${escape(item.id)}"${whole!.stairs.some(stairs => stairs.core === item.id && stairs.twoWay) ? ' checked' : ''}> monte et descend</label>` : ''}
-      ${whole!.stairs.some(stairs => stairs.core === item.id && stairs.shaft) ? `<label>jusqu’à <select data-room-core-list-top="${escape(item.id)}" aria-label="Monte jusqu’à">${topOptions(whole!, item.from, item.to)}</select></label>` : ''}
-      <button type="button" data-room-core-remove="${escape(item.id)}" title="Retirer la cage, ses pièces, ses escaliers ou son ascenseur (Ctrl+Z pour revenir)">Retirer</button></li>`).join('');
+    coreList.innerHTML = cores.map(item => `<li class="room-hatch room-core-row"><span>${escape(CORE_KINDS[item.kind])} <small>${item.climber === 'human' ? 'humain' : 'robot'} · depuis ${escape(storeyLabel(whole!, item.from))}</small></span>
+      <button type="button" data-room-core-remove="${escape(item.id)}" title="Retirer la cage, ses pièces, ses escaliers ou son ascenseur (Ctrl+Z pour revenir)">Retirer</button>
+      ${whole!.stairs.some(stairs => stairs.core === item.id && stairs.shaft) ? `<label>Monte jusqu’à <select data-room-core-list-top="${escape(item.id)}">${topOptions(whole!, item.from, item.to)}</select></label>` : `<small>jusqu’à ${escape(storeyLabel(whole!, item.to))}</small>`}
+      ${item.kind === 'belt' ? `<label class="room-check" title="Les tapis partent dans le sens où R-01 arrive. Décoché : ils ne font que monter."><input type="checkbox" data-room-core-two-way="${escape(item.id)}"${whole!.stairs.some(stairs => stairs.core === item.id && stairs.twoWay) ? ' checked' : ''}> Monte et descend</label>` : ''}</li>`).join('');
     for (const box of coreList.querySelectorAll<HTMLInputElement>('[data-room-core-two-way]')) box.onchange = () => {
       if (editWhole(all => ({ plan: setCoreTwoWay(all, box.dataset.roomCoreTwoWay!, box.checked) }))) say(box.checked ? 'Tapis dans les deux sens : ils partent du côté où R-01 arrive.' : 'Tapis vers le haut seulement.', 'info');
       refresh();
@@ -1611,11 +1612,9 @@ const pan = chosenWall && sp ? panAt(sp, chosenWall, wallAlong) : undefined;
           : mode === 'stairs' ? 'Cliquez dans une pièce : un escalier y monte vers l’étage du dessus (ajouté s’il manque), tel qu’il se voit sous le pointeur. Molette : le tourner.' : undefined, 'info');
     refresh();
   };
-  /** The storeys a stairwell from `from` may climb to, as options; those the level lacks said so. */
+  /** The storeys a stairwell from `from` may climb to, as options. */
   function topOptions(whole: FloorPlan, from: number, chosen?: number): string {
-    const count = storeyCount(whole);
-    return Array.from({ length: MAX_STOREYS - 1 - from }, (_, index) => from + 1 + index)
-      .map(index => `<option value="${index}"${index === chosen ? ' selected' : ''}>${escape(index < count ? storeyLabel(whole, index) : `Étage ${index} (ajouté)`)}</option>`).join('');
+    return coreTops(whole, from).map(([storey, label]) => `<option value="${storey}"${storey === chosen ? ' selected' : ''}>${escape(label)}</option>`).join('');
   }
   /** A stairwell already laid, up to another storey (docs/252). */
   function setTop(id: string, to: number) {

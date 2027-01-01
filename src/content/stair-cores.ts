@@ -188,6 +188,10 @@ export function setCoreTop(whole: FloorPlan, id: string, to: number): { plan: Fl
   return added ? { reason: `${name} : ${added}` } : { plan };
 }
 
+/** The storeys a core from `from` may climb to, in words; those the level lacks say so. */
+export const coreTops = (plan: FloorPlan, from: number): [storey: number, label: string][] => Array.from({ length: MAX_STOREY - from }, (_, index) => from + 1 + index)
+  .map(storey => [storey, storey < storeyCount(plan) ? storeyLabel(plan, storey) : `Étage ${storey} (ajouté)`]);
+
 const metres = (value: number) => String(value).replace('.', ',');
 const coreRoomLabel = (plan: FloorPlan, kind: CoreKind, storey: number) => `${kind === 'lift' ? 'Ascenseur' : 'Cage d’escalier'} (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40);
 /** Whether a room stands on a rectangle, touching it not being enough. */
