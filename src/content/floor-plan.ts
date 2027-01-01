@@ -7,7 +7,7 @@ import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHa
 import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
-import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
+import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
 import { closetLinks } from './floor-plan-stair-trims';
 import { standsAt } from './entity-boxes';
@@ -249,7 +249,7 @@ export function checkFloorPlan(input: FloorPlanInput, alone = false): string[] {
   const plan = floorPlanSchema.parse(input);
   // Only the upper part of a tall room is lower than that (PIECES-23): it has no floor.
   const low = plan.rooms.filter(room => !room.open && room.height !== undefined && room.height < 2 - EPS);
-  return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...planProblems(plan, undefined, alone)];
+  return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...planProblems(withCoreHeights(plan), undefined, alone)];
 }
 
 /** The same of a plan already read: a storey as it is built holds parts of tall rooms lower than a room may be. */
@@ -1308,7 +1308,7 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
   // A room taller than its storey (PIECES-19) built as itself, then open rooms over it.
-  const whole = floorPlanSchema.parse(input);
+  const whole = withCoreHeights(floorPlanSchema.parse(input));
   const plan = withTallRooms(whole);
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
