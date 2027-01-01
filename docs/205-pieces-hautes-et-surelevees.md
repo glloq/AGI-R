@@ -60,6 +60,15 @@ Le parcours, dans la vue :
 
 Code : `src/content/room-pile.ts` (opérations pures), `src/apps/room-tool-volume.ts` (inspecteur et repères dans la vue).
 
+## L'outil garde la vue comme elle est (PIECES-26)
+
+Demande de greg (2027-01-01) : « quand j'ouvre l'outil ça n'affiche que le premier étage, il ne faudrait pas que ça empêche l'édition ; garder les mêmes contrôles ».
+
+- **Ouvrir l'outil ne cache rien.** Il part de l'étage regardé (hauteur de la caméra) et non du rez-de-chaussée. Avec « Choisir », un clic prend la pièce, le mur ou l'ouverture de n'importe quel étage montré.
+- **Un seul jeu de contrôles** : « Étage seul », « Masquer les plafonds », « Pièce seule » et la coupe des murs, au-dessus de la vue, décident de ce qui est montré. La case « les plafonds » de l'outil, en double, est retirée. Un clic traverse ce qui n'est pas affiché.
+- **La hauteur de la caméra change l'étage de travail**, sauf si quelque chose est choisi ou en cours de tracé. Les boutons d'étage de l'outil amènent la vue à l'étage, comme avant.
+- **Propre au tracé** : avec un outil qui trace ou pose (pièce, cloison, pilier, escalier…), les étages du dessus se cachent pour laisser voir le sol, et reviennent avec « Choisir ». La case « les étages du dessus en traçant » l'évite.
+
 ## Dans les données
 
 Champs optionnels (pas de nouvelle version du schéma) : `rooms[].elevation` (0,05 à 20 m), `rooms[].height` jusqu'à 24 m, `doors[].climb` (marches forcées ou refusées), `doors[].rail`.

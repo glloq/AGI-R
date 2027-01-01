@@ -47,6 +47,9 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   inspectTool?(settings: HTMLElement | undefined): void;
   /** Brings the camera's pivot to a height (« Pièces »: the storey chosen). */
   viewHeight?(y: number): void;
+  pivotHeight?(): number | undefined;
+  /** Whether the view draws this object (hidden or cut away: not). */
+  shown?(id: string): boolean;
   /** Brings the camera's pivot to a place (a note chosen in the list). */
   look?(point: Vec3): void;
   /** Whether the storey at that height is shown (« Étage seul »). */
@@ -527,6 +530,10 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.inspectTool ? { inspect } : {}),
     ...(host.viewWhole ? { viewWhole: (centre: readonly [number, number, number], radius: number) => host.viewWhole!(centre, radius) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
+    pivotHeight: () => host.pivotHeight?.(),
+    showFloors: y => host.showFloors?.(y),
+    shown: id => host.shown?.(id) !== false,
+    inSight: y => host.inSight?.(y) !== false,
   });
   sq<HTMLElement>('.route-side-main').append(roomTool.element);
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
