@@ -18,7 +18,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 | un escalier, un ascenseur à plusieurs étages | **Escaliers et ascenseurs** | [74](../74-escaliers-compacts.md), [118](../118-ascenseur-a-etages.md), [130](../130-ascenseur-ferme.md) |
 | changer sol, murs, plafond | la surface choisie, puis l'inspecteur | [78](../78-presets-sol-murs-plafond.md) |
 | éclairer | **Lampes**, **Tracés lumineux** (dans le panneau de Lampes) | [170](../170-lumieres-par-piece.md) |
-| meubler toute une pièce d'un clic, jamais deux fois pareil | Outils › **Pièces**, choisir la pièce, « Meubler » (Bureau, Salle de pause, Réserve, Vestiaire, Atelier, Salle technique) | [241](../241-meubler-une-piece.md) |
+| meubler toute une pièce d'un clic, sol, murs et nom assortis, jamais deux fois pareil | Outils › **Pièces**, choisir la pièce, « Meubler » (Bureau, Salle de pause, Réserve, Vestiaire, Atelier, Salle technique, Salle de réunion, Laboratoire, Robotique, Infirmerie, Archives, Sanitaires) | [241](../241-meubler-une-piece.md) |
 | meubler, garnir une étagère | **Garniture**, Catalogue › Décor et Assemblages | [134](../134-meubles-parametriques.md), [116](../116-assets-3d-prets-pour-le-jeu.md) |
 | câbles, tuyaux, rambardes, marquage, usure du sol | Outils › Déco et construction | [55](../55-cables-et-tuyaux.md), [54](../54-lignes-au-sol.md), [149](../149-usure-au-sol.md) |
 | de la vapeur, de la fumée, des gouttes, des étincelles | l'objet choisi › **Particules** | [175](../175-particules.md) |

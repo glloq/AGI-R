@@ -1,5 +1,5 @@
 import type { Garnish } from '../dressed-prefabs';
-import { alone, clamp, clock, lounge, small, step, type FurnishTheme, type FurnishUnit, type Random, type UnitPart } from './unit';
+import { alone, clamp, clock, lounge, small, step, surfaces, type FurnishTheme, type FurnishUnit, type Random, type UnitPart } from './unit';
 
 const LIVED: readonly Garnish[] = ['tidy', 'tidy', 'sparse', 'messy'];
 
@@ -64,6 +64,7 @@ export const office: FurnishTheme = {
   label: 'Bureau',
   help: 'Bureaux et fauteuils, rangements, photocopieur, plantes, tableaux aux murs',
   most: 100,
+  dress: ['office', surfaces(['carpet', '#b3c2b6'], ['plaster', '#e4e2da']), surfaces(['carpet', '#b5a08c'], ['wallpaper', '#dfe3e0'])],
   palettes: [
     { wood: '#c8b08a', metal: '#8a949c', seat: '#2f4858', screen: '#d9dde0' },
     { wood: '#8a6a4a', metal: '#5a6066', seat: '#6b3f3a', screen: '#cfd4d6' },

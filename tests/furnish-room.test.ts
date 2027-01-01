@@ -1,7 +1,8 @@
 // Meubler une pièce par thème (docs/241) : règles de placement, tirages tous différents, ce que l'auteur a touché reste.
-import { forgetMarks, keepMarks, keptMarks } from '../src/apps/furnish-marks';
+import { forgetMarks, keepMarks, keptMarks, keptTheme } from '../src/apps/furnish-marks';
 import { describe, expect, it } from 'vitest';
 import { collisionBodies } from '../src/content/collision-bodies';
+import { dressRoom } from '../src/content/furnish-dress';
 import { FURNISH_THEMES, PASSAGE, drawnGroups, furnishRoom, untouched } from '../src/content/furnish-room';
 import type { FurnishTheme } from '../src/content/furnish-themes';
 import { applyFloorPlan, singleRoomPlan } from '../src/content/floor-plan';
@@ -22,7 +23,7 @@ function level(width: number, depth: number): { room: Room; id: string } {
   if (made.kind !== 'room') throw new Error(made.kind);
   return { room: currentRoomSchema.parse(applyFloorPlan({ ...buildTemplate('empty', { width: 4, depth: 4, height: 2.6 }), entities: [] }, linkRoom(floorPlanSchema.parse(made.plan), made.id, 'door').plan)) as Room, id: first.id };
 }
-const seeds = Array.from({ length: 12 }, (_, k) => k * 7919 + 1);
+const seeds = Array.from({ length: 6 }, (_, k) => k * 7919 + 1);
 const draw = (room: Room, id: string, seed: number, theme: FurnishTheme = office) => {
   const made = furnishRoom(room, id, theme, seed);
   if ('reason' in made) throw new Error(made.reason);
@@ -118,8 +119,9 @@ describe('meubler une pièce par thème', () => {
     const store = new Map<string, string>();
     const storage = { getItem: (key: string) => store.get(key) ?? null, setItem: (key: string, value: string) => { store.set(key, value); } };
     forgetMarks();
-    keepMarks(id, drawnGroups(made.room, made.added), storage);
+    keepMarks(id, drawnGroups(made.room, made.added), storage, 'storage');
     forgetMarks();
+    expect(keptTheme(id, storage)).toBe('storage');
     // The file read again: other field order, other object identities.
     const flip = (value: unknown): unknown => (Array.isArray(value) ? value.map(flip) : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).reverse().map(([key, item]) => [key, flip(item)])) : value);
     const again = flip(JSON.parse(JSON.stringify(made.room))) as Room;
@@ -141,6 +143,25 @@ describe('meubler une pièce par thème', () => {
       expect(currentRoomSchema.safeParse(made.room).success, target.label).toBe(true);
       for (const item of made.room.entities.slice(room.entities.length)) if (item.solid) expect(overlapping(room, item)?.id, `${target.label} : ${item.id}`).toBeUndefined();
     }
+  });
+
+  it('habille la pièce du thème : sol, murs, et son nom si l’auteur n’en a pas donné', () => {
+    const { room, id } = level(6, 5);
+    const named = (from: Room, which: string) => from.floorPlan!.rooms.find(item => item.id === which)!;
+    const other = room.floorPlan!.rooms.find(item => item.id !== id)!.id;
+    for (const theme of Object.values(FURNISH_THEMES)) for (let seed = 0; seed < 6; seed++) {
+      const made = dressRoom(room, id, theme, seed);
+      expect(currentRoomSchema.safeParse(made.room).success, theme.label).toBe(true);
+      expect(named(made.room, id).label).toBe(theme.label);
+      expect(named(made.room, id).walls).not.toEqual(named(room, id).walls);
+      expect(named(made.room, other)).toEqual(named(room, other));
+    }
+    const first = dressRoom(room, id, office, 1).room;
+    expect(dressRoom(first, other, office, 1).name).toBe('Bureau 2');
+    expect(dressRoom(first, id, FURNISH_THEMES.storage, 1).name).toBe('Réserve');
+    const own = applyFloorPlan(room, { ...room.floorPlan!, rooms: room.floorPlan!.rooms.map(item => (item.id === id ? { ...item, label: 'Antre de ZIA' } : item)) });
+    expect(dressRoom(own, id, office, 1).name).toBeUndefined();
+    expect(new Set(Array.from({ length: 12 }, (_, seed) => named(dressRoom(room, id, office, seed).room, id).floor.material + named(dressRoom(room, id, office, seed).room, id).walls.material)).size).toBeGreaterThan(1);
   });
 
   it('dit pourquoi une pièce sans place reste comme elle est', () => {

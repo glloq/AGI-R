@@ -1,4 +1,4 @@
-import { alone, clamp, clock, lounge, small, step, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
+import { alone, clamp, clock, lounge, small, step, surfaces, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
 
 /** A stretch of kitchen: one or two worktops, a microwave, the fridge at one end, the backs in line. */
 const kitchen: FurnishUnit = {
@@ -55,6 +55,7 @@ export const breakRoom: FurnishTheme = {
   label: 'Salle de pause',
   help: 'Coin cuisine, tables et chaises, fauteuils, distributeur, fontaine à eau, tableaux aux murs',
   most: 100,
+  dress: ['break', surfaces(['linoleum', '#c9b79a'], ['painted', '#e6d3b8']), surfaces(['tiles', '#cfd8d4'], ['plaster', '#dbe4e2'])],
   palettes: [
     { wood: '#c8b08a', metal: '#9fb0b8', seat: '#d9682b', screen: '#e4e8ea' },
     { wood: '#e8d9a8', metal: '#7d8f99', seat: '#2f4858', screen: '#cfd4d6' },

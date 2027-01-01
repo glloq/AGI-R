@@ -1,4 +1,4 @@
-import { against, aside, clamp, clock, onWall, own, row, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
+import { against, aside, clamp, clock, onWall, own, row, surfaces, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
 
 /** Two racks back to back: the aisles of a large store. */
 const aisle: FurnishUnit = {
@@ -30,6 +30,7 @@ export const storage: FurnishTheme = {
   label: 'Réserve',
   help: 'Rayonnages garnis, palettes, caisses, fûts, diable et escabeau',
   most: 100,
+  dress: ['storage', surfaces(['concrete', '#8c9296'], ['corrugated', '#9aa6ad'], ['panels']), surfaces(['resin', '#7d8589'], ['plaster', '#d3cfc4'], ['panels'])],
   palettes: [
     { wood: '#b08a5c', metal: '#8a949c', seat: '#2a6f97', screen: '#d9dde0' },
     { wood: '#9c7a4f', metal: '#c0632b', seat: '#3d5a40', screen: '#cfd4d6' },

@@ -1,6 +1,8 @@
 import type { KitAssetId } from '../asset-kit';
 import type { Garnish } from '../dressed-prefabs';
+import type { RoomTheme } from '../floor-plan-data';
 import { kitAssets } from '../kit-catalog';
+import type { FloorPlan } from '../room';
 
 /**
  * What a theme of « Meubler » is made of (docs/241), and the furniture several themes share. One
@@ -41,16 +43,25 @@ export interface FurnishUnit {
   /** Away from the wall by between these (m). */
   readonly off?: readonly [number, number];
 }
+type Finish = FloorPlan['rooms'][number]['floor'];
+export interface Surfaces { readonly floor: Finish; readonly walls: Finish; readonly ceiling: Finish }
 export interface FurnishTheme {
+  /** Also the name it gives a room that has none of its own. */
   readonly label: string;
   readonly help: string;
   /** Most objects a draw adds, small ones on the furniture included. */
   readonly most: number;
+  /** The floor, walls and ceiling that go with it, one drawn: a style of the card « Style », or its own. */
+  readonly dress: readonly (RoomTheme | Surfaces)[];
   /** One is drawn for the whole room: its furniture goes together. */
   readonly palettes: readonly Readonly<Record<Tint, string>>[];
-  /** In this order, the most cumbersome first. `stands`: the models that already count for it. */
-  readonly program: readonly { readonly units: readonly FurnishUnit[]; readonly count: (area: number, random: Random) => number; readonly stands: readonly KitAssetId[] }[];
+  /** In this order, the most cumbersome first. `stands`: the models that already count for it; `backup`: goes in when not one finds a place. */
+  readonly program: readonly { readonly units: readonly FurnishUnit[]; readonly backup?: FurnishUnit; readonly count: (area: number, random: Random) => number; readonly stands: readonly KitAssetId[] }[];
 }
+
+type Look = readonly [material: string, tint?: string];
+const finish = ([material, tint]: Look) => ({ material, ...(tint ? { tint } : {}) }) as Finish;
+export const surfaces = (floor: Look, walls: Look, ceiling: Look = ['ceiling-tiles']): Surfaces => ({ floor: finish(floor), walls: finish(walls), ceiling: finish(ceiling) });
 
 export const step = (value: number) => Math.round(value * 20) / 20;
 /** A model of the kit alone in its unit, at its own size. */

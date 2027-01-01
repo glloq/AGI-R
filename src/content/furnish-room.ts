@@ -376,7 +376,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
   const area = ground.rects.reduce((sum, rect) => sum + rect.width * rect.depth, 0);
   const has = new Map<string, number>();
   for (const entity of room.entities) if (entity.model && near(...entity.position)) has.set(entity.model, (has.get(entity.model) ?? 0) + 1);
-  for (const { units, count, stands } of theme.program) {
+  for (const { units, backup, count, stands } of theme.program) {
     // What the author already set down counts: a second click does not stuff the room.
     const wanted = Math.round(count(area, random)) - stands.reduce((sum, model) => sum + (has.get(model) ?? 0), 0);
     // Every kind of the group once before one comes back; another one when the one drawn finds no place.
@@ -384,6 +384,7 @@ export function furnishRoom(room: Room, planRoomId: string, theme: FurnishTheme,
     for (let k = 0; k < wanted; k++) {
       if (!left.length) left = [...units].map(unit => ({ unit, rank: random() })).sort((a, b) => a.rank - b.rank).map(item => item.unit);
       const next = left.find(unit => placeUnit(unit)) ?? units.find(unit => !left.includes(unit) && placeUnit(unit));
+      if (!next && !k && backup) for (let again = 0; again < 4 && !placeUnit(backup); again++);
       if (!next) break;
       left = left.filter(unit => unit !== next);
     }
