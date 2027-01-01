@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { gameScripts, withoutLabMembers } from '../tools/lab-only';
+import { gameScripts, scriptOf, withoutLabMembers } from '../tools/lab-only';
 
 /** Lot OPTIM-10 (docs/153): the game's build leaves out the members of our classes that only the Lab calls. */
 const build = (sources: Record<string, string>, kept: string[] = []) => {
@@ -34,6 +34,19 @@ it('empties the group of functions a session gives the editor, never data', () =
   expect(text('/s.ts').replace(/\s+/g, ' ')).toContain('get live() { return 1; }, last: 3');
 });
 
+it('leaves out what an edit view alone would run, and keeps the rest of the line', () => {
+  const { left, text } = build({
+    '/src/rendering/view.ts': scriptOf('/src/rendering/view.ts', `import { Aids } from './marks'; export class View { constructor(readonly editable = false) { if (this.editable) { this.aids.show(); } else { this.play(); } }
+      get aids() { return new Aids(); } play() {} both() { return !this.editable && this.play(); } pick() { return this.editable ? this.aids : 2; } }`),
+    '/b.ts': "const view = new View(); view.both(); view.pick();",
+  });
+  expect(left).toEqual(['aids']);
+  const view = text('/src/rendering/view.ts');
+  expect(view).not.toMatch(/show|new Aids/);
+  expect(view.match(/this\.play\(\)/g)).toHaveLength(2);
+  expect(view).toMatch(/return \(2\);/);
+});
+
 it('takes the editor out of the real view and session, not what the game calls', () => {
   const sources = gameScripts(process.cwd());
   const view = [...sources.keys()].find(file => file.endsWith('/src/rendering/view.ts'))!;
@@ -41,6 +54,7 @@ it('takes the editor out of the real view and session, not what the game calls',
   const { left } = withoutLabMembers(sources);
   const names = left.filter(({ file }) => file === view).map(({ name }) => name);
   expect(names).toEqual(expect.arrayContaining(['setGizmo', 'setSelection', 'upsertEntity']));
+  expect(names).toContain('aids');
   expect(names).not.toContain('draw');
   expect(left.some(({ file, name }) => file.endsWith('/src/apps/session.ts') && name === 'edit')).toBe(true);
 }, 60_000);
