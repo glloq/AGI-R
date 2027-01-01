@@ -42,7 +42,7 @@ export const FLOOR_PRESETS: readonly FloorPreset[] = [
 
 /** The closest floor preset of each material left out of the list (docs/78 § 2). */
 const FLOOR_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
-  'brushed-metal': 'tread-plate', corrugated: 'tread-plate', rust: 'tread-plate', hazard: 'tread-plate',
+  'brushed-metal': 'tread-plate', corrugated: 'tread-plate', 'duct-sheet': 'tread-plate', rust: 'tread-plate', hazard: 'tread-plate',
   painted: 'concrete', plaster: 'concrete', brick: 'concrete', stone: 'concrete',
   linoleum: 'resin', terrazzo: 'marble', wallpaper: 'carpet', acoustic: 'carpet', 'ceiling-tiles': 'panels', 'board-concrete': 'concrete',
 };
@@ -57,12 +57,12 @@ export const CEILING_PRESETS: readonly ProceduralMaterialId[] = [
 ];
 
 const WALL_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
-  'brushed-metal': 'panels', 'tread-plate': 'panels', grating: 'panels', perforated: 'corrugated', hazard: 'painted',
+  'brushed-metal': 'panels', 'duct-sheet': 'panels', 'tread-plate': 'panels', grating: 'panels', perforated: 'corrugated', hazard: 'painted',
   carpet: 'acoustic', 'carpet-tiles': 'acoustic', 'rubber-floor': 'acoustic', checker: 'tiles', marble: 'stone', terrazzo: 'stone', linoleum: 'painted',
   resin: 'painted', 'ceiling-tiles': 'panels',
 };
 const CEILING_FALLBACK: Partial<Record<ProceduralMaterialId, ProceduralMaterialId>> = {
-  'brushed-metal': 'panels', 'tread-plate': 'panels', tiles: 'ceiling-tiles', painted: 'plaster', brick: 'concrete', hazard: 'concrete',
+  'brushed-metal': 'panels', 'duct-sheet': 'panels', 'tread-plate': 'panels', tiles: 'ceiling-tiles', painted: 'plaster', brick: 'concrete', hazard: 'concrete',
   carpet: 'ceiling-tiles', 'carpet-tiles': 'ceiling-tiles', wallpaper: 'plaster', checker: 'ceiling-tiles', marble: 'plaster', linoleum: 'plaster', terrazzo: 'concrete',
   rust: 'corrugated', 'rubber-floor': 'ceiling-tiles', stone: 'concrete', acoustic: 'ceiling-tiles', resin: 'plaster', 'board-concrete': 'concrete',
 };

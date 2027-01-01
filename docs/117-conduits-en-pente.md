@@ -448,3 +448,18 @@ causes, toutes de dessin ; la pose et le nombre d'objets ne changent pas.
 
 Un niveau enregistré prend les parois prolongées à la première modification de son plan ; les traits et le motif,
 tout de suite. Essai : `tests/conduits-28.test.ts`.
+
+## 30. CONDUITS-29 (2027-01-01) : une tôle de gaine
+
+Retour de greg sur l'image du § 29 : « conduit métal très moche comme ça ». La tôle ondulée serrée faisait penser à
+un conteneur, et le dessous était noir. Il a choisi, parmi trois tôles montrées sur la même vue, la plus unie.
+
+- **Matériau « Tôle de gaine »** (`duct-sheet`, `procedural.ts`) : tôle lisse, une bride tous les 1,20 m. Murs, toit
+  et dessous de l'alu brossé, de la tôle galvanisée et de la tôle peinte la partagent, chacun avec sa teinte.
+  L'inox, la rouille, la pierre et la brique gardent leur matériau.
+- **Les brides font le tour** : sur le dessus et le dessous d'une boîte plus longue selon z, le motif tourne d'un
+  quart (`turned`, patches.ts).
+- **Le dessous se lit** : sa normale penche (`UNDERSIDE`), il prend un peu de la lumière de la pièce au lieu de celle
+  du sol seul. Rien de plus par image.
+
+Un niveau enregistré prend la nouvelle tôle à la première modification de son plan. Essai : `tests/conduits-29.test.ts`.

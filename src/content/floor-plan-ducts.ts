@@ -43,9 +43,9 @@ interface DuctFinish { readonly material: string; readonly tint: string; readonl
  * masonry; walls, roof and floor each their own finish, metal kept dull enough to stay lit inside.
  */
 export const DUCT_LOOKS = {
-  alu: { label: 'Alu brossé', tint: '#a3acb1', metal: true, wall: { material: 'panels', tint: '#a7b0b5', scale: 0.5 }, roof: { material: 'plaster', tint: '#eef2f4', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#8f989e', scale: 0.6 } },
-  galva: { label: 'Tôle galvanisée', tint: '#a9b2b7', metal: true, wall: { material: 'corrugated', tint: '#b3bcc1', scale: 0.5 }, roof: { material: 'plaster', tint: '#f2f5f7', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#9aa3a8', scale: 0.6 } },
-  painted: { label: 'Tôle peinte', tint: '#4f6f7f', metal: true, wall: { material: 'panels', tint: '#5d8193', scale: 0.5 }, roof: { material: 'plaster', tint: '#d5e6ee', scale: 0.6 }, floor: { material: 'rubber-floor', tint: '#3d4b52', scale: 0.6 } },
+  alu: { label: 'Alu brossé', tint: '#a3acb1', metal: true, wall: { material: 'duct-sheet', tint: '#b4bcc0', scale: 1.2 }, roof: { material: 'plaster', tint: '#eef2f4', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#8f989e', scale: 0.6 } },
+  galva: { label: 'Tôle galvanisée', tint: '#a9b2b7', metal: true, wall: { material: 'duct-sheet', tint: '#cdd5da', scale: 1.2 }, roof: { material: 'plaster', tint: '#f2f5f7', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#9aa3a8', scale: 0.6 } },
+  painted: { label: 'Tôle peinte', tint: '#4f6f7f', metal: true, wall: { material: 'duct-sheet', tint: '#7fa9be', scale: 1.2 }, roof: { material: 'plaster', tint: '#d5e6ee', scale: 0.6 }, floor: { material: 'rubber-floor', tint: '#3d4b52', scale: 0.6 } },
   inox: { label: 'Inox', tint: '#d3d9dc', metal: true, wall: { material: 'brushed-metal', tint: '#d7dde0', scale: 0.4 }, roof: { material: 'plaster', tint: '#f4f7f8', scale: 0.6 }, floor: { material: 'grating', tint: '#a8b0b4', scale: 0.6 } },
   rust: { label: 'Métal rouillé', tint: '#9a6a4a', metal: true, wall: { material: 'rust', tint: '#a8724f', scale: 0.5 }, roof: { material: 'plaster', tint: '#e6b896', scale: 0.6 }, floor: { material: 'tread-plate', tint: '#7a5640', scale: 0.6 } },
   stone: { label: 'Pierre', tint: '#9a9286', metal: false, wall: { material: 'stone', tint: '#a39b8f', scale: 0.5 }, roof: { material: 'stone', tint: '#ece4d8', scale: 0.6 }, floor: { material: 'concrete', tint: '#857e74', scale: 0.6 } },
