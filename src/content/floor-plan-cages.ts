@@ -66,7 +66,8 @@ export function cageShape(stairs: Pick<Stairs, 'x' | 'z' | 'direction' | 'steps'
   // For people (lot ESC-1): a 1 m lane and human steps (17 cm for 28 cm); else the tank's.
   const human = stairs.climber === 'human';
   const w = human ? HUMAN_CAGE.lane : CAGE.lane;
-  const slope = human ? HUMAN_CAGE.slope : CAGE.slope;
+  // No steeper than stairs may be (room.ts: 60 cm a metre), whatever the storey's height.
+  const slope = human ? Math.min(HUMAN_CAGE.slope, 0.6) : CAGE.slope;
   // In its own shaft (docs/252), the walls are its room's: nothing of its own stands there but this margin.
   const t = stairs.shaft ? CAGE.margin : CAGE.wall;
   const turns = stairs.turns ?? 2;

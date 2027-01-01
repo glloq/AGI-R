@@ -8,8 +8,10 @@ import { levelPassages } from '../src/content/level-passages';
 import { floorPlanSchema, type FloorPlan } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
 import { moveOpening } from '../src/content/room-stack';
+import { setRoomCeiling, setStoreyHeight } from '../src/content/room-levels';
 import { roomBeside } from '../src/content/rooms-in-view';
 import { addCore, CORE_KINDS, coreNeeds, coreSpot, coreWays, planCores, removeCore, setCoreTop, setCoreTwoWay, type Climber, type CoreKind } from '../src/content/stair-cores';
+import { fittedStairs } from '../src/content/stairs-fit';
 import { viewTops } from '../src/rendering/room-mask';
 import { World } from '../src/runtime/world';
 
@@ -321,4 +323,71 @@ it('les cages d’avant gardent leur dessin : rien ne change sans « shaft »', 
   const flights = floorPlanEntities(old).filter(item => item.id.startsWith('plan-stairs-cage-volee-'));
   expect(flights).toHaveLength(3);
   for (const { mechanism } of flights) expect(mechanism).toEqual({ type: 'conveyor', axis: 'x', speed: expect.any(Number), acceleration: 2, on: true, approach: 1.5 });
+});
+
+describe('la hauteur change après la pose : ce qui relie les étages suit (docs/256)', () => {
+  const change = (plan: FloorPlan, make: (plan: FloorPlan) => { plan: FloorPlan } | { reason: string }) => {
+    const made = make(plan);
+    if ('reason' in made) throw new Error(made.reason);
+    return rebuiltByPlan(roomSchema.parse(floorPlanRoom(plan, 'tour', 'Tour')), made.plan).floorPlan! as FloorPlan;
+  };
+  const upAndDown = (plan: FloorPlan, climber: Climber, top: number) => {
+    const points = route(plan);
+    const world = play(plan, climber === 'human' ? 'humanoid' : 'compact', points[0]!);
+    walk(world, points);
+    expect(world.player[1]).toBeCloseTo(storeyElevation(plan, top), 2);
+    walk(world, [...points].reverse());
+    expect(world.player[1]).toBeCloseTo(0, 2);
+  };
+
+  for (const [kind, climber, side] of [['landing', 'robot', 1], ['landing', 'human', 0], ['around', 'robot', 2], ['around', 'human', 3], ['belt', 'robot', 0]] as const) {
+    it(`${kind} ${climber} : la cage s’agrandit du côté libre, R-01 monte et redescend, et elle revient à sa taille`, () => {
+      const { plan } = laid(tower(3), kind, climber, 2, SIDES[side][0]);
+      const high = change(change(plan, whole => setRoomCeiling(whole, 'salle-0', 4)), whole => setStoreyHeight(whole, 1, 3.2));
+      expect(storeyElevation(high, 2)).toBeCloseTo(storeyElevation(plan, 2) + 2, 6);
+      // Its opening stays on the same wall, one place for every storey.
+      expect(new Set(high.doors.map(door => `${door.x} ${door.z}`)).size).toBe(1);
+      upAndDown(high, climber, 2);
+      const back = change(change(high, whole => setRoomCeiling(whole, 'salle-0', 2.6)), whole => setStoreyHeight(whole, 1, undefined));
+      const shaft = (whole: FloorPlan) => whole.rooms.filter(item => item.core).map(({ x, z, width, depth }) => [x, z, width, depth]);
+      expect(shaft(back)).toEqual(shaft(plan));
+      upAndDown(back, climber, 2);
+    });
+  }
+
+  it('une pièce derrière la cage : elle fait un tour de plus dans la même place, ou le dit', () => {
+    const { plan, id } = laid(tower(2), 'belt', 'robot', 1);
+    const shaft = plan.rooms.find(item => item.core === id)!;
+    const behind = floorPlanSchema.parse({ ...plan, rooms: [...plan.rooms, { ...plan.rooms[0]!, id: 'fond', label: 'Fond', storey: 1, x: shaft.x + shaft.width, z: shaft.z, width: 3, depth: shaft.depth }] });
+    const high = change(behind, whole => setRoomCeiling(whole, 'salle-0', 4));
+    expect(high.rooms.find(item => item.core === id)).toMatchObject({ x: shaft.x, width: shaft.width, depth: shaft.depth });
+    expect(high.stairs[0]!.turns).toBe(3);
+    upAndDown(high, 'robot', 1);
+    expect(change(high, whole => setRoomCeiling(whole, 'salle-0', 2.6)).stairs).toEqual(behind.stairs);
+  });
+
+  it('grand escalier droit : sa pièce s’allonge à un bout libre', () => {
+    const { plan, id } = laid(tower(3), 'straight', 'robot', 2);
+    const before = plan.rooms.find(item => item.core === id)!;
+    const high = change(plan, whole => setRoomCeiling(whole, 'salle-0', 4));
+    const after = high.rooms.find(item => item.core === id)!;
+    expect(Math.max(after.width - before.width, after.depth - before.depth)).toBeGreaterThan(2);
+    expect(checkFloorPlan(high)).toEqual([]);
+  });
+
+  it('escalier droit dans une pièce : il recule pour arriver dans la pièce du dessus', () => {
+    const whole = floorPlanSchema.parse({ ...tower(2), stairs: [{ id: 'escalier-1', x: room.x + 1.5, z: room.z + 1.5, direction: '+x', width: 1, steps: 'human' }] });
+    const wide = floorPlanSchema.parse({ ...whole, rooms: whole.rooms.map(item => ({ ...item, width: 8 })) });
+    const high = change(wide, all => setRoomCeiling(all, 'salle-0', 3.3));
+    expect(high.stairs[0]!.x).toBeLessThan(wide.stairs[0]!.x);
+    expect(checkFloorPlan(high)).toEqual([]);
+    expect(setRoomCeiling(wide, 'salle-0', 6)).toEqual({ reason: expect.stringContaining('m de marches pour monter') as string });
+  });
+
+  it('un plan dont les escaliers tiennent revient tel quel', () => {
+    for (const kind of ['landing', 'around', 'belt', 'straight', 'lift'] as const) {
+      const { plan } = laid(tower(3), kind, 'robot', 2);
+      expect(fittedStairs(plan)).toBe(plan);
+    }
+  });
 });

@@ -8,6 +8,7 @@ import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { coreDoorProblems, settledCores } from './core-doors';
+import { fittedStairs } from './stairs-fit';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
 import { closetDoorOf, closetDoorTo, closetLinks } from './floor-plan-stair-trims';
@@ -247,7 +248,7 @@ const metres = (value: number) => String(Math.round(value * 100) / 100).replace(
  * not there, it is checked with the whole building (lot CONDUITS-15).
  */
 export function checkFloorPlan(input: FloorPlanInput, alone = false): string[] {
-  const plan = settledCores(floorPlanSchema.parse(input));
+  const plan = settledCores(fittedStairs(floorPlanSchema.parse(input)));
   // Only the upper part of a tall room is lower than that (PIECES-23): it has no floor.
   const low = plan.rooms.filter(room => !room.open && room.height !== undefined && room.height < 2 - EPS);
   return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...coreDoorProblems(plan), ...planProblems(withCoreHeights(plan), undefined, alone)];
@@ -264,12 +265,12 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
       const below = storeyPlan(plan, storey);
       const above = storeyPlan(plan, storey + 1);
       if (!roomAt(below, item.x, item.z)) return [`Escalier ${item.id} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
-      if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
+      if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}${shape.cage ? '' : ` ; il faut ${shape.run.toFixed(2).replace('.', ',')} m de marches pour monter de ${shape.rise.toFixed(2).replace('.', ',')} m : agrandissez la pièce, ou prenez une cage d’escalier`}.`];
       // A stairwell of the tank (lot ES-3) stands wholly inside a room, on both storeys.
       if (shape.cage) {
         const { rect } = shape;
         const corners = [[rect.x + 0.01, rect.z + 0.01], [rect.x + rect.width - 0.01, rect.z + 0.01], [rect.x + 0.01, rect.z + rect.depth - 0.01], [rect.x + rect.width - 0.01, rect.z + rect.depth - 0.01]] as const;
-        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`Escalier ${item.id} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut.`];
+        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`Escalier ${item.id} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut${item.core === undefined ? '' : ' ; une pièce voisine l’empêche de s’agrandir'}.`];
       }
       return [];
     });
@@ -1987,7 +1988,7 @@ function routesAfter(routes: Room['routes'], before: FloorPlan | undefined, afte
 export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const asked = floorPlanSchema.parse(input);
   // A stairwell follows its opening moved (docs/252).
-  const plan = settledCores(room.floorPlan ? withStepsOnlyAsked(floorPlanSchema.parse(room.floorPlan), asked) : asked, room.floorPlan);
+  const plan = settledCores(fittedStairs(room.floorPlan ? withStepsOnlyAsked(floorPlanSchema.parse(room.floorPlan), asked) : asked, room.floorPlan), room.floorPlan);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
