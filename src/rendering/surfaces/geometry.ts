@@ -19,6 +19,8 @@ export interface FacePatch {
    * its top edge (two floats), for the foot line and the line under the roof along the slope.
    */
   readonly edges?: number[];
+  /** Height of the foot line over the entity's own base (m): a wall of a duct laid higher than the rest of its shell (CONDUITS-28). */
+  readonly base?: number;
 }
 
 /** Outward normal and in-plane axes (u, v) of each face, in world axes. */

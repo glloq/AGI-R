@@ -13,17 +13,28 @@ type Vec3 = [number, number, number];
  * colliders (a duct's shell, PL-18), each collision box is painted instead of the whole box; those
  * an author drew (docs/208) change what stops R-01, never the look.
  */
-export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear']; readonly mesh?: Entity['mesh'] } & Pick<Entity, 'shape' | 'slope' | 'riser' | 'open'>): FacePatch[] {
+export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear']; readonly mesh?: Entity['mesh']; readonly id?: string; readonly structure?: Entity['structure'] } & Pick<Entity, 'shape' | 'slope' | 'riser' | 'open'>): FacePatch[] {
   if (entity.shear) return sheared(entity, entity.shear);
   if (entity.slope && entity.shape === 'ramp') return ramped(entity, entity.slope);
   if (entity.slope && entity.shape === 'stairs') return stepped(entity, entity.slope);
-  if (!entity.colliders || entity.mesh?.lod === 'drawn') return boxPatches(entity, [0, 0, 0]);
-  return entity.colliders.flatMap(({ min, max }) => {
+  if (!entity.colliders || entity.mesh?.lod === 'drawn') return boxPatches(ductWall(entity) ? hung(entity) : entity, [0, 0, 0]);
+  const boxes = entity.colliders;
+  const shell = ductWall(entity);
+  return boxes.flatMap(({ min, max }) => {
     const offset = [0, 1, 2].map(axis => ((min[axis]! + max[axis]!) / 2 - 0.5) * entity.size[axis]!) as Vec3;
     const size = [0, 1, 2].map(axis => (max[axis]! - min[axis]!) * entity.size[axis]!) as Vec3;
-    return boxPatches({ surface: entity.surface, size, position: entity.position.map((value, axis) => value + offset[axis]!) as Vec3 }, offset);
+    const box = { surface: entity.surface, size, position: entity.position.map((value, axis) => value + offset[axis]!) as Vec3 };
+    const patches = boxPatches(shell ? hung(box) : box, offset);
+    // A duct's shell gathers pieces laid at different heights: each has its foot line, unless it stands on another.
+    const based = shell && min[1]! > 1e-6 && !boxes.some(other => Math.abs(other.max[1]! - min[1]!) < 1e-4 && [0, 2].every(axis => Math.min(other.max[axis]!, max[axis]!) - Math.max(other.min[axis]!, min[axis]!) > 1e-4));
+    return based ? patches.map(patch => ({ ...patch, base: min[1]! * entity.size[1] })) : patches;
   });
 }
+
+/** A wall of a duct drawn by the plan, its roof and slab left out. */
+const ductWall = (entity: { readonly id?: string; readonly structure?: Entity['structure'] }) => entity.structure === 'wall' && entity.id !== undefined && /^plan-duct-.+-\d+$/.test(entity.id) && !/-roof-\d+$/.test(entity.id);
+/** Its pattern hangs from its top edge, not from the ground (CONDUITS-28): bricks run on from a flat side to a slope, whatever their heights. */
+const hung = <T extends Pick<Entity, 'size' | 'position'>>(box: T): T => ({ ...box, position: [box.position[0], -box.size[1] / 2, box.position[2]] });
 
 /**
  * A slanted box (lot CONDUITS-5, a sloping duct's walls and roof): along `axis`, its bottom rises
@@ -33,7 +44,7 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
  * shape fills the world box `size` exactly. With `bends` (CONDUITS-20), its bottom and its top are
  * broken lines: the faces along the axis are cut where they bend, each still one patch.
  */
-function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: NonNullable<Entity['shear']>): FacePatch[] {
+function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { readonly id?: string; readonly structure?: Entity['structure'] }, shear: NonNullable<Entity['shear']>): FacePatch[] {
   const axis = shear.axis === 'x' ? 0 : 2;
   const [length, half] = [entity.size[axis]!, entity.size[1] / 2];
   const [low, high] = [shear.rise, shear.top ?? shear.rise];
@@ -48,7 +59,9 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: N
   };
   const bottom = line(Math.max(0, -low) - half, low, shear.bends?.bottom);
   const top = line(half - Math.max(0, high), high, shear.bends?.top);
-  return boxPatches({ surface: entity.surface, size: [entity.size[0], tall, entity.size[2]], position: entity.position }, [0, 0, 0]).map(patch => {
+  const box = { surface: entity.surface, size: [entity.size[0], tall, entity.size[2]] as Vec3, position: entity.position };
+  const hangs = ductWall(entity);
+  return boxPatches(hangs ? hung(box) : box, [0, 0, 0]).map(patch => {
     const cap = patch.face === (axis ? 'north' : 'west') || patch.face === (axis ? 'south' : 'east');
     const flat = patch.face === 'top' || patch.face === 'bottom';
     const bends = cap ? [] : [...(patch.face === 'top' ? [] : shear.bends?.bottom ?? []), ...(patch.face === 'bottom' ? [] : shear.bends?.top ?? [])];
@@ -60,8 +73,7 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: N
       const at = place(vertex);
       const share = cuts[at < 0.5 ? cut - 1 : cut]!;
       // The texture runs on: between this corner and the one at the other end of the piece.
-      let other = vertex;
-      for (let next = 0; next < count && !cap; next++) if ([0, 1, 2].every(k => (Math.abs(patch.positions[next * 3 + k]! - patch.positions[vertex * 3 + k]!) < 1e-6) !== (k === axis))) other = next;
+      const other = cap ? vertex : twin(patch.positions, vertex, axis);
       const mix = cap ? 0 : Math.abs(share - at);
       const point = patch.positions.slice(vertex * 3, vertex * 3 + 3);
       if (!cap) point[axis] = (share - 0.5) * length;
@@ -70,7 +82,10 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: N
       const [under, over] = [bottom(along), top(along)];
       point[1] = under + (over - under) * up;
       positions.push(...point);
-      for (const k of [0, 1]) uvs.push(patch.uvs[vertex * 2 + k]! + (patch.uvs[other * 2 + k]! - patch.uvs[vertex * 2 + k]!) * mix);
+      // A duct's wall: its pattern at its true size under its top edge, as on the flat side it goes on from.
+      const above = hangs && !flat && up < 0.5 ? twin(patch.positions, vertex, 1) : vertex;
+      const drop = above === vertex ? 0 : 1 - (over - under) / tall;
+      for (const k of [0, 1]) uvs.push(patch.uvs[vertex * 2 + k]! + (patch.uvs[other * 2 + k]! - patch.uvs[vertex * 2 + k]!) * mix + (patch.uvs[above * 2 + k]! - patch.uvs[vertex * 2 + k]!) * drop);
       if (flat) {
         const run = (cuts[cut]! - cuts[cut - 1]!) * length;
         const heights = patch.face === 'top' ? top : bottom;
@@ -87,6 +102,13 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'>, shear: N
     }
     return { ...patch, positions, normals, uvs, ...(flat ? {} : { edges }) };
   });
+}
+
+/** The corner of a face that differs from `vertex` along `axis` only; itself when none. */
+function twin(positions: readonly number[], vertex: number, axis: number) {
+  let found = vertex;
+  for (let next = 0; next < positions.length / 3; next++) if ([0, 1, 2].every(k => (Math.abs(positions[next * 3 + k]! - positions[vertex * 3 + k]!) < 1e-6) !== (k === axis))) found = next;
+  return found;
 }
 
 type Sloped = Pick<Entity, 'surface' | 'size' | 'position' | 'riser' | 'open'>;

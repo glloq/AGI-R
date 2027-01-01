@@ -60,6 +60,8 @@ export const RIM_MIN_FACE = 0.5;
 export const RIM_SHARE = 0.6;
 /** Snap of the neighbour tests (m). */
 const EPS = 0.01;
+/** How far under the foot of a slanted wall the wall it goes on into may start: the slab of a duct (m). */
+const SLANT_GAP = 0.055;
 
 /**
  * Line width as a share of the full width, by distance to the eye (metres): full up to
@@ -150,7 +152,8 @@ function shearEnds(position: Entity['position'], size: Entity['size'], shear: No
   const axis = shear.axis === 'x' ? 0 : 2;
   const [low, high] = [shear.rise, shear.top ?? shear.rise];
   const base = position[1] - size[1] / 2;
-  const SLICE = 0.01;
+  // Thicker than the snap of the neighbour tests: a flat wall going on into it was never seen to (CONDUITS-28).
+  const SLICE = 0.05;
   return ([-1, 1] as const).map(end => {
     const bottom = base + Math.max(0, -low) + (end > 0 ? low : 0);
     const top = position[1] + size[1] / 2 - Math.max(0, high) + (end > 0 ? high : 0);
@@ -171,8 +174,9 @@ function shearEnds(position: Entity['position'], size: Entity['size'], shear: No
  * the line is drawn there, in the corner of the room. A free end (the side of a doorway or of an
  * opening) takes its line too (RENDU-1b); only a wall going on in the same plane takes none.
  * `shade`: the edges that take the soft shade too; an end takes it at a corner, never when free.
+ * `slanted`: the face of a sloping duct, no rectangle.
  */
-export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[], ceiling?: number, shade?: EdgeShade): number[] {
+export function rimOf(positions: readonly number[], normal: readonly number[], shell: readonly ShellBox[], ceiling?: number, shade?: EdgeShade, slanted = false): number[] {
   const count = positions.length / 3;
   const out = new Array<number>(count * 3).fill(0);
   if (Math.abs(normal[1]!) >= 0.5 || count === 0) return out;
@@ -228,12 +232,26 @@ export function rimOf(positions: readonly number[], normal: readonly number[], s
     // high as the face (a seam between two pieces), leaves it out: the piece over a doorway or
     // under a duct does not hide the side of the opening.
     // (A face cut in bands, `rimCuts`, finds the piece over a doorway as high as its band.)
-    const goesOn = (box: ShellBox) => {
-      const [near, far] = reach(box);
-      return near < -EPS && Math.abs(far) <= EPS && tall(box);
+    // A slanted face (CONDUITS-28) has its own heights at each end: the duct goes on there, a slab's
+    // thickness apart at most where it comes down on a floor.
+    const endHeights = (at: number) => {
+      let [from, to] = [Infinity, -Infinity];
+      for (let i = 0; i < count; i++) {
+        if (Math.abs(positions[i * 3 + along]! - at) > EPS) continue;
+        from = Math.min(from, positions[i * 3 + 1]!);
+        to = Math.max(to, positions[i * 3 + 1]!);
+      }
+      return [from, to] as const;
     };
-    if (!cornerStart && shell.some(box => goesOn(box) && box.min[along]! < a - EPS && box.max[along]! >= a - EPS)) start = undefined;
-    if (!cornerEnd && shell.some(box => goesOn(box) && box.max[along]! > b + EPS && box.min[along]! <= b + EPS)) end = undefined;
+    const goesOn = (box: ShellBox, at: number) => {
+      const [near, far] = reach(box);
+      if (!(near < -EPS && Math.abs(far) <= EPS)) return false;
+      if (!slanted) return tall(box);
+      const [from, to] = endHeights(at);
+      return box.min[1]! <= from + SLANT_GAP && box.max[1]! >= to - EPS;
+    };
+    if (!cornerStart && shell.some(box => goesOn(box, a) && box.min[along]! < a - EPS && box.max[along]! >= a - EPS)) start = undefined;
+    if (!cornerEnd && shell.some(box => goesOn(box, b) && box.max[along]! > b + EPS && box.min[along]! <= b + EPS)) end = undefined;
   }
   const offset = (shaded: boolean | undefined) => (shaded ? SHADE : RIM);
   for (let i = 0; i < count; i++) {
