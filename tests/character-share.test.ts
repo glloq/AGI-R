@@ -4,7 +4,7 @@ import { screens } from '../src/apps/character-editor/senses';
 import { setSound, soundAt } from '../src/apps/animation-editor/steps';
 import { addClip, newClip } from '../src/content/animation/edit';
 import { builtMoves, ownVersion } from '../src/content/built-moves';
-import { copyMood, copyMove, twins } from '../src/content/character-copy';
+import { copyCharacter, copyMood, copyMove, twins } from '../src/content/character-copy';
 import { layModes, modePassages, modesOf } from '../src/content/character-modes';
 import { layTemper, temperOf, tempersOf } from '../src/content/character-tempers';
 import { clipUses } from '../src/content/clip-uses';
@@ -18,6 +18,28 @@ const run = (w: World, seconds: number) => { for (let k = 0; k < seconds * 30; k
 const change = (room: Room, id: string, next: (entity: Entity) => Entity): Room => ({ ...room, entities: room.entities.map(entity => (entity.id === id ? next(entity) : entity)) });
 
 describe('Partager, écouter, se souvenir (docs/238 § 8)', () => {
+  it('duplique chaque personnage entier : ses humeurs, ses mouvements, ses réactions, à part du premier', () => {
+    const room = personnagesRoom(), own = (value: Room, id: string) => (value.reactions ?? []).filter(reaction => JSON.stringify(reaction).includes(`"${id}"`)).length;
+    for (const id of Object.values(CAST)) {
+      const first = entityOf(room, id), made = copyCharacter(room, id);
+      if ('refusal' in made) throw new Error(`${id} : ${made.refusal}`);
+      const next = roomSchema.parse(made.room), copy = entityOf(next, made.id), modes = modesOf(room, first), same = modesOf(next, copy);
+      expect(made.skipped, id).toEqual([]);
+      expect(same?.names, id).toEqual(modes?.names);
+      expect(own(next, made.id), id).toBe(own(room, id));
+      if (modes) {
+        expect(same!.memory).not.toBe(modes.memory);
+        expect(own(next, same!.memory)).toBe(own(room, modes.memory));
+        expect(modePassages(next, same!.memory).passages.length).toBe(modePassages(room, modes.memory).passages.length);
+      }
+      for (const key of ['moves', 'variants', 'life', 'modeTraits'] as const) expect(Object.keys(copy[key] ?? {}), `${id} ${key}`).toEqual(Object.keys(first[key] ?? {}));
+      // Nothing of the copy plays an animation of the first one.
+      for (const clip of next.animations!.clips.filter(item => item.owner === id)) expect(JSON.stringify([copy, next.reactions!.slice(room.reactions!.length)]), id).not.toContain(`"${clip.id}"`);
+      expect(entityOf(next, id)).toEqual(first);
+      run(new World(next), 1);
+    }
+  });
+
   it('copie un mouvement et une humeur vers un personnage de mêmes pièces', () => {
     const room = personnagesRoom(), boss = entityOf(room, CAST.boss);
     expect(twins(room, boss).map(({ id }) => id)).toEqual([CAST.slime]);

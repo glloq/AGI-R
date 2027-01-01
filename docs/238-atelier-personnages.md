@@ -17,17 +17,19 @@ Demande de greg (2026-12-29) : un onglet spécialisé pour les animations et les
 Refait le 2026-12-30 sur maquettes validées par greg : tous les personnages, tous leurs petits mouvements, rien du monde où ils se déplacent.
 
 - Bouton **Personnages** entre Animer et Orchestrer, ou `atelier=personnages` dans l'adresse. Niveau d'essai : `scene=personnages` (un de chaque, et un boss en trois phases).
-- **À gauche**, de haut en bas : R-01 et les personnages du niveau ; « Pas encore dans ce niveau » (un clic pose le personnage près du départ, `placeNear`) ; ses **humeurs** (les modes, § 4) ou les formes de R-01 ; puis son **comportement** (« Son caractère » : ce qu'il voit, son allure, comment il réagit à R-01, sa voix ; « Ses réactions » : le mouvement joué à chaque moment), et **tous ses mouvements** : se déplacer, regard, au repos, réactions, gestes. ▶ joue un mouvement sur place, son nom l'ouvre. Sans mention : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
-- **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Chaque carte montre **l'image du personnage** à cet instant (`step-pictures.ts` : la vue de l'atelier, une petite image à la fois, R-01 compris). **Timeline** déplie les pistes d'Animer, limitées à ses pièces, pour les réglages fins.
-- **À droite** : le mouvement choisi. Quand il est joué, **Modifier ce mouvement**, **Rythme**, **Ampleur**, la pose de l'étape pièce par pièce, **Revenir à l'original**. Repliés : l'humeur choisie, et jusqu'où vont ses pièces. Un lien mène à ses trajets et à ses déclencheurs dans Construire. Pour R-01, « Ses réglages » garde le départ, les formes, la conduite et les capacités.
+- **À gauche** : R-01 et les personnages du niveau. « + Ajouter… » en pose un près du départ (`placeNear`). « Dupliquer » refait le personnage choisi, avec ses mouvements, ses humeurs et ses réactions (`copyCharacter`). Puis ses **humeurs** (les modes, § 4) ou les formes de R-01, et **tous ses mouvements** : ▶ joue un mouvement sur place, son nom l'ouvre. Au-delà de seize mouvements, les groupes se replient et une recherche apparaît. Sans mention : celui du jeu. « modifié » : le vôtre. « ajouté » : un mouvement de plus.
+- **Au centre** : le personnage seul, sur place. Rien ne s'y déplace. Dessous, **Essayer** (R-01 approche, le touche, lui tire dessus…), puis **les étapes du mouvement** en cartes : cliquer une étape montre sa pose, « + Étape » en ajoute une là où le corps passait déjà, « Retirer » l'enlève. Chaque carte montre **l'image du personnage** à cet instant (`step-pictures.ts` : la vue de l'atelier, une petite image à la fois, R-01 compris). **Cliquer une partie du corps** ouvre ses curseurs à droite et ferme les autres (`animation-editor/body-regions.ts`). **Timeline** déplie les pistes d'Animer, limitées à ses pièces, pour les réglages fins.
+- **À droite**, des onglets : **Mouvement** (Modifier ce mouvement, Rythme, Ampleur, la pose pièce par pièce, Revenir à l'original), **Caractère** (avec « Regard et repos »), **Réactions** (seulement les moments réglés ; « + Ajouter » pour un autre), **Combat** (tirs, points faibles et fin ; tout le tir d'un slime s'y règle). Pour R-01 : Mouvement et **Réglages** (formes, conduite, capacités). Son départ, ses stations de recharge, sa batterie et ses chutes sont dans Construire, avec un lien.
+- **La forme compacte de R-01 n'a pas de mouvements ici** : le joueur y voit toujours par ses yeux (greg, 2027-01-01). Ses réglages restent, et un niveau qui en avait déjà les garde.
+- **Tablette et téléphone** : sous 900 px, les personnages en une ligne, la vue, les essais et les étapes, puis les mouvements. Le volet de droite reste à côté de la vue sur une tablette, et passe dessous sur un téléphone.
 
 ### Comportement
 
 `src/apps/character-editor/behaviour.ts` reprend les mêmes réglages que l'inspecteur de Construire, sans ce qui place le personnage dans le niveau (patrouille, trajet, caisse portée, portes ouvertes).
 
-| Personnage | Son caractère | Ses réactions |
+| Personnage | Caractère | Réactions |
 | --- | --- | --- |
-| Slime, boss | curieux ou chasseur, vue, vitesse, sauts, canons, endormi au début | voit R-01, le perd de vue, le touche… |
+| Slime, boss | curieux ou chasseur, vue, vitesse, sauts, endormi au début (ses canons : Combat) | voit R-01, le perd de vue, le touche… |
 | Robot chien | réagit ou non, distance, le suit de la tête, l'attend, vitesse | approche, départ, arrêt sur son trajet |
 | CLERK | distance d'accueil, attend E, texte du refus, code, referme | chaque moment du contrôle |
 | Z-PET | distance, bavard ou non, hauteur, débit et grain de la voix | réveil, contact, départ… |
@@ -78,13 +80,13 @@ Un personnage peut avoir de deux à douze modes : calme puis en colère, plié p
 - **R-01** garde ses trois formes et leurs réglages. La barre range ses animations par forme.
 - **Mouvements de R-01** (`src/apps/character-editor/robot-moves.ts`) : ses 25 réactions et petits tics d'attente (« Oui », « Surprise », « Soupire »…) et ses gestes se listent et s'ouvrent comme les mouvements des autres. « Modifier ce mouvement » écrit un geste du niveau à partir de la pose du jeu, en dix étapes au plus ; `settings.robotMoods` dit quel geste remplace quelle réaction. La version de l'auteur garde la priorité et le moment de l'original, avec sa durée et ses sons. Elle ne tourne pas d'elle-même vers ce qui l'a provoquée. Durée, ampleur, étapes en cartes, pose par partie du corps. « Réglages fins » ouvre le volet « Gestes » d'Animer (courbes, sons, « Viser », « Poser »). Un geste ajouté se joue à la place d'une réaction, ou par une réaction d'Orchestrer. Un niveau a au plus 32 gestes. L'humanoïde a ses propres versions ([245](245-humanoide-anime.md)).
 - **Conduite de R-01** (`settings.robotDrive`, `src/content/robot-drive.ts`) : vitesse, rotation, accélération, freinage, boost, saut, perte en montée, adhérence, dérapage au boost et force de poussée, pour toutes ses formes ou une seule. Le niveau garde des parts de la conduite habituelle ; l'écran montre ce qu'elles donnent (m/s, °/s, cm). Quatre conduites toutes prêtes : prudente, vive, lourde, sportive. Une animation qui conduit R-01 garde la conduite habituelle, pour laquelle elle a été écrite. L'aide au saut de Construire compte avec la forme de départ.
-- Copier un personnage ne copie pas ses modes : ses réactions parlent de l'original.
+- Copier un personnage dans Construire ne copie pas ses modes ; « Dupliquer », ici, les copie, avec les réactions qui parlent de lui. « Il garde son humeur au niveau suivant » reste à l'original.
 
 ## 5. Essayer dans Complexe
 
 Le robot chien de l'accueil a deux modes, **Content** et **Vexé**. Quand R-01 approche, il donne la patte. Quand R-01 s'en va, il se vexe : il boude, tourne à peine la tête, et si R-01 revient trop vite, il refuse au lieu de donner la patte. Douze secondes plus tard, il pardonne.
 
-Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester », X pour tirer. Dans un niveau vide : « Pas encore dans ce niveau », Slime, « Toutes prêtes… », « Boss en trois phases ».
+Un boss déjà posé : niveau **Personnages** (`scene=personnages`), « Tester », X pour tirer. Dans un niveau vide : « + Ajouter… », Slime, « Toutes prêtes… », « Boss en trois phases ».
 
 ## 6. Règles
 

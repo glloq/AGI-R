@@ -1,11 +1,15 @@
 /* Atelier « Personnages » (docs/238): its list and its sheet take the place of the side panels' own content; the view stays. */
 .studio-shell[data-characters] .studio-left > :not(.char-left),
-.studio-shell[data-characters] .studio-right > :not(.char-right, .anim-inspector) { display: none !important; }
+.studio-shell[data-characters] .studio-right > :not(.char-right, .char-tabs, .anim-inspector) { display: none !important; }
 /* « Animer », lent, hides what is not its own on the right. */
 .studio-shell[data-characters][data-animate] .studio-right > .char-right:not([hidden]) { display: grid; }
 .studio-shell[data-characters] .editor-tools,
 .studio-shell[data-characters] .editor-topbar { display: none !important; }
 .char-left:not([hidden]), .char-right:not([hidden]) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; align-content: start; }
+/* Its sheets, side by side; in sight while the one shown scrolls under them. */
+.studio-shell[data-characters] .studio-right > .char-tabs:not([hidden]) { position: sticky; top: -8px; z-index: 4; display: flex; gap: 3px; margin: -8px -10px 8px; padding: 8px 10px 6px; border-bottom: 1px solid #3d535e; background: #17242c; }
+.char-tabs button { flex: 1 1 auto; min-width: 0; padding: 6px 4px; font-size: .84rem; }
+.char-tabs button[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
 .char-left h3 { margin: 8px 0 2px; font-size: .78rem; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .char-right > section { border-top: 1px solid #3d535e; padding-top: 8px; }
 .char-right h3 { margin: 0 0 6px; font-size: .95rem; }
@@ -33,12 +37,20 @@
 .char-list h3 { margin: 4px 0 0; }
 .char-cast { display: flex; flex-wrap: wrap; gap: 4px; }
 .char-who { padding: 4px 9px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: .88rem; }
-.char-others .char-who { border-style: dashed; background: transparent; color: var(--muted); }
+.char-others .char-who, .char-add { border-style: dashed; background: transparent; color: var(--muted); }
 .char-who[aria-pressed="true"], .char-row[aria-pressed="true"] { background: #d7a464; border-color: #d7a464; color: #132129; }
 .char-moves { display: grid; gap: 3px; border-top: 1px solid #3d535e; }
 .char-moves select { padding: 5px 8px; font-size: .88rem; min-width: 0; width: 100%; }
 /* A movement: ▶ tries it, its name opens it. */
 .char-line { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 3px; }
+/* A long list: one head by group, its movements under it. */
+.char-group-head { display: flex; gap: 4px; margin-top: 3px; }
+.char-group { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 6px; padding: 5px 9px; background: #1b2b35; text-align: left; font-size: .88rem; font-weight: 600; }
+.char-group::before { content: '▸'; color: var(--muted); }
+.char-group[aria-expanded="true"]::before { content: '▾'; }
+.char-group small { margin-left: auto; color: var(--muted); font-weight: 400; }
+.char-group-head > :not(.char-group) { padding: 0 10px; }
+.char-group-lines:not([hidden]) { display: grid; gap: 3px; }
 .char-see { padding: 0; font-size: .75rem; }
 .char-row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; padding: 4px 9px; text-align: left; font-size: .9rem; }
 .char-row strong { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -68,26 +80,29 @@
 .studio-shell[data-characters] .char-left .char-check input { width: auto; margin: 0 4px 0 0; }
 .studio-shell[data-characters] .char-right .link-button { min-height: 0; padding: 2px 0; border: 0; background: none; color: var(--accent); font-size: .86rem; text-align: left; text-decoration: underline; }
 .char-more { margin-top: 10px !important; }
-.anim-dock[data-anim-visit="npc"] .anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Une étape, puis les curseurs de droite.'; }
+.anim-dock[data-anim-visit="npc"] .anim-message:empty::before { content: 'Espace : lire ou mettre en pause. Une étape, puis les curseurs de droite : touchez une partie du corps pour ouvrir les siens.'; }
 /* « Comportement »: the sections of « Construire », one under the other. */
 .char-behaviour { display: grid; gap: 10px; }
 .char-behaviour h2 { margin: 0; }
 .char-behaviour > section { border-top: 1px solid #3d535e; padding-top: 8px; margin: 0; }
-.char-behaviour .char-shared { color: var(--muted); font-size: .78rem; text-transform: uppercase; }
+.char-behaviour .char-fold > section, .char-life > section { border: 0; padding: 0; margin: 0 0 8px; }
+.char-left .char-modes [data-character-mode-ready] { width: auto; flex: 1; }
 .studio-shell[data-characters] .char-behaviour label.checkbox { display: flex; align-items: center; gap: 6px; }
 /* R-01 (docs/238 § 4): the steps of its gesture alone; the pane « Gestes » behind « Réglages fins ». */
 .anim-dock[data-anim-gesture]:not([data-anim-gesture=""]) .anim-bar,
 .anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="none"]) .anim-body { display: none !important; }
 .anim-dock[data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-gesture="none"] .anim-message::before { content: 'Choisissez un mouvement à gauche : ▶ le montre, son nom l’ouvre.'; }
-.anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="fine"]) .anim-message:empty::before { content: 'Espace : voir le geste. Une étape, puis les curseurs de droite.'; }
+.anim-dock:is([data-anim-gesture="steps"], [data-anim-gesture="fine"]) .anim-message:empty::before { content: 'Espace : voir le geste. Une étape, puis les curseurs de droite : touchez une partie du corps pour ouvrir les siens.'; }
 .studio-shell[data-characters="body"] .studio-right > .anim-inspector { display: none !important; }
 .anim-steps-head [data-anim-steps-fine] { margin-left: auto; }
 .char-pose .char-fold { display: grid; gap: 6px; }
 .char-pose .char-fold > .hint { margin: 0 0 4px; }
 .char-right .char-pose .char-figure { grid-template-columns: 88px minmax(0, 1fr) 52px; line-height: 1.15; margin: 5px 0; }
-/* « Essayer »: the buttons of the list, then what happened, line by line. */
-.char-trials { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 4px; }
-.char-trials button { padding: 4px 9px; font-size: .85rem; border-color: #4f8f86; }
+/* « Essayer »: the buttons under the view, then what happened, line by line. */
+.char-trials { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 6px 10px; }
+.char-trials strong { margin-right: 4px; color: var(--muted); }
+.char-trials [data-character-follow] { margin-left: auto; border-style: dashed; }
+.char-trials button { padding: 4px 7px; font-size: .85rem; border-color: #4f8f86; }
 .char-trials button[aria-pressed="true"] { background: #2d6b62; }
 .char-right .char-trial { display: grid; gap: 7px; border-top: 0; padding-top: 0; }
 .char-trial h2, .char-trial h3, .char-trial p { margin: 0; }
@@ -100,6 +115,7 @@
 .char-life h3, .char-life .char-sub { margin: 4px 0 0; }
 .char-ticks { display: grid; grid-template-columns: 1fr 1fr; gap: 2px 8px; }
 .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message:empty::before, .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message::before { content: '« Modifier ce mouvement », à droite, ouvre ses étapes ici.'; }
+.studio-shell[data-characters-tab] .anim-dock[data-anim-visit="npc"][data-anim-gesture="none"] .anim-message:empty::before { content: 'Un essai se joue ici, sans lancer le niveau.'; }
 /* « Schéma de ses humeurs ». */
 .char-map { display: grid; gap: 8px; }
 .char-map h2, .char-map .hint { margin: 0; }
@@ -137,3 +153,39 @@
 .senses-key .key-hearing::before { background: #d7a464; }
 .char-cost { display: grid; gap: 4px; }
 .char-cost p { display: flex; justify-content: space-between; gap: 10px; margin: 0; font-size: .86rem; }
+/* A part of the body touched while no step is open: what to do, in place of the advice. */
+.anim-dock[data-anim-visit] .anim-message[data-said]::before { content: none !important; }
+/* A tablet held upright, a phone: the characters on one line, the view that stays in sight, what one tries, the movements, the sheet. */
+@media (max-width: 900px) {
+  .studio-shell[data-characters][data-animate] .studio-body { grid-template-rows: none; row-gap: 8px; }
+  .studio-shell[data-characters] .studio-body > [data-panel="left"], .studio-shell[data-characters] .char-left:not([hidden]) { display: contents; }
+  .studio-shell[data-characters] .char-left > h2 { display: none; }
+  .studio-shell[data-characters] .char-list { order: 1; grid-column: 1 / -1; max-height: none; overflow: visible; }
+  .studio-shell[data-characters] .char-left > :is([data-character-search], [data-character-said]) { order: 1; grid-column: 1 / -1; margin: 0; }
+  .char-list > .char-cast:first-child { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .char-list .char-who { flex: none; }
+  .studio-shell[data-characters] .studio-body > .studio-center { order: 2; position: sticky; top: 0; z-index: 6; }
+  .studio-shell[data-characters][data-animate] .studio-center .stage { height: 38vh; min-height: 220px; }
+  .studio-shell[data-characters] .studio-body > .anim-dock { order: 3; height: auto; margin: 0; }
+  .studio-shell[data-characters] .char-moves { order: 4; align-content: start; border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+  .studio-shell[data-characters][data-animate] .studio-body > [data-panel="right"] { order: 5; height: auto !important; max-height: none; min-width: 0; }
+  .studio-shell[data-characters] .studio-edge { display: none; }
+  .studio-shell[data-characters] :is(.char-list, .char-moves, .char-tabs, .char-trials) :is(button, select), .studio-shell[data-characters] .studio-right :is(button, select):not(.link-button) { min-height: 42px; }
+  .char-moves :is(.char-row, .char-group) { align-items: center; }
+  .char-moves [data-character-move-search] { min-height: 42px; }
+  .char-trials { flex-wrap: nowrap; overflow-x: auto; }
+  .char-trials button { flex: none; }
+}
+/* On a phone the list of movements keeps to itself: the sheet is never far under it. */
+@media (max-width: 639px) {
+  .studio-shell[data-characters] .char-moves { max-height: 46vh; overflow: auto; }
+  .studio-shell[data-characters] .editor-camera { display: none; }
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  .studio-shell[data-characters][data-animate] .studio-body { grid-template-columns: minmax(0, 1fr) 320px; grid-template-rows: auto auto auto 1fr; align-items: start; }
+  .studio-shell[data-characters] .studio-body > :is(.studio-center, .anim-dock) { grid-column: 1 !important; }
+  .studio-shell[data-characters] .studio-body > .studio-center { grid-row: 2 !important; }
+  .studio-shell[data-characters] .studio-body > .anim-dock { grid-row: 3 !important; }
+  .studio-shell[data-characters] .char-moves { grid-column: 1; grid-row: 4; }
+  .studio-shell[data-characters] .studio-body > [data-panel="right"] { grid-column: 2 !important; grid-row: 2 / span 3 !important; }
+}

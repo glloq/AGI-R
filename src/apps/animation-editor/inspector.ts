@@ -61,7 +61,7 @@ const row = (...children: (Node | string)[]) => el('div', { className: 'anim-row
  * of properties), then the settings of the open clip, of the active track and of the selected
  * item. Nothing is written for one property or one behaviour: fields come from their definitions.
  */
-export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
+export function mountInspector(root: HTMLElement, bench: Workbench): Panel & { body(group: string): boolean } {
   /** The one component shown on the curves of a track (undefined: all). */
   let curveSolo: { track: string; component: number } | undefined;
   /** « Étirer le contenu » when the duration changes. */
@@ -717,6 +717,13 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   }
 
   return {
+    /** « Personnages »: the sliders of one part of the body alone, in sight; false: there are none to move now. */
+    body(group) {
+      if (!root.querySelector('[data-anim-joint]:enabled') || ![...root.querySelectorAll<HTMLElement>('[data-anim-joint-fold]')].some(fold => fold.dataset.animJointFold === group)) return false;
+      for (const fold of root.querySelectorAll<HTMLDetailsElement>('[data-anim-joint-fold]')) { const name = fold.dataset.animJointFold!; bodyFolds.set(name, name === group); fold.open = name === group; }
+      root.querySelector(`[data-anim-joint-fold="${CSS.escape(group)}"]`)!.scrollIntoView({ block: 'nearest' });
+      return true;
+    },
     render() {
       keepFocus(root, () => {
         root.replaceChildren();

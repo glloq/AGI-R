@@ -1,10 +1,12 @@
 import { retargetClip, updateClip } from './animation/edit';
-import { setOwnMove } from './built-moves';
-import { characterOf, movesCharacter } from './characters';
+import { placeNear, setOwnMove } from './built-moves';
+import { characterOf, movesCharacter, ownClips } from './characters';
 import { addMode, modePassages, modePlay, modesOf, renameMode, setModePlay, setPassage, withTraits } from './character-modes';
+import { copiedLogic, withCopiedLogic } from './logic-copy';
 import { puppetOf } from './puppets';
 import { objectTriggers } from './reaction-words';
 import type { Entity, Room } from './room';
+import { duplicateMontage } from './wiring-copy';
 
 /*
  * « Copier vers… » (docs/238 § 8): a movement or a mood given to another character of the level whose body has the
@@ -90,4 +92,53 @@ function passagesFor(room: Room, from: string, to: string, mode: string): Room {
     if (!same) next = setPassage(next, to, { from: left, to: come, when: own });
   }
   return next;
+}
+
+/** The names of animations kept in the settings of a character: each becomes that of its copy; one left out is taken away. */
+function withClips(entity: Entity, clips: ReadonlyMap<string, string>, known: ReadonlySet<string>): Partial<Entity> {
+  // A movement of its body (« wave ») is no animation of the level: it stays.
+  const of = (id: string) => clips.get(id) ?? (known.has(id) ? undefined : id);
+  const table = (moves: Readonly<Record<string, string>> | undefined) => moves && Object.fromEntries(Object.entries(moves).flatMap(([move, clip]) => { const own = of(clip); return own ? [[move, own]] : []; }));
+  const list = (ids: readonly string[] | undefined) => ids?.flatMap(id => of(id) ?? []);
+  const life = <T extends { readonly plays?: readonly string[] | undefined } | undefined>(value: T) => value && { ...value, ...(value.plays ? { plays: list(value.plays) } : {}) };
+  const { moves, variants, modeTraits, route } = structuredClone(entity);
+  return {
+    ...(moves ? { moves: table(moves)! } : {}),
+    ...(variants ? { variants: Object.fromEntries(Object.entries(variants).flatMap(([move, ids]) => { const own = list(ids)!; return own.length ? [[move, own]] : []; })) } : {}),
+    ...(entity.life ? { life: life(structuredClone(entity.life))! } : {}),
+    ...(modeTraits ? { modeTraits: Object.fromEntries(Object.entries(modeTraits).map(([mode, traits]) => [mode, { ...traits, ...(traits.moves ? { moves: table(traits.moves) } : {}), ...(traits.life ? { life: life(traits.life) } : {}) }])) } : {}),
+    ...(route ? { route: { ...route, ...(route.move ? { move: of(route.move) } : {}), ...(route.play ? { play: of(route.play) } : {}), ...(route.legs ? { legs: route.legs.map(leg => (leg.play ? { ...leg, play: of(leg.play) } : leg)) } : {}) } } : {}),
+  } as Partial<Entity>;
+}
+const bare = <T>(value: T): T => (Array.isArray(value) ? value.map(bare) as T : value && typeof value === 'object' ? Object.fromEntries(Object.entries(value).flatMap(([key, item]) => (item === undefined ? [] : [[key, bare(item)]]))) as T : value);
+
+/**
+ * « Dupliquer » (docs/238 § 2): the whole character beside the first one, with its own copies of its moods, its movements and its
+ * reactions. What leads to a mood from elsewhere (a button, a door) leads the copy to it too; a reaction that commands
+ * another object is left to the first one, and named.
+ */
+export function copyCharacter(room: Room, id: string): { readonly room: Room; readonly id: string; readonly skipped: readonly string[] } | { readonly refusal: string } {
+  const source = entityIn(room, id), made = source && duplicateMontage(room, [id]);
+  if (!source || !made) return { refusal: 'Ce personnage n’est plus dans le niveau.' };
+  if ('refusal' in made) return made;
+  const to = made.ids.get(id)!, floor = source.position[1] - source.size[1] / 2;
+  const at = placeNear({ ...room, spawn: [source.position[0], floor, source.position[2]] }, { ...source, position: [0, source.size[1] / 2, 0] });
+  if (!at) return { refusal: `Pas de place libre à côté de ${nameOf(source)} : faites-en dans Construire.` };
+  const first = entityIn(made.room, to)!, copied = new Set(made.ids.values()), by = at.map((value, axis) => value - first.position[axis]!);
+  const base = nameOf(source).replace(/ \d+$/, ''), labels = new Set(room.entities.map(({ label }) => label.split(' (')[0]!));
+  let serial = 2;
+  while (labels.has(`${base} ${serial}`)) serial++;
+  let next: Room = { ...made.room, entities: made.room.entities.map(item => (copied.has(item.id) ? { ...item, ...(item.id === to ? { label: `${base} ${serial}` } : {}), position: item.position.map((value, axis) => Math.round((value + by[axis]!) * 1000) / 1000) as unknown as Entity['position'] } : item)) };
+  const clips = new Map<string, string>();
+  for (const clip of ownClips(room, id)) {
+    // It moves something else too: the copy would move it as well.
+    if (clip.tracks.some(track => 'targets' in track && track.targets.some(target => target !== id))) continue;
+    const own = clipFor(next, id, entityIn(next, to)!, clip.id, clip.mode);
+    if (own) { next = own.room; clips.set(clip.id, own.clip); }
+  }
+  const logic = copiedLogic(room, next, made.ids, { clips, memories: source.modes ? [source.modes] : [] });
+  const memory = source.modes && logic.memoryIds.get(source.modes);
+  next = withCopiedLogic(next, { ...logic, links: [], memories: logic.memories.map(item => { if (item.id !== memory) return item; const { carry: _carry, ...own } = item; void _carry; return own; }) });
+  const { modeTraits, ...settings } = withClips(source, clips, new Set((room.animations?.clips ?? []).map(clip => clip.id)));
+  return { id: to, skipped: logic.skipped, room: { ...next, entities: next.entities.map(item => (item.id === to ? bare({ ...item, ...settings, ...(memory ? { modes: memory, modeTraits } : {}) }) : item)) } };
 }

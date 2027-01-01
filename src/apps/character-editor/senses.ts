@@ -54,6 +54,8 @@ export function sensesSection(entity: Entity, room: Room, host: Pick<LifeHost, '
     shape('circle', { class: 'senses-body', r: body }), ...(entity.slime ? [] : [shape('path', { class: 'senses-front', d: `M ${-body * 0.5} ${body * 0.55} L 0 ${body * 1.5} L ${body * 0.5} ${body * 0.55} Z`, transform: `rotate(${degrees})` })]));
   const key = el('p', { className: 'senses-key' }, el('span', { className: 'key-sight' }, `voit à ${metres(sight)}`), ...(hears === undefined ? [] : [el('span', { className: 'key-hearing' }, `entend à ${metres(hears)}`)]), el('span', { className: 'key-solid' }, 'ce qui cache R-01'));
   box.append(drawing, key);
+  // Its sight is set here alone; that of the others is beside what they do with R-01.
+  if (entity.slime) box.append(host.figure('Voit à', 'sight', [1, 15, 0.5], entity.slime.sight ?? SLIME_FOLLOW_DEFAULTS.detectionRange, metres, value => host.update(entity.id, item => ({ ...item, slime: { ...item.slime!, sight: value } }))));
   if (canHear(entity)) box.append(host.figure('Entend à', 'hears', [0, 15, 0.5], entity.hears ?? 0, value => (value < 1 ? 'rien' : metres(value)), value => host.update(entity.id, item => {
     const { hears: _old, ...rest } = item;
     void _old;

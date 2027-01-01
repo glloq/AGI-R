@@ -12,15 +12,18 @@ const TEMPERS: Record<Slime['temper'], { label: string; title: string }> = {
 };
 const metres = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} m`;
 
-/** « Slime » (SLIME-1, docs/147): how it behaves, how far it sees, how fast it goes; `patrols`: where it walks too. */
-export function slimeSection(entity: Entity, update: Update, patrols = true): HTMLElement {
+/**
+ * « Slime » (SLIME-1, docs/147): how it behaves, how far it sees, how fast it goes, where it walks. « Personnages » shows it
+ * in two sheets, `nature` and `fight`, its sight beside what it hears and its patrol in « Construire ».
+ */
+export function slimeSection(entity: Entity, update: Update, part: 'all' | 'nature' | 'fight' = 'all'): HTMLElement {
   const slime = entity.slime!;
-  const section = el('section', { className: 'form-settings platform-settings' }, el('h3', {}, 'Slime'));
+  const section = el('section', { className: 'form-settings platform-settings' }, ...(part === 'all' ? [el('h3', {}, 'Slime')] : []));
   section.dataset.slimeSettings = slime.temper;
   const write = (change: Partial<Slime>, live = false) => {
     let next: Entity | undefined;
     update(entity.id, item => (next = { ...item, slime: Object.fromEntries(Object.entries({ ...item.slime!, ...change }).filter(([, value]) => value !== undefined)) as Slime }), live);
-    if (!live && next) section.replaceWith(slimeSection(next, update, patrols));
+    if (!live && next) section.replaceWith(slimeSection(next, update, part));
   };
   /** A row of buttons, one pressed. */
   const choices = (name: string, key: string, now: string, options: readonly (readonly [string, string, string, () => void])[]) => {
@@ -34,7 +37,8 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
     row.setAttribute('aria-label', name);
     return row;
   };
-  section.append(choices('Comportement', 'slimeTemper', slime.temper, (Object.keys(TEMPERS) as Slime['temper'][]).map(temper => [temper, TEMPERS[temper].label, TEMPERS[temper].title, () => write({ temper })])),
+  const fight = part !== 'nature', nature = part !== 'fight';
+  if (nature) section.append(choices('Comportement', 'slimeTemper', slime.temper, (Object.keys(TEMPERS) as Slime['temper'][]).map(temper => [temper, TEMPERS[temper].label, TEMPERS[temper].title, () => write({ temper })])),
     el('p', { className: 'hint' }, `${TEMPERS[slime.temper].title}. Ce qui se passe alors se règle dans Orchestrer : « voit », « perd de vue », « touche R-01 », « est rentré chez lui ».`));
   const slider = (label: string, key: 'sight' | 'speed' | 'damage' | 'grab', value: number, min: number, max: number, step: number, words: (value: number) => string) => {
     const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
@@ -45,16 +49,16 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
     range.onchange = () => write({ [key]: range.valueAsNumber });
     section.append(el('label', { className: 'settings-slider form-param' }, label, range, output));
   };
-  slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, metres);
-  slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, value => `${metres(value)}/s`);
+  if (part === 'all') slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, metres);
+  if (nature) slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, value => `${metres(value)}/s`);
   // The battery is R-01's life bar (greg, 2026-12-31).
-  if (slime.temper === 'hunter') {
+  if (fight && slime.temper === 'hunter') {
     slider('Batterie perdue à chaque contact', 'grab', touchDamage(slime), 0, 50, 1, value => `${value} %`);
     section.append(el('p', { className: 'hint' }, 'Après un contact, il recule et laisse R-01 une seconde. Batterie vide, la partie est perdue.'));
   }
 
   // SLIME-3: the jumps it makes by itself.
-  section.append(el('h3', {}, 'Saut'), choices('Saut', 'slimeJump', slime.jump ?? 'none', [
+  if (nature) section.append(el('h3', {}, 'Saut'), choices('Saut', 'slimeJump', slime.jump ?? 'none', [
     ['none', 'Aucun', 'Contourne ce qui lui barre la route, sans sauter', () => write({ jump: undefined })],
     ['low', 'Petit', 'Saute de 17 cm, de temps en temps et par-dessus un petit obstacle', () => write({ jump: 'low' })],
     ['high', 'Grand', 'Saute de 85 cm, de temps en temps et par-dessus une caisse', () => write({ jump: 'high' })],
@@ -62,23 +66,23 @@ export function slimeSection(entity: Entity, update: Update, patrols = true): HT
   ]));
 
   // SLIME-4: its cannons, and what a hit does.
-  section.append(el('h3', {}, 'Canons laser'), choices('Canons laser', 'slimeLaser', slime.laser ?? 'none', [
+  if (fight) section.append(el('h3', {}, 'Canons laser'), choices('Canons laser', 'slimeLaser', slime.laser ?? 'none', [
     ['none', 'Aucun', 'Ses flancs restent fermés', () => write({ laser: undefined, damage: undefined })],
     ['stun', 'Sonne R-01', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE.stun} % de batterie`, () => write({ laser: 'stun', damage: undefined })],
     ['deadly', 'Ultra hard core', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE.deadly} % de batterie`, () => write({ laser: 'deadly', damage: undefined })],
   ]));
-  if (slime.laser) {
+  if (fight && slime.laser) {
     slider('Batterie perdue par tir reçu', 'damage', laserDamage(slime), 0, 100, 5, value => `${value} %`);
     section.append(el('p', { className: 'hint' }, 'Batterie vide, la partie est perdue ; la capsule la recharge. Dans un niveau sans batterie (R-01 › Batterie), un tir sonne seulement.'));
   }
-  if (slime.laser) section.append(el('p', { className: 'hint' }, `Il s’arrête et vise ${String(slime.aim ?? 1.2).replace('.', ',')} s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.`));
+  if (part === 'all' && slime.laser) section.append(el('p', { className: 'hint' }, `Il s’arrête et vise ${String(slime.aim ?? 1.2).replace('.', ',')} s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.`));
 
   // SLIME-2: asleep until a reaction wakes it, and where it walks while it does not see R-01.
-  section.append(el('h3', {}, 'Au début'), choices('Au début', 'slimeStart', slime.asleep ? 'asleep' : 'awake', [
+  if (nature) section.append(el('h3', {}, 'Au début'), choices('Au début', 'slimeStart', slime.asleep ? 'asleep' : 'awake', [
     ['awake', 'Éveillé', 'Guette R-01 dès le début', () => write({ asleep: undefined })],
     ['asleep', 'Endormi', 'Ne bouge pas tant qu’une réaction d’Orchestrer ne le réveille pas', () => write({ asleep: true })],
   ]));
-  if (!patrols) return section;
+  if (part !== 'all') return section;
   const patrol = slime.patrol;
   const points = patrol?.points ?? [[2, 0]];
   section.append(el('h3', {}, 'Patrouille'), choices('Patrouille', 'slimePatrol', patrol ? (patrol.closed ? 'closed' : 'back') : 'none', [

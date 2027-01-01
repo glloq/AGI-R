@@ -37,6 +37,14 @@ export interface CopiedLogic {
   readonly groups: readonly ObjectGroup[];
   /** Reactions that also concern something left out (another object, an animation): not copied. */
   readonly skipped: readonly string[];
+  /** The copy of each memory, by its own id. */
+  readonly memoryIds: ReadonlyMap<string, string>;
+}
+
+/** PERS (docs/238 § 2): what belongs to one character besides the objects: the copies of its animations, the memory of its moods. */
+export interface OwnLogic {
+  readonly clips: ReadonlyMap<string, string>;
+  readonly memories: readonly string[];
 }
 
 /**
@@ -45,8 +53,10 @@ export interface CopiedLogic {
  *   kept (the copy obeys the same button), except those the plan makes itself; one that goes out is not.
  * - A reaction follows when every object it names was copied and it plays no animation.
  * - A memory only those reactions use gets a copy too: two puzzles do not count together.
+ * With `own`, a whole character is copied: what plays its animations or changes its mood follows too, and obeys
+ * the same button or door as the first one; what commands another object does not.
  */
-export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<string, string>): CopiedLogic {
+export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<string, string>, own?: OwnLogic): CopiedLogic {
   const present = new Set(room.entities.map(entity => entity.id));
   const links = source.links.flatMap(link => {
     const to = ids.get(link.to);
@@ -57,22 +67,25 @@ export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<st
   const chosen: Reaction[] = [];
   const skipped: string[] = [];
   for (const reaction of source.reactions ?? []) {
-    const names = new Set<string>();
-    let clip = false;
+    const names = new Set<string>(), commanded = new Set<string>();
+    let clip = false, mine = false;
     eachName({ when: reaction.when, if: reaction.if, do: reaction.do, params: reaction.params }, (key, text) => {
-      if (key === 'clip' || key === 'camera') clip = true;
+      if (key === 'clip' && own?.clips.has(text)) mine = true;
+      else if (key === 'clip' || key === 'camera') clip = true;
+      if (key === 'memory' && own?.memories.includes(text)) mine = true;
       if (OBJECT_KEYS.has(key) || key === 'action') { if (objects.has(text)) names.add(text); }
     });
-    if (![...names].some(id => ids.has(id))) continue;
-    if (clip || [...names].some(id => !ids.has(id))) skipped.push(reaction.label);
+    if (own) eachName({ do: reaction.do, params: reaction.params }, (key, text) => { if ((OBJECT_KEYS.has(key) || key === 'action') && objects.has(text)) commanded.add(text); });
+    if (!mine && ![...names].some(id => ids.has(id))) continue;
+    if (clip || [...(own ? commanded : names)].some(id => !ids.has(id))) skipped.push(reaction.label);
     else chosen.push(reaction);
   }
-  const none = { links, reactions: [], memories: [], groups: [], skipped: [...skipped, ...chosen.map(item => item.label)] };
+  const none = { links, reactions: [], memories: [], groups: [], skipped: [...skipped, ...chosen.map(item => item.label)], memoryIds: new Map<string, string>() };
   const before = room.reactions ?? [];
   const known = room.memories ?? [];
   if (before.length + chosen.length > REACTION_LIMITS.reactions) return none;
 
-  const used = new Set(chosen.flatMap(reaction => [...reactionMemories(reaction)]));
+  const used = new Set([...chosen.flatMap(reaction => [...reactionMemories(reaction)]), ...own?.memories ?? []]);
   const kept = new Set([
     ...(source.reactions ?? []).filter(reaction => !chosen.includes(reaction)).flatMap(reaction => [...reactionMemories(reaction)]),
     ...(room.objectives?.steps ?? []).map(step => step.signal),
@@ -81,7 +94,7 @@ export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<st
   const fresh = (base: string) => { const id = freshId(base, taken); taken.add(id); return id; };
   const memoryLabels = new Set(known.map(item => item.label));
   const memoryIds = new Map<string, string>();
-  const memories = (source.memories ?? []).filter(memory => used.has(memory.id) && (!kept.has(memory.id) || !known.some(item => item.id === memory.id))).map(memory => {
+  const memories = (source.memories ?? []).filter(memory => used.has(memory.id) && (own?.memories.includes(memory.id) || !kept.has(memory.id) || !known.some(item => item.id === memory.id))).map(memory => {
     const label = freshLabel(memoryLabels, memory.label);
     memoryLabels.add(label);
     memoryIds.set(memory.id, fresh(memory.id));
@@ -102,7 +115,7 @@ export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<st
   const labels = new Set(before.map(item => item.label));
   const groups = new Set(before.flatMap(item => item.group ?? []));
   const groupNames = new Map<string, string>();
-  const swap = (key: string, text: string) => (key === 'memory' ? memoryIds.get(text) : key === 'reaction' ? reactionIds.get(text) : key === 'groupId' ? groupIds.get(text)
+  const swap = (key: string, text: string) => (key === 'memory' ? memoryIds.get(text) : key === 'reaction' ? reactionIds.get(text) : key === 'groupId' ? groupIds.get(text) : key === 'clip' ? own?.clips.get(text)
     // VALEURS-1: the values a message shows are those of the copy.
     : key === 'text' ? textMemories(text).reduce((words, id) => words.replaceAll(`{${id}}`, `{${memoryIds.get(id) ?? id}}`), text)
     : OBJECT_KEYS.has(key) || key === 'action' ? ids.get(text) : undefined) ?? text;
@@ -117,7 +130,7 @@ export function copiedLogic(source: LogicSource, room: Room, ids: ReadonlyMap<st
     }
     return copy;
   });
-  return { links, reactions, memories, groups: objectGroups, skipped };
+  return { links, reactions, memories, groups: objectGroups, skipped, memoryIds };
 }
 
 /** The room with the copied objects' logic added. */
