@@ -564,8 +564,8 @@ export function viewTops(plan: Viewed): number[] {
   // Every hole, by the storey it opens on, over the middles of its rectangles.
   const holes = [
     ...plan.rooms.flatMap(room => room.open ? [{ storey: roomStorey(room), at: roomRects(room).map(rect => [rect.x + rect.width / 2, rect.z + rect.depth / 2] as const) }] : []),
-    // A stairwell of the tank is walled from floor to ceiling: nothing shows through it from its room, but from its own shaft (docs/252).
-    ...(plan.stairs ?? []).flatMap(({ storey = 0, x, z, steps, shaft }) => !shaft && (steps === 'spiral' || steps === 'switchback') ? [] : [{ storey: storey + 1, at: [[x, z] as const] }]),
+    // A stairwell of the tank is walled from floor to ceiling: nothing shows through it from its room.
+    ...(plan.stairs ?? []).flatMap(({ storey = 0, x, z, steps }) => steps === 'spiral' || steps === 'switchback' ? [] : [{ storey: storey + 1, at: [[x, z] as const] }]),
     ...[...plan.wells ?? [], ...plan.hatches ?? []].map(({ storey, x, z }) => ({ storey, at: [[x, z] as const] })),
     ...(plan.lifts ?? []).flatMap(({ storey, from = storey - 1, x, z, core }) => core ? [] : Array.from({ length: storey - from }, (_, up) => ({ storey: from + up + 1, at: [[x, z] as const] }))),
   ];
@@ -575,6 +575,10 @@ export function viewTops(plan: Viewed): number[] {
     const top = Math.max(storey, ...tops.filter((_, index) => roomStorey(plan.rooms[index]!) === storey && over(index)));
     plan.rooms.forEach((room, index) => { if (reaches(plan, room, storey - 1) && over(index)) tops[index] = Math.max(tops[index]!, top); });
   }
+  // From inside the shaft of a stairwell, the storey its flight climbs to and no more: the next flight hides the rest (docs/252).
+  plan.rooms.forEach((room, index) => {
+    if (plan.stairs?.some(({ shaft, core, storey = 0 }) => shaft && core === room.core && storey === roomStorey(room))) tops[index] = Math.max(tops[index]!, topStorey(plan, room) + 1);
+  });
   const own = [...tops];
   for (const door of plan.doors ?? []) {
     const beside = plan.rooms.flatMap((room, index) => reaches(plan, room, roomStorey(door)) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([dx, dz]) => inRoom(room, door.x + dx!, door.z + dz!)) ? [index] : []);
