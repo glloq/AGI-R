@@ -66,13 +66,12 @@ export function slimeSection(entity: Entity, update: Update, part: 'all' | 'natu
   ]));
 
   // SLIME-4: its cannons, and what a hit does.
-  if (fight) section.append(el('h3', {}, 'Canons laser'), choices('Canons laser', 'slimeLaser', slime.laser ?? 'none', [
+  if (fight) section.append(el('h3', {}, 'Canons laser'), choices('Canons laser', 'slimeLaser', slime.laser ? 'stun' : 'none', [
     ['none', 'Aucun', 'Ses flancs restent fermés', () => write({ laser: undefined, damage: undefined })],
-    ['stun', 'Sonne R-01', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE.stun} % de batterie`, () => write({ laser: 'stun', damage: undefined })],
-    ['deadly', 'Ultra hard core', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE.deadly} % de batterie`, () => write({ laser: 'deadly', damage: undefined })],
+    ['stun', 'Tire au laser', `Touché, R-01 perd le contrôle une seconde et ${LASER_DAMAGE} % de batterie`, () => write({ laser: 'stun', damage: undefined })],
   ]));
   if (fight && slime.laser) {
-    slider('Batterie perdue par tir reçu', 'damage', laserDamage(slime), 0, 100, 5, value => `${value} %`);
+    slider('Batterie perdue par tir reçu', 'damage', laserDamage(slime), 0, 100, 1, value => `${value} %`);
     section.append(el('p', { className: 'hint' }, 'Batterie vide, la partie est perdue ; la capsule la recharge. Dans un niveau sans batterie (R-01 › Batterie), un tir sonne seulement.'));
   }
   if (part === 'all' && slime.laser) section.append(el('p', { className: 'hint' }, `Il s’arrête et vise ${String(slime.aim ?? 1.2).replace('.', ',')} s, le bout de ses canons rougit, puis il tire. Se mettre à l’abri ou bouger au dernier moment fait rater le tir.`));
