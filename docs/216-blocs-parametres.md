@@ -36,5 +36,5 @@ Un **bloc** est une réaction sans déclencheur, lancée par « Lancer une réac
 
 ## Essayer
 
-- Complexe, énigme « Programme » : la pédale fait passer un éclair d'un voyant à l'autre, plus long sur le second. Un bloc, deux appels.
+- Complexe, énigme « Programme » : la pédale fait passer un éclair d'un voyant à l'autre, plus long sur le second. Un bloc, deux appels. *(Sorti de Complexe, validé : [docs/178](178-complexe-a-juger.md).)*
 - Niveau 2 : SIMONE, un bloc à la place de quatre pour ses touches.

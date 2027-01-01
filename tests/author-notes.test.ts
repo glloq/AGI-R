@@ -36,10 +36,10 @@ describe('notes d’auteur (docs/234)', () => {
   it('le jeu exporté n’en contient aucune, et une note ne garde aucun objet dans le jeu', () => {
     const room = bare();
     const plain = gameLevel(room);
-    const noted = gameLevel(room.entities.reduce((level, entity, index) => (index < 190 ? withNote(level, note({ id: `n-${index}`, on: entity.id, text: 'SECRET' })) : level), room));
+    const noted = gameLevel(room.entities.reduce((level, entity, index) => (index < 150 ? withNote(level, note({ id: `n-${index}`, on: entity.id, text: 'SECRET' })) : level), room));
     expect(noted.room).toEqual(plain.room);
     expect(JSON.stringify(noted.room)).not.toContain('SECRET');
-    expect(describeGameLevel(noted)).toContain('190 note(s) d’auteur');
+    expect(describeGameLevel(noted)).toContain('150 note(s) d’auteur');
   });
 
   it('deux auteurs n’écrivent pas le même identifiant, et la comparaison des niveaux nomme leurs notes', () => {

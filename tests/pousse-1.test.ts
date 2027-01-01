@@ -5,12 +5,12 @@ import { handlingRefusals } from '../src/content/handling';
 import { toPhysics } from '../src/content/mesh-config';
 import { pushPreset, pushPresetAssets, PUSHED_PER_ROOM } from '../src/content/push-presets';
 import { compileLevel } from '../src/content/level-manifest';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { CONES } from '../src/content/maps/complexe/parties/75-cones';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
+import { CONES } from './fixtures/maps/complexe-valides-accueil/75-cones';
 import { roomSchema } from '../src/content/room-migrations';
 import type { Entity } from '../src/content/room';
 import { World } from '../src/runtime/world';
-import { at, direct, settle } from './complexe-kit';
+import { at, directAccueil, settle } from './complexe-kit';
 
 describe('POUSSE-1 : petits objets poussables', () => {
   it('chaque préréglage vaut pour un objet du kit qui accepte d’être poussé', () => {
@@ -34,7 +34,7 @@ describe('POUSSE-1 : petits objets poussables', () => {
   });
 
   it('au-delà de 15 objets poussables dans une pièce, l’analyse prévient', () => {
-    const room = complexeRoom();
+    const room = complexeAccueilRoom();
     const alert = (entities: Entity[]) => compileLevel({ ...room, entities }).alerts.filter(item => item.text.includes('objets poussables'));
     expect(alert(room.entities)).toEqual([]);
     const many = Array.from({ length: PUSHED_PER_ROOM + 1 }, (_, index): Entity => ({
@@ -47,9 +47,9 @@ describe('POUSSE-1 : petits objets poussables', () => {
   });
 
   it('Complexe : R-01 pousse un cône du hall', () => {
-    const room = roomSchema.parse(complexeRoom());
+    const room = roomSchema.parse(complexeAccueilRoom());
     for (const id of CONES) expect(room.entities.find(entity => entity.id === id)).toMatchObject({ model: 'traffic-cone', mechanism: { type: 'push-block' } });
-    const world = new World(direct());
+    const world = new World(directAccueil());
     const cone = world.bodies.find(body => body.id === CONES[1])!;
     const start = [...world.position(cone)];
     // Behind the middle cone (z 2,2), heading north (towards −z).

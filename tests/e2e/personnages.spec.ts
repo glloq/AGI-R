@@ -1,5 +1,6 @@
 // Atelier « Personnages » (docs/238) : la liste, la fiche, les mêmes données que Construire, un seul atelier ouvert.
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
 const DOG = 'chien-hall';
@@ -11,7 +12,8 @@ const unfold = async (page: Page, key: string) => { const fold = page.locator(`[
 test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, puis leurs déclencheurs dans Construire', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  // The dog, CLERK and the vacuum cleaner of Complexe's hall, validated since (docs/178).
+  await openTestRoom(page, fixtureRoom('salles/personnages-accueil'), { atelier: 'personnages' });
   const mode = page.locator(hooks.atelier.personnages);
   await expect(mode).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   await expect(page.locator('[data-atelier-build]')).toHaveAttribute('aria-pressed', 'false');
@@ -37,7 +39,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
   const masked = async () => Number(await page.locator('canvas[data-edit-hidden]').first().getAttribute('data-edit-hidden'));
   await list.locator(`[data-character="${DOG}"]`).click();
   await expect(list.locator(`[data-character="${DOG}"]`)).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(masked).toBeGreaterThan(100);
+  await expect.poll(masked).toBeGreaterThan(5);
 
   // Its walk, of the game; then the author's version, pose by pose, and back.
   const walk = page.locator('[data-character-built="goes"]'), steps = page.locator('[data-anim-step]');
@@ -97,7 +99,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
   // What starts it: the inspector of « Construire », beside its points; and back to the animation.
   await page.locator('[data-character-build]').click();
   await expect(mode).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(masked).toBeLessThan(100);
+  await expect.poll(masked).toBeLessThan(5);
   const stage = (key: string) => page.locator(`[data-object-settings] [data-character-moment="${key}"]`);
   await expect(page.locator('[data-object-settings] [data-puppet-gestures="companion"]')).toBeVisible();
   await expect(stage('0')).toHaveValue('chien-ecoute');
@@ -128,7 +130,8 @@ test('Personnages : deux ateliers demandés coup sur coup, le dernier s’ouvre 
 test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de liberté, puis ce qui l’y amène dans Construire', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  // The dog, CLERK and the vacuum cleaner of Complexe's hall, validated since (docs/178).
+  await openTestRoom(page, fixtureRoom('salles/personnages-accueil'), { atelier: 'personnages' });
   const list = page.locator('[data-character-list]'), sheet = page.locator('[data-character-more]'), modes = page.locator('[data-character-moves] [data-character-mode]');
   const own = (hook: string) => page.locator(`[data-character-sheet] ${hook}, [data-character-more] ${hook}`);
   await expect(list.locator('[data-character="@robot"]')).toBeVisible({ timeout: 40_000 });
@@ -283,7 +286,8 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
 test('Personnages : un aspirateur a un trajet à lui quand il est en colère, réglé dans Construire et sur ses points dans la vue', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 80_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  // The dog, CLERK and the vacuum cleaner of Complexe's hall, validated since (docs/178).
+  await openTestRoom(page, fixtureRoom('salles/personnages-accueil'), { atelier: 'personnages' });
   await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   await page.locator('[data-character="robot-aspirateur-detour"]').click();
   await page.locator('[data-character-mode-ready]').selectOption('angry');

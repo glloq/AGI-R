@@ -37,6 +37,8 @@ Les virages d'une ligne s'appellent `<ligne>-v<point>` ; ses tronçons gardent l
 
 ## Dans Complexe
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Grand hall, au sol au sud : un tapis à flèches de 3 m/s avec un virage relevé de 26°. Passer « Virages » à « Courbe » le montre à plat : R-01 part vers l'extérieur.
 
 ## Raccord des bandes

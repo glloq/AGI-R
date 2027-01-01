@@ -6,17 +6,8 @@
 // cleaner, the slime, the laser and its target, the particles. They left the map he tests on;
 // this level keeps them together, on the current map, so that their tests go on playing them.
 import { complexeOf } from '../../../src/content/maps/complexe';
-import { GESTURE_TEST } from '../../../src/content/maps/complexe/parties/99-geste-bras';
-import { CLERK_TEST } from '../../../src/content/maps/complexe/parties/99-clerk';
-import { ORANGE_ARM } from '../../../src/content/maps/complexe/parties/99-bras-orange';
-import { DOG_TEST } from '../../../src/content/maps/complexe/parties/99-chien';
 import { CARTONS } from '../../../src/content/maps/complexe/parties/99-mains-porter';
-import { DRAGGED } from '../../../src/content/maps/complexe/parties/99-mains-trainer';
-import { DRILL_LINE } from '../../../src/content/maps/complexe/parties/63-table-machine';
-import { DRAGGED_SWITCH, DRAGGED_TABLE } from '../../../src/content/maps/complexe/parties/99-porter-table';
-import { PROGRAMME } from '../../../src/content/maps/complexe/parties/99-programme';
 import { CARRIER_TEST } from '../../../src/content/maps/complexe/parties/99-robot-porteur';
-import { DETOUR_TEST } from '../../../src/content/maps/complexe/parties/99-robot-detour';
 import { JACK_TEST } from '../../../src/content/maps/complexe/parties/99-plateforme-verins';
 import type { Room } from '../../../src/content/room';
 import { complexeValidesPlan } from './complexe-valides-plan';
@@ -51,29 +42,16 @@ import film from './complexe-valides/99-camera-mobile';
 import store from './complexe-valides/99-reserve';
 
 /**
- * Without the cartons to pile nor the suitcases to drag: this map holds twice what the played one does, under the limit of 250 objects.
- * The table to drag (PORTER-1) stays out too: it stands on the run-up of the boost. The puzzle tables (TABLES-1) as well:
- * they stand in the red room, where the crate, the arm and the components table are here; and the drill one of them starts
- * (TABLES-2), on the platforms' storey; the platform on jacks (VERINS-1) too: it lies where the drawn conveyor ends. The robot dog
- * (CHIEN-1) too: it trots where a conveyor is here; and the orange arm with its pedal (JOINTS-1). CLERK's counter
- * (CLERK-1) as well: it stands where the human stairs and the unboxing station are here.
- * The sign of the programme (VALEURS-1) too, for the limit alone; the vacuum cleaner that goes round (ROBOTS-2), the older one has its place.
- * The tall hall (PIECES-23), its garland (docs/209) and its curved belt (docs/223) too, and its carrier robot (ROBOTS-3): the lift's shaft is there.
+ * Without the cartons to pile: this map holds twice what the played one does, under the limit of 250 objects.
+ * The platform on jacks (VERINS-1) stays out too: it lies where the drawn conveyor ends. So do the board of the tall hall
+ * (PIECES-23) and its carrier robot (ROBOTS-3): the lift's shaft is there.
+ * What greg validated in the hall since stands elsewhere: complexe-valides-accueil.ts.
  */
+const OUT: ReadonlySet<string> = new Set([...CARTONS, ...Object.values(JACK_TEST), ...Object.values(CARRIER_TEST), 'panneau-hall']);
 const withoutPropsToJudge = (room: Room): Room => ({ ...room,
-  ...(room.reactions ? { reactions: room.reactions.filter(({ id, when: [first] }) => first?.on !== 'companion' && first?.on !== 'memory-step' && !id.startsWith('porteur-') && id !== 'bras-orange-lance') } : {}),
-  ...(room.memories ? { memories: room.memories.filter(({ id }) => id !== DOG_TEST.modes) } : {}),
-  ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== ORANGE_ARM.clip && clip.id !== DETOUR_TEST.shake && clip.id !== DOG_TEST.turn && clip.id !== DOG_TEST.sulks) } } : {}),
-  conveyorLines: room.conveyorLines?.filter(line => line.id !== 'convoyeur-1'),
-  links: room.links.filter(link => !(DRILL_LINE as readonly string[]).includes(link.to) && link.from !== DRAGGED_SWITCH),
-  entities: room.entities.filter(entity => !([DOG_TEST.dog, ORANGE_ARM.arm, ORANGE_ARM.pedal, ...CARTONS, ...DRILL_LINE, DRAGGED, DRAGGED_TABLE, ...Object.values(JACK_TEST), PROGRAMME.sign, DETOUR_TEST.vacuum, ...Object.values(CARRIER_TEST), 'panneau-hall'] as readonly string[]).includes(entity.id) && entity.parent !== DRAGGED_TABLE && !entity.id.startsWith('table-puzzle-') && !entity.id.startsWith('guirlande-') && !entity.id.startsWith('convoyeur-1-')) });
+  ...(room.reactions ? { reactions: room.reactions.filter(({ id }) => !id.startsWith('porteur-')) } : {}),
+  entities: room.entities.filter(entity => !OUT.has(entity.id)) });
 
-/** CLERK, its form, what R-01 does when it stamps and their wires out of the map. */
-export const withoutClerk = (room: Room): Room => ({ ...room,
-  ...(room.animations ? { animations: { ...room.animations, clips: room.animations.clips.filter(clip => clip.id !== CLERK_TEST.clip) } } : {}),
-  ...(room.reactions ? { reactions: room.reactions.filter(reaction => reaction.id !== CLERK_TEST.reaction && reaction.id !== GESTURE_TEST.reaction) } : {}),
-  links: room.links.filter(link => link.from !== CLERK_TEST.clerk && link.to !== CLERK_TEST.clerk), entities: room.entities.filter(entity => entity.id !== CLERK_TEST.clerk && entity.id !== CLERK_TEST.form) });
-
-export const complexeValidesRoom = (): Room => withoutClerk(withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
+export const complexeValidesRoom = (): Room => withoutPropsToJudge(complexeOf(complexeValidesPlan(), 'complexe-valides', [cameras, arcade, wear, unboxing, line, conveyors, robots, projectors, film, store,
   platforms, cast, castLines, greeting, castLogic, castWords, castDialogues,
-  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles])));
+  flatBoard, cratePlate, logicTable, boost, music, wavingArm, crateBack, humanStairs, vacuum, slime, laser, particles]));

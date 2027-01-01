@@ -2,13 +2,13 @@
 import * as T from 'three';
 import { expect, it } from 'vitest';
 import { planLights, plannedLights } from '../src/content/light-budget';
-import { GARLAND } from '../src/content/maps/complexe/parties/43-guirlande';
+import { GARLAND } from './fixtures/maps/complexe-valides-accueil/43-guirlande';
 import { RoomLights } from '../src/rendering/room-lights';
 import { World } from '../src/runtime/world';
-import { direct } from './complexe-kit';
+import { directAccueil } from './complexe-kit';
 
 it('Complexe : dix-huit lampes dans une seule pièce, plus celles du reste du niveau, toutes éclairent dans chaque profil', () => {
-  const room = direct();
+  const room = directAccueil();
   const lamps = plannedLights(room.entities);
   expect(GARLAND).toBe(18);
   expect(lamps.length).toBeGreaterThan(GARLAND);

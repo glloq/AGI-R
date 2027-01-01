@@ -70,5 +70,5 @@ Demande de greg du 2026-12-29 (point 13 de la liste) : écrire « seulement si t
 ## Essayer
 
 - Complexe, énigme « Portes » : « Boutons des portes ». Actionner les deux boutons de l'accueil : au second, « Les deux portes sont ouvertes. » En rappuyer un : « Une des deux portes se referme. » Rappuyer l'autre : « Les deux portes sont fermées. » (la condition lit le groupe).
-- Complexe, énigme « Programme » : « Voyants du programme », commandé par quatre actions.
+- Complexe, énigme « Programme » : « Voyants du programme », commandé par quatre actions. *(Sorti de Complexe, validé : [docs/178](178-complexe-a-juger.md).)*
 - Niveau 2 : « Voyants de la combinaison » (cinq lampes, six réactions) et « Portillons de retour » (neuf portillons).

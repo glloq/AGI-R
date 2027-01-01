@@ -3,8 +3,8 @@
 // Written « jeu » on the phone (C), she lets the player guess her colour: a loop of three tries, the
 // words recognised without capitals nor accents, wrong guesses answered at random, then cases read
 // from her affection. Her question says the tries left, a memory (VALEURS-2, docs/214). Lab: ZIA tab, « Devine ma couleur ».
-import type { Dialogue } from '../../../dialogues';
-import type { ComplexePart } from '../commun';
+import type { Dialogue } from '../../../../src/content/dialogues';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 const INVITE: Dialogue = {
   id: 'zia-invite-jeu', label: 'ZIA propose un jeu',

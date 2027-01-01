@@ -40,7 +40,7 @@ test('Orchestrer · arrivée en phrases, réglage au centre, rien dans l’inspe
   await row.click();
   await expect(slot).toBeHidden();
   // La recherche, les vérifications, une pièce seule.
-  await page.locator('[data-phrase-search]').fill('levier mural essaye');
+  await page.locator('[data-phrase-search]').fill('salle rouge previent bleu');
   await expect(page.locator('[data-phrase]')).toHaveCount(1);
   await page.locator('[data-phrase-search]').fill('');
   await page.locator('[data-phrase-filter="check"]').click();
@@ -182,13 +182,13 @@ test('Orchestrer · une carte par groupe, ses phrases à un clic, le Sommaire su
   // Réglée au centre, sous la phrase ; un autre groupe referme la fiche.
   await row.click();
   await expect(page.locator('[data-phrases] .auto-reaction-slot [data-block="when"]')).toBeVisible();
-  await page.locator('[data-summary-story="group:Programme"]').click();
+  await page.locator('[data-summary-story]:not([aria-current="true"])').first().click();
   await expect(page.locator('.auto-reaction-slot [data-block="when"]')).toBeHidden();
   await expect(row).toHaveCount(0);
   await page.locator('[data-story-back]').click();
   await expect(doors).toBeVisible();
   // Chercher traverse les groupes ; effacer ramène les cartes.
-  await page.locator('[data-phrase-search]').fill('levier mural essaye');
+  await page.locator('[data-phrase-search]').fill('salle rouge previent bleu');
   await expect(page.locator('[data-phrase]')).toHaveCount(1);
   await page.locator('[data-phrase-search]').fill('');
   await expect(doors).toBeVisible();

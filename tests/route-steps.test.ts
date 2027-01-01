@@ -2,8 +2,8 @@
 import { describe, expect, it } from 'vitest';
 import { clipStarters } from '../src/content/animation/clip-starters';
 import { builtinBehaviours } from '../src/content/builtin-logic';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { DETOUR_TEST } from '../src/content/maps/complexe/parties/99-robot-detour';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
+import { DETOUR_TEST } from './fixtures/maps/complexe-valides-accueil/99-robot-detour';
 import { momentChoice, setMoment, type MomentActor } from '../src/content/clerk-moments';
 import { copyEntities } from '../src/content/room-edit';
 import { roomSchema } from '../src/content/room-migrations';
@@ -14,7 +14,7 @@ import { World } from '../src/runtime/world';
 
 const clip = (id: string, duration: number, loop = 'none') => ({ id, label: id, duration, loop, tracks: [{ type: 'keys', id: 'k', targets: ['agv'], property: 'transform.scale', keys: [{ t: 0, v: [1, 1, 1] }, { t: duration, v: [1, 1.2, 1] }] }] });
 const hall = (route: object = {}) => roomSchema.parse({
-  schemaVersion: complexeRoom().schemaVersion, id: 'pas', title: 'Pas', spawn: [0, 0, 2.5], links: [],
+  schemaVersion: complexeAccueilRoom().schemaVersion, id: 'pas', title: 'Pas', spawn: [0, 0, 2.5], links: [],
   entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [12, 0.2, 6] },
     { id: 'agv', label: 'AGV', solid: true, color: '#333333', position: [-3, 0.1, 0], size: [0.6, 0.2, 0.6], model: 'agv', route: { points: [[2, 0, 0], [4, 0, 0]], mode: 'cycle', speed: 1, dwell: 1, ...route } }],
   animations: { clips: [clip('roule', 0.5, 'loop'), clip('salue', 1.2), clip('part', 0.4)] },
@@ -57,7 +57,7 @@ describe('ce qu’un personnage joue pendant son trajet (docs/238)', () => {
   });
 
   it('se lit dans la logique du niveau et dans Animer', () => {
-    const room = complexeRoom();
+    const room = complexeAccueilRoom();
     expect(clipStarters(room).get(DETOUR_TEST.shake)).toMatchObject([{ kind: 'route', id: DETOUR_TEST.vacuum }]);
     expect(builtinBehaviours(room.entities, id => id).find(({ entity }) => entity === DETOUR_TEST.vacuum)!.sentences).toContain(`Au point 2 : joue « ${DETOUR_TEST.shake} »`);
   });

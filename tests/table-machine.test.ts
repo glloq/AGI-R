@@ -4,7 +4,7 @@ import '../src/runtime/families-all';
 import { cycleOf, tableOfMachine, withCycleTable } from '../src/content/line-table';
 import { withLineStop } from '../src/content/line-stop';
 import { additionsOf, withoutAddition } from '../src/content/machine-additions';
-import { DRILL, DRILL_TABLE } from '../src/content/maps/complexe/parties/63-table-machine';
+import { DRILL, DRILL_TABLE } from './fixtures/maps/complexe-valides-accueil/63-table-machine';
 import { UP } from '../src/content/maps/complexe/commun';
 import { cubesRoom } from '../src/content/maps/cubes';
 import type { Entity, Room } from '../src/content/room';
@@ -17,7 +17,7 @@ import { models as lineModels } from '../src/rendering/kit/assets-decor-39';
 import { REST, type Model } from '../src/rendering/kit/machine-rig';
 import { useVerb } from '../src/runtime/action-spots';
 import { World } from '../src/runtime/world';
-import { at, direct, settle } from './complexe-kit';
+import { at, directAccueil, settle } from './complexe-kit';
 
 /** The moving part of its 3D model behind each cylinder of a machine. */
 const PARTS: Record<CycleMachine, readonly number[]> = { 'part-drill': [3, 1], 'dice-stamper': [2, 1], 'cube-press': [4, 2, 1], 'cube-molder': [2, 3], 'carton-packer': [1, 2] };
@@ -113,7 +113,7 @@ describe('« + Table Grafcet » of a machine (TABLES-2)', () => {
 
 describe('Complexe, la table Grafcet qui démarre une vraie perceuse (TABLES-2)', () => {
   it('joué : la perceuse attend, R-01 écrit son cycle à la table, les cubes sortent percés', () => {
-    const world = new World(direct()), table = world.room.entities.find(entity => entity.id === DRILL_TABLE)!;
+    const world = new World(directAccueil()), table = world.room.entities.find(entity => entity.id === DRILL_TABLE)!;
     expect(tableOfMachine(world.room, DRILL)).toBe(DRILL_TABLE);
     settle(world, 15);
     expect(world.active(DRILL)).toBe(false);

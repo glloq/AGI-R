@@ -3,10 +3,10 @@ import { describe, expect, it } from 'vitest';
 import { levelLogic } from '../src/content/level-logic';
 import { logicPhrase, phraseGroups, phraseObjects, phraseStories, phraseWarnings } from '../src/content/logic-phrases';
 import { planRoomGroups } from '../src/content/room-groups';
-import { direct } from './complexe-kit';
+import { directAccueil } from './complexe-kit';
 
 // ORCH-CLAIR (docs/174): the sentences « Orchestrer » opens on.
-const complexe = direct();
+const complexe = directAccueil();
 const logic = levelLogic(complexe);
 const lines = logic.sections.flatMap(section => section.lines);
 const chains = lines.filter(line => line.system === 'reaction' || line.system === 'rule');
