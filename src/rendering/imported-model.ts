@@ -516,6 +516,9 @@ export async function loadImportedModels(ids: readonly string[], read: (id: stri
   const missing: string[] = [];
   // The forms of the level share one material (they differ only by their vertex colours).
   let forms: { build: typeof import('./form-models').buildFormTemplate; material: import('three').MeshStandardMaterial } | undefined;
+  // The files all at once: a slow one does not hold the next.
+  const files = new Map([...new Set(ids)].filter(id => !id.startsWith('form:')).map(id => [id, read(id)] as const));
+  for (const file of files.values()) file.catch(() => undefined);
   for (const id of new Set(ids)) {
     // A parametric form (lot FP-1): built from its key, its code loaded only now.
     if (id.startsWith('form:')) {
@@ -528,7 +531,7 @@ export async function loadImportedModels(ids: readonly string[], read: (id: stri
       else missing.push(id);
       continue;
     }
-    const stored = await read(id);
+    const stored = await files.get(id);
     if (!stored) {
       missing.push(id);
       continue;
