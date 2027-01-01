@@ -622,7 +622,7 @@ const mechanisms = z.discriminatedUnion('type', [
    */
   z.strictObject({
     type: z.literal('elevator'), mode: z.enum(['signal', 'cycle', 'auto']),
-    travel: pos(10), speed: z._default(pos(5), 0.5), dwell: z._default(num(0, 30), 1.5),
+    travel: pos(100), speed: z._default(pos(5), 0.5), dwell: z._default(num(0, 30), 1.5),
     /**
      * Stops between the bottom and the top (lot ESC-3, optional; heights over the bottom, m). `cycle`
      * waits at each one on the way; `auto` rises to the stop called (the floor panel), else to the top.

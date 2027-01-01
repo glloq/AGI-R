@@ -239,6 +239,9 @@
 .room-side .room-height-pair select { padding-left: 4px; padding-right: 2px; }
 .room-side .room-link { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 12px; }
 .room-side .room-link input { width: 7.5em; min-width: 0; }
+/* A long choice (« Marches du robot (tous les modes) ») never covers its name. */
+.room-side .room-link:has(> select) { grid-template-columns: minmax(6em, auto) minmax(0, 1fr); }
+.room-side .room-link > select { width: 100%; min-width: 0; }
 .room-side input[type="number"] { padding: 4px 6px; color: inherit; font: inherit; background: #101c25; border: 1px solid #3d535e; border-radius: 5px; }
 .room-side .room-layers { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 12px; }
 .room-side .room-layers label { display: inline-flex; align-items: center; gap: 4px; }

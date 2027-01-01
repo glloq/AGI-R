@@ -235,7 +235,7 @@ export const mechanismFields: MechanismFields = {
   },
   elevator: {
     mode: { kind: 'choice', label: 'Fonctionnement', options: [['signal', 'Monte quand son entrée est active'], ['cycle', 'Va-et-vient permanent'], ['auto', 'Monte quand le robot est dessus']] },
-    travel: metres('Course', 0.05, 10),
+    travel: metres('Course', 0.05, 100),
     speed: { kind: 'number', label: 'Vitesse', unit: 'm/s', min: 0.05, max: 5, step: 0.05 },
     dwell: seconds('Pause en haut et en bas', 0, 30),
     // ESC-3: set from the floor plan's lift (its storeys and panel), in « Escaliers et ascenseurs ».

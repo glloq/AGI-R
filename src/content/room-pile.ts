@@ -4,6 +4,7 @@ import { storeyCount, storeyPlan, tallRoomOf, withStorey } from './floor-plan-st
 import { floorPlanSchema, type FloorPlan } from './room';
 import { accepted, roomOntoStoreys, roomTopStorey, withoutEmptyTop, type Made } from './room-levels';
 import { roomRects } from './room-rects';
+import { coresBehind, onEdge, stairsInRooms, withCarried, type Carried } from './stairs-rooms';
 import { opensBothWays, stackRoom } from './room-stack';
 import { linkRoom, resizeRoom, wallRooms, type RoomLink } from './rooms-in-view';
 
@@ -70,11 +71,13 @@ function withoutDeadOpenings(before: FloorPlan, after: FloorPlan): { plan: Floor
 }
 
 /** Each storey's edit worked out on the plan as it is, then put together: no half-moved wall in between. */
-function together(whole: FloorPlan, edits: ReadonlyMap<number, FloorPlan>): Made<{ closed: number }> {
+function together(whole: FloorPlan, edits: ReadonlyMap<number, FloorPlan>, carried?: Carried): Made<{ closed: number }> {
   let plan = whole;
   for (const [storey, edited] of [...edits].sort(([a], [b]) => a - b)) plan = withStorey(plan, storey, edited);
+  if (carried) plan = withCarried(whole, plan, carried);
   const done = withoutDeadOpenings(whole, plan);
-  return accepted(whole, done.plan, { closed: done.closed });
+  const kept = stairsInRooms(whole, done.plan);
+  return 'reason' in kept ? kept : accepted(whole, kept.plan, { closed: done.closed });
 }
 const members = (whole: FloorPlan, id: string, alone: boolean) => (alone ? [id] : pileOf(whole, id)).map(item => whole.rooms.find(room => room.id === item)!);
 
@@ -82,8 +85,11 @@ const members = (whole: FloorPlan, id: string, alone: boolean) => (alone ? [id] 
 export function movePile(whole: FloorPlan, id: string, dx: number, dz: number, alone = false): Made<{ closed: number }> {
   if (!whole.rooms.some(item => item.id === id)) return { reason: GONE };
   const edits = new Map<number, FloorPlan>();
-  for (const room of members(whole, id, alone)) edits.set(storeyOf(room), moveRoom(storeyPlan(whole, storeyOf(room)), room.id, thousandths(room.x + dx), thousandths(room.z + dz)));
-  return together(whole, edits);
+  const moved = members(whole, id, alone);
+  // Its stairwells and lifts come along, unless they also serve another room.
+  const cores = coresBehind(whole, door => moved.some(room => storeyOf(room) === storeyOf(door) && roomRects(room).some(part => onEdge(part, door))));
+  for (const room of moved) edits.set(storeyOf(room), moveRoom(storeyPlan(whole, storeyOf(room)), room.id, thousandths(room.x + dx), thousandths(room.z + dz)));
+  return together(whole, edits, { cores, dx, dz });
 }
 
 /**
@@ -115,7 +121,13 @@ export function movePileWall(whole: FloorPlan, storey: number, run: WallRun, lin
   } catch (error) {
     return { reason: error instanceof Error ? error.message : String(error) };
   }
-  return together(whole, edits);
+  // A stairwell or a lift on that wall goes with it, the size it has.
+  const cores = coresBehind(whole, door => {
+    const own = runs.get(storeyOf(door));
+    const [across, along] = run.axis === 'x' ? [door.z, door.x] : [door.x, door.z];
+    return own !== undefined && Math.abs(across - run.line) < 0.05 && along > own.from - 1e-3 && along < own.to + 1e-3;
+  });
+  return together(whole, edits, { cores, dx: run.axis === 'z' ? line - run.line : 0, dz: run.axis === 'x' ? line - run.line : 0 });
 }
 
 /** A width or a depth in figures, for the whole pile (its east or south wall moves). */
