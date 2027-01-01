@@ -71,7 +71,8 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   await move.locator('[data-platform-move="cycle"]').click();
   await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'cycle');
   await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '1');
-  await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toHaveText('vers le point 1');
+  const way = page.locator('.way-own');
+  await expect(way).toHaveAttribute('data-way-parts', '1');
   await sheet.locator('[data-route-add]').click();
   await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '2');
   await sheet.locator('.platform-figures > summary').click();
@@ -80,9 +81,10 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   await sheet.locator('[data-route-point="1:y"]').fill('0.5');
   await sheet.locator('[data-route-point="1:y"]').press('Enter');
   await expect(sheet.locator('[data-route-point="1:y"]')).toHaveValue('0.5');
-  await expect(page.locator('[data-jump-labels] [data-jump-label="route-2"]')).toHaveText('vers le point 2');
+  await expect(way).toHaveAttribute('data-way-parts', '2');
   await sheet.locator('[data-route-closed]').check();
-  await expect(page.locator('[data-jump-labels] [data-jump-label="route-3"]')).toHaveText('retour au départ');
+  // The circuit: one more part, back to its start.
+  await expect(way).toHaveAttribute('data-way-parts', '3');
   await frameSelection(page);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/plateforme-mobile.png` });
 
@@ -90,13 +92,13 @@ test('plateforme mobile : seule, plusieurs points tracés en bleu, circuit, puis
   await sheet.locator('[data-platform-move="auto"]').click();
   await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'auto');
   await expect(sheet.locator('[data-route-closed]')).toHaveCount(0);
-  await expect(page.locator('[data-jump-labels] [data-jump-label="route-3"]')).toHaveCount(0);
+  await expect(way).toHaveAttribute('data-way-parts', '2');
   await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '2');
   await sheet.locator('[data-route-remove="0"]').click();
   await expect(sheet.locator('[data-route-points]')).toHaveAttribute('data-route-points', '1');
   await sheet.locator('[data-platform-move="none"]').click();
   await expect(sheet.locator('[data-platform-movement]')).toHaveAttribute('data-platform-movement', 'none');
-  await expect(page.locator('[data-jump-labels] [data-jump-label="route-1"]')).toHaveCount(0);
+  await expect(way).toHaveCount(0);
 });
 
 // Lot P-2b (greg, réponses 210–212) : points tirés en 3D, vitesse et attente à chaque point.

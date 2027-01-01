@@ -3556,6 +3556,11 @@ export class View {
     return [rect.left + (ndc.x + 1) / 2 * rect.width, rect.top + (1 - ndc.y) / 2 * rect.height] as const;
   }
 
+  /** The same, none when the point is behind the camera. */
+  spot(point: readonly [number, number, number]) {
+    return new T.Vector3(...point).applyMatrix4(this.camera.matrixWorldInverse).z < -this.camera.near ? this.project(point) : undefined;
+  }
+
   /** Picking ray through a client point (orbit or robot camera of the last frame). */
   ray(clientX: number, clientY: number) {
     const rect = this.renderer.domElement.getBoundingClientRect();

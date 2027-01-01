@@ -64,11 +64,13 @@ import { toolAbout } from './tool-about';
 import { mountWayTool, wayTracing } from './way-tool';
 import { modePicked, pickedMode } from './character-modes';
 import { withTraits } from '../content/character-modes';
+import { mountWayOverlay, type WayDots } from './way-overlay';
 import { legsAfter, mountWayPoints } from './way-points';
 import { followLinePieces, isLinePiece, lineOfPiece } from '../content/conveyor-line';
 import { driveShares } from '../content/robot-drive';
 import { startRobotMode } from '../content/robot-modes';
-import { mobileRobot, travelling } from '../content/mobile-robots';
+import { mobileRobot } from '../content/mobile-robots';
+import { drawWay, footOf, mayTravel, offeredPoint, walks, wayOf as commonWay, withWayPoints, type Way } from '../content/ways';
 import { planDoorOf, withoutOpening } from '../content/plan-openings';
 import { followTubes } from '../content/tube-follow';
 import { withSolidBodies } from '../content/tube-solid';
@@ -79,10 +81,8 @@ import { isSlope } from '../runtime/terrain';
 import { CLIMB_COLOURS, jumpLinks, linkLabel, mainTop } from '../runtime/jump-reach';
 import { cameraAimSegments } from '../content/camera-aim';
 import { rollingStops } from '../content/rolling-stops';
-import { routeStops } from '../content/route-clips';
 
 /** Colour of a moving platform's route in the edit view (lot P-2). */
-const ROUTE_COLOUR = [0.25, 0.6, 1] as const;
 /** Nobody jumps onto them: how high they stand is of no use to the author. */
 const NOT_CLIMBED = new Set(['clerk', 'capsule', 'z-pet']);
 export { sandboxEditorMarkup } from './studio-markup';
@@ -535,6 +535,9 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toolBar.querySelector<HTMLButtonElement>('[data-keep-all]')!.hidden = next !== 'scale';
     stage.querySelector('canvas')?.setAttribute('data-edit-tool', next);
     lines.setActive(next === 'line');
+    // A tool draws in the view: its clicks are not for the ways of the characters.
+    if (next === 'line') stage.dataset.ways = 'held';
+    else delete stage.dataset.ways;
     updateGizmo();
   }
   for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
@@ -823,12 +826,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const found = moved ? moved.find(item => item.id === selected) : entity();
     // A point being dragged (lot P-2b): its route is shown as it will be.
     const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
-    const way = main && wayOf(main);
     const alone = moved ? moved.length === 1 : group().length === 1;
+    showWays(alone ? main : undefined, moved);
     const top = !boxTool.active && !savedTool && editing() && draft && main && alone && !stage.closest('[data-characters]') ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
-      wayPoints.show(undefined);
       return;
     }
     // The other pieces of the same belt: they go on from this one, nothing to jump.
@@ -839,20 +841,34 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const camera = rect ? session.edit.ray(rect.left + rect.width / 2, rect.top + rect.height / 2).origin : undefined;
     // In Animer the labels would hide the object being posed, and its arrows (docs/190).
     const links = main!.slime || main!.model === 'quadruped' || NOT_CLIMBED.has(main!.mechanism?.type ?? '') || stage.closest('[data-animate]') ? [] : jumpLinks(top, others, camera, draft!.robotScale, driveShares(draft!.settings?.robotDrive, startRobotMode(draft!.settings?.robotModes)));
-    // A moving platform (lot P-2): its route in blue, from the top of its deck, each point named.
-    const drawn = way ? routeStops(way) : [], rolled = way && !main!.slime ? rollingStops(main!, drawn, draft!.entities, way.closed) : drawn.slice(1).map(stop => [stop]);
-    const stops = [[0, 0, 0] as [number, number, number], ...rolled.map(part => part.at(-1)!)];
-    const lift = (offset: readonly number[]) => [main!.position[0] + offset[0]!, top.y + offset[1]!, main!.position[2] + offset[2]!] as [number, number, number];
-    const route = rolled.flatMap((part, index) => part.map((stop, k) => ({
-      from: lift(k ? part[k - 1]! : stops[index]!), end: lift(stop), color: ROUTE_COLOUR,
-      // Over a slope, one line for each part of the way; its name once.
-      label: k ? '' : index === stops.length - 2 && way!.closed ? 'retour au départ' : `vers le point ${index + 1}`, to: `route-${index + 1}${k ? `-${k}` : ''}`,
-    })));
-    session.edit.jumps([...links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })), ...route]);
-    // Its points in 3D (greg answer 210): a dot on each, to drag on the ground, Shift to raise it.
-    const points = way?.points ?? [];
-    // None while the way is being traced: the clicks are for the next points.
-    wayPoints.show(points.length && !wayTool.tracing ? { id: main!.id, base: [main!.position[0], top.y, main!.position[2]], points, flat: Boolean(main!.slime), raised: points.map((point, index) => stops[index + 1]![1] - point[1]) } : undefined);
+    session.edit.jumps(links.map(link => ({ from: link.from, end: link.end, color: CLIMB_COLOURS[link.up], label: linkLabel(link), to: link.to })));
+  }
+
+  /**
+   * The ways in the view (TRAJETS-3, greg 2027-01-01): that of the object chosen alone, whatever « Traits »
+   * says, its points to drag; those of the other characters, thin. A character without a way is offered one.
+   */
+  function showWays(main: Entity | undefined, moved?: readonly Entity[]) {
+    const edit = host.session().edit;
+    edit.overlay(ways.place);
+    const room = !savedTool && !stage.closest('[data-characters]') && editing() ? draft : undefined;
+    const own = room && !boxTool.active ? main : undefined, way = own && wayOf(own), tracing = own !== undefined && wayTool.tracing === own.id;
+    const y = own && !walks(own) ? mainTop(own)?.y : undefined;
+    const base = own && (walks(own) ? footOf(own) : y === undefined ? undefined : [own.position[0], y, own.position[2]] as const);
+    const drawn = way?.points.length && base ? drawWay(own, way, base, room!.entities) : undefined;
+    // Not while it waits at its place in this mood, nor in « Animer », where its way has its own sheet.
+    const first = own && base && !way && !tracing && !locked.has(own.id) && mayTravel(own) && !stage.closest('[data-animate]') ? offeredPoint(own) : undefined;
+    const offered = first && drawWay(own!, { points: [first] }, base!, room!.entities);
+    const others = room && viewAids().lines ? room.entities.filter(item => item.id !== own?.id && walks(item) && !off(item.id) && commonWay(item)).map(item => {
+      const now = moved?.find(other => other.id === item.id) ?? item;
+      return { ...drawWay(now, commonWay(now)!, footOf(now), room.entities), fixed: tracing || locked.has(item.id) };
+    }) : [];
+    ways.show({ own: drawn ?? (offered && { ...offered, dashed: true }), others, tracing });
+    // Its points in 3D (greg answer 210): a dot on each; none while the way is being traced, the clicks are for the next points.
+    wayPoints.show(own && base && !tracing && (drawn || first) ? {
+      id: own.id, base, points: way?.points ?? [], flat: Boolean(own.slime), ...(way?.closed ? { closed: true } : {}), ...(first ? { first } : {}),
+      raised: way?.points.map((point, index) => drawn!.stops[index + 1]![1] - base[1] - point[1]) ?? [],
+    } : undefined);
   }
 
   /** Lot CM-1: a camera chosen alone shows its range, field, sweep and tilt in the view. */
@@ -870,28 +886,11 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     const mode = entity.modeTraits && draft && pickedMode(draft, entity)?.name, way = mode === undefined ? undefined : entity.modeTraits![mode]?.way;
     return mode !== undefined && way?.points.length ? { mode, way } : undefined;
   }
-  /** The points an object travels through: a platform's route, or a slime's patrol (SLIME-2), flat on the floor. */
-  type Way = Pick<NonNullable<Entity['route']>, 'points' | 'closed'>;
-  function wayOf(entity: Entity): Way | undefined {
-    const { route, slime } = entity, own = ownWay(entity);
-    if (own) return own.way;
-    const patrol = slime?.patrol;
-    return route ?? (patrol && { points: patrol.points.map(([x, z]) => [x, 0, z] as [number, number, number]), ...(patrol.closed ? { closed: true as const } : {}) });
-  }
+  /** The points an object travels through, in the mood its sheet is about. */
+  const wayOf = (entity: Entity): Way | undefined => ownWay(entity)?.way ?? commonWay(entity);
   function withWay(item: Entity, { points }: Way): Entity {
     const own = ownWay(item);
-    if (own) return withTraits(item, own.mode, { way: { ...own.way, points: [...points] } });
-    if (item.route) return { ...item, route: { ...item.route, points } };
-    if (!item.slime && routeDrag?.id === item.id) return firstWay(item, points);
-    const { slime } = item;
-    return slime?.patrol ? { ...item, slime: { ...slime, patrol: { ...slime.patrol, points: points.map(([x, , z]) => [x, z] as [number, number]) } } } : item;
-  }
-  /** A route given to an object that has none yet (« Tracer le trajet »): it goes by itself, a robot at its own pace. */
-  function firstWay(item: Entity, points: readonly [number, number, number][]): Entity {
-    const { trap: _trap, ...kept } = item;
-    void _trap;
-    const robot = mobileRobot(item);
-    return { ...(robot ? travelling(kept) : kept), route: { points: [...points], mode: 'cycle', speed: robot?.speed ?? 0.6, dwell: 1.5 } };
+    return own ? withTraits(item, own.mode, { way: { ...own.way, points: [...points] } }) : withWayPoints(item, points);
   }
   /** « Tracer le trajet » (lot TRAJETS-1): the points of what travels, one click each. */
   const wayTool = mountWayTool(stage, {
@@ -907,8 +906,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (draft && editing()) showJumps();
     },
     commit: (id, points) => replaceEntity(id, item => {
-      if (ownWay(item)) return withWay(item, { points: [...points] });
-      if (!item.route) return firstWay(item, [...points]);
+      if (ownWay(item) || !item.route) return withWay(item, { points: [...points] });
       const { legs, ...route } = item.route;
       const kept = legs?.slice(0, points.length);
       return { ...item, route: { ...route, points: [...points], ...(kept?.length ? { legs: kept } : {}) } };
@@ -925,16 +923,24 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     wayTool.start({ id, label: item.label || id, place: item.position, plane: robot || item.slime ? item.position[1] - item.size[1] / 2 : top, ...(robot?.flies ? { level: 1, points: [[0, 1, 0]] as const } : {}) });
   };
   /** The points of the route of what is chosen, edited in the view with the gestures of every 3D point (POINTS-2). */
+  const ways = mountWayOverlay(stage, {
+    spot: point => host.session().edit.spot(point),
+    focus: () => stage.querySelector('canvas')?.focus({ preventScroll: true }),
+    take: (id, index) => {
+      if (!draft?.entities.some(item => item.id === id)) return;
+      select(id);
+      wayPoints.take(index);
+    },
+  });
   const wayPoints = mountWayPoints({
     ray: (x, y) => host.session().edit.ray(x, y),
     project: point => host.session().edit.project(point),
     grid: () => Number(gridStep.value) || 0.05,
     gizmo: toolGizmo,
-    dots: (points, middles, index, grab) => host.session().edit.routeHandles(points, middles, index, grab),
+    dots: (points, middles, chosen, grab) => ways.dots({ points, middles, chosen, grab } satisfies WayDots),
     preview: (id, points) => {
       const way = draft?.entities.find(item => item.id === id);
-      const now = way && wayOf(way);
-      routeDrag = now && points ? { id, route: { ...now, points: points.map(point => [...point] as [number, number, number]) } } : undefined;
+      routeDrag = way && points ? { id, route: { ...wayOf(way), points: points.map(point => [...point] as [number, number, number]) } } : undefined;
       if (routeDrag) stage.dataset.routeDrag = String(wayPoints.dragging);
       else delete stage.dataset.routeDrag;
       if (draft && editing()) showJumps();
@@ -1993,6 +1999,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toolBar.hidden = topBar.hidden = true;
     axisDrag = scaleDrag = turnDrag = undefined;
     lines.hide();
+    showWays(undefined);
     for (const listener of listeners) listener();
     toggle.innerHTML = `${icon('edit')}<span>Éditer</span>`;
     toggle.setAttribute('aria-pressed', 'false');

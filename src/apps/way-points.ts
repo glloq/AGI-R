@@ -6,7 +6,7 @@ import { pointArrows, type ArrowHost } from './point-arrows';
 /**
  * The points of a travelling object's route, edited in the view (lot P-2b; the Lab's gestures of 3D
  * points since POINTS-2, docs/191): each point is a numbered dot, a small « + » adds one in the
- * middle of a part. A point dragged slides at its height, along an arrow of the chosen one, up with
+ * middle of a part, another one goes on from the last. A point dragged slides at its height, along an arrow of the chosen one, up with
  * Maj, held on X, Y or Z; the keys move it by 5 cm, Suppr takes it off. Used for platforms, mobile
  * robots and the patrol of a slime (`flat`: it stays on the floor). The points are offsets from
  * `base`, the object's place at the height its route is shown.
@@ -15,7 +15,11 @@ import { pointArrows, type ArrowHost } from './point-arrows';
 export type Offset = [number, number, number];
 export interface WayShown { readonly id: string; readonly base: Vec3; readonly points: readonly Offset[]; readonly flat: boolean;
   /** How much higher than drawn a robot is at each point: the slopes it takes on its way (docs/217). */
-  readonly raised?: readonly number[] }
+  readonly raised?: readonly number[];
+  /** Goes round: the « + » past the last point is on its way home. */
+  readonly closed?: boolean;
+  /** Where its first point is offered, for one that has no way yet (TRAJETS-3). */
+  readonly first?: Offset }
 
 export interface WayPointsHost extends ArrowHost {
   grid(): number;
@@ -29,6 +33,8 @@ export interface WayPointsHost extends ArrowHost {
 
 /** Where the « + » of a part stands along it. */
 const PLUS_AT = 0.7;
+/** How far past the last point the next one is offered (m). */
+const ON = 0.7;
 /** Farthest a point may be from its object: across, and up or down (as the schema). */
 const REACH = [20, 10, 20] as const;
 
@@ -43,15 +49,22 @@ export function mountWayPoints(host: WayPointsHost) {
 
   const at = (offset: readonly number[], raise = 0): Vec3 => [0, 1, 2].map(axis => shown!.base[axis]! + offset[axis]! + (axis === 1 ? raise : 0)) as unknown as Vec3;
   const raiseOf = (index: number) => shown?.raised?.[index] ?? 0;
-  const plusRaise = (index: number) => { const before = index ? raiseOf(index - 1) : 0; return before + (raiseOf(index) - before) * PLUS_AT; };
+  const plusRaise = (index: number) => { if (index >= (shown?.points.length ?? 0)) return index ? raiseOf(index - 1) * (shown?.closed ? 1 - PLUS_AT : 1) : 0; const before = index ? raiseOf(index - 1) : 0; return before + (raiseOf(index) - before) * PLUS_AT; };
   const clamp = (offset: readonly number[]) => offset.map((value, axis) => Math.round(Math.max(-REACH[axis]!, Math.min(REACH[axis]!, value)) * 1000) / 1000) as Offset;
   const place = () => (shown && chosen !== undefined && shown.points[chosen] ? at(shown.points[chosen]!, raiseOf(chosen)) : undefined);
 
   function middles(): Offset[] {
     if (!shown || drag || shown.points.length >= ROUTE_POINTS) return [];
+    if (!shown.points.length) return shown.first ? [shown.first] : [];
     const stops = [[0, 0, 0] as Offset, ...shown.points];
-    // Past the middle, where the part's own label stands.
-    return shown.points.map((point, index) => clamp(point.map((value, axis) => stops[index]![axis]! + (value - stops[index]![axis]!) * PLUS_AT)));
+    // Past the middle, where the part's own arrow is.
+    const between = shown.points.map((point, index) => clamp(point.map((value, axis) => stops[index]![axis]! + (value - stops[index]![axis]!) * PLUS_AT)));
+    const last = stops.at(-1)!, before = stops.at(-2)!;
+    if (shown.closed) return [...between, clamp(last.map(value => value * (1 - PLUS_AT)))];
+    // Straight on from the last point, at its height.
+    const [x, z] = [last[0] - before[0], last[2] - before[2]], length = Math.hypot(x, z);
+    const next = clamp([last[0] + (length ? x / length : 1) * ON, last[1], last[2] + (length ? z / length : 0) * ON]);
+    return next.every((value, axis) => value === last[axis]) ? between : [...between, next];
   }
 
   function draw() {
@@ -76,10 +89,7 @@ export function mountWayPoints(host: WayPointsHost) {
     if (added) host.preview(shown.id, points);
     else draw();
   }
-  const grab = (index: number, insert: boolean, event: PointerEvent) => {
-    void event;
-    begin(index, insert);
-  };
+  const grab = (index: number, insert: boolean, event: PointerEvent) => { if (event.button === 0) begin(index, insert); };
 
   function target(event: PointerEvent): Offset | undefined {
     if (!drag || !shown) return undefined;
@@ -151,6 +161,8 @@ export function mountWayPoints(host: WayPointsHost) {
       if (chosen !== undefined && !next.points[chosen]) chosen = undefined;
       draw();
     },
+    /** A point pressed on a way that was not the chosen one: it is, and its point is dragged at once. */
+    take(index: number) { if (!drag && shown?.points[index]) begin(index, false); },
     /** A press on the view: true when it takes an arrow of the chosen point. */
     pointerDown(event: PointerEvent): boolean {
       if (drag || !arrows.press(place(), event.clientX, event.clientY)) return false;

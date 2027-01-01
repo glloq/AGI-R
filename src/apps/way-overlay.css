@@ -1,0 +1,28 @@
+/* The ways of the characters and platforms over the 3D view (TRAJETS-3, docs/191). */
+.way-layer { position: absolute; inset: 0; overflow: hidden; pointer-events: none; z-index: 1; }
+.way-layer[hidden], .way-layer > [hidden] { display: none; }
+.way-lines { position: absolute; inset: 0; width: 100%; height: 100%; }
+.way-lines path { fill: none; stroke-linecap: round; stroke-linejoin: round; }
+.way-under { stroke: #0c151b; stroke-opacity: .55; stroke-width: 7; }
+.way-over { stroke: #3f9bff; stroke-width: 4; }
+.way-arrows { stroke: #fff; stroke-width: 3; }
+.way-offered .way-over { stroke-dasharray: 2 8; }
+.way-other { opacity: .7; }
+.way-other .way-under { stroke-width: 4; }
+.way-other :is(.way-over, .way-arrows) { stroke: #7db8f5; stroke-width: 2; }
+.way-mark { position: absolute; left: 0; top: 0; }
+.way-start { width: 12px; height: 12px; border-radius: 50%; border: 3px solid #3f9bff; background: #fff; box-shadow: 0 0 0 1px rgba(0, 0, 0, .5); }
+/* A small point, a wider place to take it. */
+.way-stop { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(#7db8f5 0 4px, #0c151b 4.5px 5.5px, transparent 6px); cursor: grab; pointer-events: auto; touch-action: none; }
+.way-stop:hover { background: radial-gradient(#fff 0 5px, #3f9bff 5.5px 8px, transparent 8.5px); }
+.way-layer .way-fixed { pointer-events: none; }
+/* A tool draws in the view, or an object is being placed: the clicks are for it. */
+.stage:is([data-placing], [data-ways="held"]) .way-stop { pointer-events: none; }
+/* Of the other characters, in « Construire » only. */
+.studio-shell:is([data-animate], [data-automate], [data-characters]) :is(.way-other, .way-stop) { display: none; }
+.studio-shell[data-build-plan] .stage > .way-layer { visibility: hidden; }
+/* The points of the chosen way. */
+.route-handle { position: absolute; left: 0; top: 0; width: 20px; height: 20px; border-radius: 50%; background: #3f9bff; border: 2px solid #fff; color: #fff; font: 700 11px/16px system-ui, sans-serif; text-align: center; cursor: grab; pointer-events: auto; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5); touch-action: none; }
+.route-handle:active { cursor: grabbing; }
+.route-handle[data-chosen] { background: #ff8c26; z-index: 1; }
+.route-handle[data-route-plus] { width: 15px; height: 15px; line-height: 11px; background: #59b3ff; border-width: 1px; opacity: 0.9; }

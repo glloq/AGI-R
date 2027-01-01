@@ -1177,6 +1177,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     more.hidden = !on || (editor.robotSelected && robot.open === undefined);
     if (on) shell.dataset.characters = 'sheet'; else { delete shell.dataset.characters; shell.removeAttribute('data-characters-tab'); }
     if (on) await show(clip);
+    // « Construire » is back: so are the ways in its view.
+    else editor.refreshAids();
   }
 
   return {
