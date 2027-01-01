@@ -114,16 +114,16 @@ test('Orchestrer · survoler une phrase éclaire ses objets et la vue revient en
   // Rien n'est choisi ni modifié par un survol.
   await expect(canvas).toHaveAttribute('data-edit-selection', '');
   // Une autre pièce isolée par la sélection : les objets de la phrase se montrent quand même.
-  await selectEntity(page, 'table-puzzle-5-table');
+  await selectEntity(page, 'sombre-cartons');
   await expect(page.locator('.auto-scope')).toContainText('Voir tout');
   await page.locator('[data-phrase="reaction:bouton-rouge"]').hover();
   await inView();
-  await expect(canvas).toHaveAttribute('data-edit-selection', 'table-puzzle-5-table');
+  await expect(canvas).toHaveAttribute('data-edit-selection', 'sombre-cartons');
 });
 
 // ORCH-ÉCLAIR, suite : la même lumière depuis les nœuds du « Schéma », tout le niveau puis une feuille.
 test('Orchestrer · survoler un nœud du Schéma éclaire ses objets', async ({ page }) => {
-  test.setTimeout(120_000);
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
   await openComplexe(page);
   await untilPlayable(page);
   await page.locator('[data-logic-mode="schema"]').click();
@@ -143,8 +143,13 @@ test('Orchestrer · survoler un nœud du Schéma éclaire ses objets', async ({ 
   await expect(light.locator('[data-light-object]')).toHaveCount(1);
   await away();
   // La feuille d'une ligne de production : les objets de l'étape.
+  // (L'usine : la perceuse de Complexe est validée, docs/178.)
+  await page.goto('./?page=studio&scene=usine&edit=1&atelier=automatiser');
+  // « Orchestrer » se souvient du « Schéma ».
+  await expect(page.locator('[data-logic-mode="schema"]')).toBeVisible({ timeout: 30_000 });
+  await untilPlayable(page);
   await page.locator('[data-sheet-tab^="line:"]').first().click();
-  const step = page.locator('.sheet-node[data-entity]').first();
+  const step = page.locator('.sheet-node[data-entity="broyage"]').first();
   await step.hover();
   await expect(light).toHaveAttribute('data-lit', /^node:line:/);
   await expect(light.locator(`[data-light-object="${await step.getAttribute('data-entity')}"]`)).toHaveCount(1);

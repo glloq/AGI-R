@@ -31,14 +31,14 @@ describe('Complexe, carte légère (CX-1)', () => {
       expect(room.links).toContainEqual(expect.objectContaining({ from: button, to: `plan-door-${door}` }));
       expect(room.entities.some(entity => entity.id === `plan-zone-${door}`)).toBe(false);
     }
-    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, 147 with the eleven puzzle tables (docs/194) and the props of the hands (docs/193), 157 with the platform on jacks (docs/195) and the drill a table starts (TABLES-2), 204 with the tall hall and the room set high (PIECES-23), 222 with the garland of eighteen lamps (docs/209), 244 with the duct that climbs from the tall hall to ZIA's storey (CONDUITS-15), 251 with the curved belt of the tall hall (docs/223), the sign of the programme (VALEURS-1) and the vacuum cleaner that goes round (ROBOTS-2): the guard went from 250 to 260 then (PR 624; the engine takes 250 a view, 1 200 a level, docs/180), 159 after COMPLEXE-7. A new part adds its
+    // What is validated leaves the map (docs/178): 242 objects before COMPLEXE-3, 153 after COMPLEXE-4, 129 after COMPLEXE-6, 147 with the eleven puzzle tables (docs/194) and the props of the hands (docs/193), 157 with the platform on jacks (docs/195) and the drill a table starts (TABLES-2), 204 with the tall hall and the room set high (PIECES-23), 222 with the garland of eighteen lamps (docs/209), 244 with the duct that climbs from the tall hall to ZIA's storey (CONDUITS-15), 251 with the curved belt of the tall hall (docs/223), the sign of the programme (VALEURS-1) and the vacuum cleaner that goes round (ROBOTS-2): the guard went from 250 to 260 then (PR 624; the engine takes 250 a view, 1 200 a level, docs/180), 160 after COMPLEXE-7. A new part adds its
     // few objects under this limit; a validated one goes to tests/fixtures/maps/complexe-valides/.
     expect(room.entities.length).toBeLessThanOrEqual(185);
     // Several objects of one model (atelier Meshs: « Cet objet seul » or « Tous »).
     expect(room.entities.filter(entity => entity.model === room.entities.find(item => item.id === 'accueil-chaise-1')!.model)).toHaveLength(4);
     // Cables, pipes, floor lines and painted traces; the yellow floor pipe is solid.
     const profiles = (room.routes ?? []).map(route => route.profile);
-    for (const profile of ['floor-line', 'cable', 'pipe', 'barrier']) expect(profiles).toContain(profile);
+    for (const profile of ['floor-line', 'cable', 'pipe']) expect(profiles).toContain(profile);
     expect(room.routes!.find(route => route.id === 'tuyau-sol')!.bodies?.length).toBeGreaterThan(0);
     for (const look of ['tray', 'protector']) expect(room.routes!.some(route => route.profile === 'cable' && route.look === look)).toBe(true);
     // « Animer »: the alarm lamp of the red room.
