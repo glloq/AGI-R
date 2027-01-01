@@ -1,3 +1,4 @@
+import { isDuctTube } from '../content/duct-tubes';
 import type { WallOpening } from '../content/room';
 import { partLengths } from '../content/wall-openings';
 import { circlePoints, LIGHT_SHAPE, openingBoxes, roomOfPoint, shapePoints, sidesFollow, tourHeight, type LightShape } from '../content/light-shapes';
@@ -221,7 +222,7 @@ export function mountTubeTool(stage: HTMLElement, host: TubeHost) {
   const arrows = pointArrows(host);
 
   const canvas = () => stage.querySelector('canvas');
-  const tubes = () => routesOf(host.room()?.routes).filter(isTube);
+  const tubes = () => routesOf(host.room()?.routes).filter(isTube).filter(tube => !isDuctTube(tube));
   const chosen = () => tubes().find(route => route.id === selected);
   /** Its points with one moved: a pipe, a conduit or a busbar stays at right angles (docs/55 § 5.4). */
   const moveTubePoint = (tube: Tube, index: number, to: TubePoint, base?: readonly TubePoint[]) => movedTube(tube, index, to, tubes(), base);

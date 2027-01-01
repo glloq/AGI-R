@@ -1,5 +1,5 @@
 import { climbConveyor, ductBeltEntities, sideBelt, underOneCommand } from './duct-belt';
-import { ductFillEntities } from './duct-fill';
+import { ductLedEntities } from './duct-fill';
 import { intersection, normalize, subtractAll, type Point, type Rect } from './plan-rects';
 import { ductName } from './duct-name';
 import { FRAME_SIZES, frameFor } from './opening-frame';
@@ -274,6 +274,9 @@ function roofLine(duct: Levelled, index: number, height: number) {
   const leads = climbs.map(climb => (climb.up > 0 ? [climb.start - FOLDED.reach, climb.start] : [climb.end, climb.end + FOLDED.reach]) as [number, number]);
   return { bends, at, over, leads };
 }
+
+/** Where the ceiling over a side bends, `[along, height]` by increasing axis: none on the flat (CONDUITS-32). */
+export const ductRoofBends = (duct: Levelled & { readonly height?: number }, index: number) => roofLine(duct, index, ductHeight(duct)).bends;
 
 /** Height of the underside of a duct's roof at a place along a side, from its storey's floor (CONDUITS-21). */
 export function ductRoofAt(duct: Levelled & { readonly height?: number }, index: number, along: number): number {
@@ -1761,8 +1764,8 @@ export function ductEntities(duct: PlanDuct, around: DuctSurroundings): Entity[]
       } as Entity);
     });
   }
-  // Its insides (lot CONDUITS-2): cables, pipes, LED points, decor gathered by kind.
-  entities.push(...ductFillEntities(duct, sides, levels, height, HALF));
+  // Its LED points (lot CONDUITS-2); its cables and pipes are routes (`duct-tubes.ts`).
+  entities.push(...ductLedEntities(duct, sides, levels, height));
   // Its belt (lot TAPIS-37): on its floor, up its climbs, round its banked corners.
   if (duct.belt) {
     entities.push(...ductBeltEntities({

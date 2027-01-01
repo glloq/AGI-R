@@ -478,3 +478,37 @@ il monte plus haut, puis reste bloqué à la jonction avec le plat.
   maintenant normalement si elle n'est ni huilée ni trop raide.
 
 Rien à refaire dans les niveaux. Essai : `tests/conduits-30.test.ts`.
+
+## 32. CONDUITS-31 (2027-01-01) : des collisions au plus près des pentes
+
+Retour de greg : il avait la place de passer sous un conduit en pente, mais un mur invisible l'arrêtait ; et sur le toit
+d'un conduit, il passait à travers dès la pente.
+
+- **Causes.** Une paroi inclinée bloquait comme la grande boîte qui la contient. Le toit d'une pente n'avait, lui,
+  aucune collision.
+- **Parois** : `slantSlices` (slant-bodies.ts) remplace la grande boîte par une rangée de petites qui suivent la pente
+  (un pas de 12 cm, 40 au plus). On passe dessous dès que la hauteur y est.
+- **Toits et fonds** : dehors, le toit d'une pente est un sol qui monte avec elle (`roofGround`), et son fond un
+  plafond. Dedans, R-01 ne les voit pas : rien n'y change, ni la hauteur libre ni les sauts (`World.underRoof`).
+- **Un toit de plus de 31°** ne se monte pas ; R-01 y glisse sans passer au travers.
+- **Tapis** : celui d'une pente n'entraîne que ce qui est posé dessus. Il portait aussi R-01 roulant sur le toit du
+  conduit.
+
+Calculé au départ du niveau : rien à refaire dans les niveaux enregistrés. Essai : `tests/conduits-31.test.ts`.
+
+## 33. CONDUITS-32 (2027-01-01) : câbles et tuyaux au plafond, d'un seul tenant
+
+Demande de greg : « au plafond ou sur le côté et sans coupures de continuité ».
+
+- Les câbles et tuyaux d'un conduit étaient des boîtes au pied des murs, coupées à chaque virage et absentes des pentes.
+  Ce sont maintenant des tracés du niveau (docs/55), faits par le plan : `src/content/duct-tubes.ts`.
+- **Place** : au ras du plafond, trois câbles le long d'une paroi, deux tuyaux le long de l'autre. R-01 passe dessous,
+  ils ne bloquent rien.
+- **Continuité** : un même câble va d'un bout à l'autre, par les virages et les pentes. Dans une branche, il rejoint le
+  même câble du conduit principal (un té pour les tuyaux). Aux bouts, il rentre dans le toit.
+- **Poids** : plus aucun objet pour eux, et un seul maillage pour tous ceux du niveau. Un niveau a 128 tracés au plus,
+  ceux de l'auteur d'abord ; à court, chaque conduit garde un câble et un tuyau avant qu'un autre en ait plusieurs.
+- **Réglage** : toujours « Intérieur » dans la fiche du conduit. Ils n'apparaissent pas dans la liste des tracés.
+- La carte « Conduits » en montre dans le réseau, sa branche et sa branche en pente.
+
+Un niveau enregistré les prend à la première modification de son plan. Essai : `tests/conduits-32.test.ts`.
