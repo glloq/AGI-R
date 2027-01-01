@@ -149,7 +149,7 @@ test('Orchestrer · survoler un nœud du Schéma éclaire ses objets', async ({ 
   await expect(page.locator('[data-logic-mode="schema"]')).toBeVisible({ timeout: 30_000 });
   await untilPlayable(page);
   await page.locator('[data-sheet-tab^="line:"]').first().click();
-  const step = page.locator('.sheet-node[data-entity]').first();
+  const step = page.locator('.sheet-node[data-entity="broyage"]').first();
   await step.hover();
   await expect(light).toHaveAttribute('data-lit', /^node:line:/);
   await expect(light.locator(`[data-light-object="${await step.getAttribute('data-entity')}"]`)).toHaveCount(1);
