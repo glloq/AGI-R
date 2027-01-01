@@ -10,7 +10,7 @@ test('un bouton et son voyant recopiés : le fil vient avec, Ctrl+Z retire tout'
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
-  await page.locator('[data-equipment-model="kit:wall-button"]').click();
+  await page.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   await page.locator('[data-links]').getByRole('button', { name: '+ Voyant' }).click();
   await page.locator('[data-left-tab="tree"]').click();
   const objects = page.locator('[data-tree-item]').filter({ hasNot: page.locator('[data-tree-item]') }).filter({ hasText: /Bouton mural|Voyant/ });

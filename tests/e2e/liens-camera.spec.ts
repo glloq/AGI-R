@@ -12,7 +12,7 @@ test('caméra : posée au mur en hauteur, « + Quand il détecte… », puis l�
   await page.locator('[data-left-tab="tools"]').click();
   await page.locator('[data-tool-family]', { hasText: 'Médias' }).click();
   await page.locator('[data-tool-tile="camera"]').click();
-  await page.locator('[data-equipment-model="security-camera"]').click();
+  await page.locator('[data-equipment-model="security-camera"]').press('Enter');
   await expect(page.locator('[data-links]')).toContainText('+ Quand il détecte…');
   await page.locator('[data-left-tab="tree"]').click();
   // Carried by a wall, not by the floor.

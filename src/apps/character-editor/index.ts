@@ -1,5 +1,5 @@
 import './character-editor.css';
-import { momentSections, natureSections, natureWord, type BehaviourHost } from './behaviour';
+import { momentSections, natureSections, natureWord, onlySet, type BehaviourHost } from './behaviour';
 import { clipStarters } from '../../content/animation/clip-starters';
 import { addClip, duplicateClip, newClip, updateClip } from '../../content/animation/edit';
 import type { AnimationClip } from '../../content/animation/schema';
@@ -7,11 +7,11 @@ import { aroundCharacter, characterOf, moveRole, moveRoles, movesCharacter, ownC
 import { CARRIED_KEY, parseCarried } from '../../content/player-history';
 import { addMode, carriedAs, carryMode, MODE_NAME, modePlay, modesOf, readyModes, removeMode, renameMode, setModePlay, startMode, withTraits, type ModePlay, type ReadyModes } from '../../content/character-modes';
 import { addVariant, amplify, amplitude, builtMoves, castable, extraGestures, FADE, groupOf, moveClip, moveGroups, ownVersion, placeNear, roleGroup, setOwnMove, standsFor, type MoveGroup } from '../../content/built-moves';
-import { canCompanion } from '../../content/companion';
 import { ENDS, layMoods, setEnd, type End } from '../../content/character-ends';
-import { copyMood, copyMove, twins } from '../../content/character-copy';
+import { copyCharacter, copyMood, copyMove, twins } from '../../content/character-copy';
 import { lives } from '../../content/character-life';
 import { layTemper, temperOf, tempersOf, type TemperId } from '../../content/character-tempers';
+import { bodyPartAt } from '../animation-editor/body-regions';
 import { clipUses } from '../../content/clip-uses';
 import { movesIn, standIns } from '../../content/own-moves';
 import { moveKeys, readyGesture, readyOf, readyOptions } from '../move-keys';
@@ -37,8 +37,13 @@ import { button, el, hint } from '../dom';
 import { robotSettings } from '../robot-settings';
 import type { mountSandboxEditor } from '../sandbox-editor';
 
-/** Lines of the list that are no movement: how it behaves, and what it plays at each moment. */
-const NATURE = '@nature', MOMENTS = '@moments', LIFE = '@life', FIGHT = '@fight', MAP = '@map';
+/** The sheets at the right that are no movement: how it behaves, what it plays at each moment, its fights, its moods drawn. */
+const NATURE = '@nature', MOMENTS = '@moments', FIGHT = '@fight', MAP = '@map';
+const SHEETS: ReadonlySet<string | undefined> = new Set([NATURE, MOMENTS, FIGHT, MAP]);
+/** More movements than this are folded by group, with a field to look for one. */
+const MANY = 16;
+/** docs/238 § 2: the compact R-01 is only seen through its own eyes: it has no movement to look at. */
+const seenShapes = robotModeIds.filter(id => id !== 'compact');
 type Editor = ReturnType<typeof mountSandboxEditor>;
 /** Fewer characters than this are all in sight: nothing to look for. */
 const FEW = 8;
@@ -55,7 +60,8 @@ export interface CharacterEditorHost {
   animate(clip?: string): void;
   /** The editor of « Animer », lent: the character alone over its timeline. */
   animation(): Promise<AnimationEditor | undefined>;
-  addStation(): void;
+  /** « Construire », on the settings of R-01 in the level. */
+  buildRobot(): void;
 }
 export type CharacterEditor = ReturnType<typeof mountCharacterEditor>;
 
@@ -65,7 +71,7 @@ export type CharacterEditor = ReturnType<typeof mountCharacterEditor>;
  * and its pose, over the timeline of « Animer », lent and kept to its joints. It never moves in the level here:
  * its ways and what starts it are set in « Construire ». Everything is the document of the level and its one history.
  */
-export function mountCharacterEditor({ host, editor, openLogic, animate: openAnimate, animation: lend, addStation }: CharacterEditorHost) {
+export function mountCharacterEditor({ host, editor, openLogic, animate: openAnimate, animation: lend, buildRobot }: CharacterEditorHost) {
   const shell = host.querySelector<HTMLElement>('[data-studio]')!;
   const toggle = host.querySelector<HTMLButtonElement>('[data-characters-mode]')!;
   let on = false;
@@ -95,17 +101,24 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   /** The animations of the character chosen. */
   const moves = el('div', { className: 'char-moves' });
   moves.dataset.characterMoves = '';
+  const find = el('input', { type: 'search', placeholder: 'Chercher un mouvement…' });
+  find.setAttribute('aria-label', 'Chercher un mouvement');
+  find.dataset.characterMoveSearch = '';
+  find.oninput = () => { renderMoves(); find.focus({ preventScroll: true }); };
   const left = el('section', { className: 'char-left', hidden: true }, el('h2', {}, 'Personnages'), search, list, moves);
   left.setAttribute('aria-label', 'Personnages du niveau');
   // The two classes give it the look of Construire's inspector: these are the same settings.
   const right = el('section', { className: 'char-right sandbox-editor object-settings', hidden: true });
   right.setAttribute('aria-label', 'Réglages du personnage');
   right.dataset.characterSheet = '';
+  /** Over the sheet: the movement chosen, or one of the sheets of the character. */
+  const tabs = el('nav', { className: 'char-tabs', hidden: true });
+  tabs.setAttribute('aria-label', 'Fiches du personnage');
   /** Under the pose of « Animer »: its mood, how far its joints go. */
   const more = el('section', { className: 'char-right char-more sandbox-editor object-settings', hidden: true });
   more.dataset.characterMore = '';
   host.querySelector('[data-panel="left"]')!.prepend(left);
-  host.querySelector('[data-panel="right"]')!.prepend(right);
+  host.querySelector('[data-panel="right"]')!.prepend(tabs, right);
   host.querySelector('[data-panel="right"]')!.append(more);
 
   // ---- The list ----
@@ -118,7 +131,9 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     return item;
   }
 
-  /** Every character there is: those of the level, then those of the kit it does not have yet. */
+  /** « + Ajouter… » is open: the characters the level does not have yet. */
+  let adding = false;
+  /** Every character of the level, then « + Ajouter… » for those of the kit it does not have yet. */
   function renderList() {
     const room = editor.document;
     if (!room) return;
@@ -134,14 +149,30 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     const shown: HTMLElement[] = [here.childElementCount ? here : hint('Aucun personnage ne correspond.')];
     const others = castable.filter(({ is, name }) => kept(name) && !room.entities.some(is));
-    if (others.length) {
+    if (others.length && !words) {
+      const add = button('+ Ajouter…', () => { adding = !adding; renderList(); list.querySelector<HTMLElement>('[data-character-add]')?.focus({ preventScroll: true }); }, 'Poser dans ce niveau un personnage qu’il n’a pas encore');
+      add.className = 'char-who char-add';
+      add.dataset.characterAdd = '';
+      add.setAttribute('aria-expanded', String(adding));
+      here.append(add);
+      shown[0] = here;
+    }
+    const model = !words && cast.find(({ entity }) => entity.id === subject)?.entity;
+    if (model) {
+      const twin = button('Dupliquer', () => duplicate(model), `Un autre ${short(model.label)} à côté de lui, avec ses humeurs, ses mouvements et ses réactions`);
+      twin.className = 'char-who char-add';
+      twin.dataset.characterDuplicate = '';
+      here.append(twin);
+    }
+    if (others.length && (adding || words)) {
       const more = el('div', { className: 'char-cast char-others' }, ...others.map(({ choice, name }) => {
         const item = button(name, () => void enlist(choice, name), `${name} n’est pas encore dans ce niveau : le poser près du départ de R-01, puis régler ses mouvements`);
         item.className = 'char-who';
         item.dataset.characterCast = choice;
         return item;
       }));
-      shown.push(el('h3', {}, 'Pas encore dans ce niveau'), more);
+      if (words) shown.push(el('h3', {}, 'À ajouter'));
+      shown.push(more);
     }
     list.replaceChildren(...shown);
     if (focused) list.querySelector<HTMLElement>(`[data-character="${CSS.escape(focused)}"]`)?.focus({ preventScroll: true });
@@ -154,10 +185,23 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const fresh = createPiece(room, choice, room.spawn[0], room.spawn[2]), at = placeNear(room, fresh);
     if (!at) return say(`Pas de place libre près du départ pour ${name} : posez-le dans Construire, outil « Personnages ».`);
     const made = { ...fresh, position: at };
+    adding = false;
+    search.value = '';
     if (!editor.commit({ ...room, entities: [...room.entities, made] }, made.id)) return;
     editor.select(made.id);
     editor.frame();
     say(`${name} est posé près du départ de R-01 : sa place se change dans Construire.`);
+  }
+  /** The whole character once more, beside the first one (docs/238 § 2). */
+  function duplicate(entity: Entity) {
+    const room = editor.document, made = room && copyCharacter(room, entity.id);
+    if (!made) return;
+    if ('refusal' in made) return say(made.refusal);
+    if (!editor.commit(made.room, made.id)) return;
+    editor.select(made.id);
+    editor.frame();
+    const left = made.skipped.slice(0, 3).map(label => `« ${label} »`).join(', ');
+    say(`${short(made.room.entities.find(item => item.id === made.id)!.label)} est posé à côté, avec ses humeurs et ses réactions.${left ? ` Restent au premier, car autre chose y sert aussi : ${left}${made.skipped.length > 3 ? '…' : ''}.` : ''}`);
   }
   function say(text: string) {
     left.querySelector('[data-character-said]')?.remove();
@@ -285,7 +329,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         if (use.entity !== entity.id) { editor.select(use.entity!); return; }
         if (use.at === 'mood') { folds.add('mode'); return chooseMode(use.id); }
         if (use.at === 'route') return build(entity.id, 'plays');
-        if (use.at === 'life') { mode = use.id || undefined; move = LIFE; animation?.close(); return render(); }
+        if (use.at === 'life') { mode = use.id || undefined; folds.add('life'); return openSheet(NATURE); }
         chooseMove(entity, use.id);
       };
       const line = button(use.text, go, 'Ouvrir l’endroit où cela se règle');
@@ -315,7 +359,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   /** The modes of the character shown: its own, or the shapes of R-01. */
   function modeNames(room: Room): readonly (readonly [id: string, label: string])[] {
     const entity = room.entities.find(item => item.id === subject);
-    const names = subject === undefined ? robotModeIds.map(id => [id, robotModeLabels[id]] as const) : (modesOf(room, entity)?.names ?? []).map(name => [name, name] as const);
+    const names = subject === undefined ? seenShapes.map(id => [id, robotModeLabels[id]] as const) : (modesOf(room, entity)?.names ?? []).map(name => [name, name] as const);
     // Taken away elsewhere (« Annuler », Orchestrer).
     if (mode !== undefined && !names.some(([id]) => id === mode)) mode = undefined;
     return names;
@@ -338,12 +382,6 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     }
     if (subject === undefined) robot.reshape();
     render();
-    // R-01: what the level allows of this shape is among its settings.
-    if (subject === undefined && id) {
-      const setting = right.querySelector<HTMLElement>(`[data-robot-mode-allowed="${id}"]`), fold = setting?.closest('details');
-      if (fold) fold.open = true;
-      setting?.scrollIntoView({ block: 'center' });
-    }
   }
   function newMode() {
     const room = editor.document, made = room && subject !== undefined ? addMode(room, subject) : undefined;
@@ -407,6 +445,80 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       if (entity && builtMoves(entity).some(item => item.id === id)) chooseMove(entity, id);
     },
   });
+  /** The movement each character was left on, for the tab « Mouvement ». */
+  const lastMove = new Map<string, { readonly move?: string | undefined; readonly clip?: string | undefined; readonly robot?: string | undefined }>();
+  const who = () => subject ?? '@robot';
+  function openSheet(id: string) {
+    if (trial.on) trial.stop();
+    move = id;
+    variant = undefined;
+    refusal = undefined;
+    animation?.close();
+    render();
+  }
+  /** Back to the movement it was left on, or to its first one: shown, not played. */
+  function openMovement() {
+    if (trial.on) trial.stop();
+    const last = lastMove.get(who()), room = editor.document, entity = room?.entities.find(item => item.id === subject);
+    if (subject === undefined) return last?.clip ? animate(last.clip) : robot.choose(last?.robot ?? robot.first);
+    const clip = last?.clip !== undefined && room?.animations?.clips.some(item => item.id === last.clip) ? last.clip : undefined;
+    const back = clip === undefined ? last?.move ?? (entity && builtMoves(entity)[0]?.id) : undefined, own = clip ?? (back === undefined ? undefined : ownOf(entity!, back));
+    move = back;
+    variant = undefined;
+    refusal = undefined;
+    if (own) animation?.open(own); else animation?.close();
+    render();
+  }
+  /** The sheets of the character, side by side over the one shown. */
+  function renderTabs(room: Room) {
+    const entity = room.entities.find(item => item.id === subject);
+    const settings = subject === undefined && robot.open === undefined && !animation?.clip;
+    const sheets: (readonly [id: string, label: string, title: string, pressed: boolean, open: () => void])[] = [['@move', 'Mouvement', 'Le mouvement choisi à gauche : son rythme, son ampleur, ses étapes', subject === undefined ? !settings : !SHEETS.has(move), openMovement]];
+    if (subject === undefined) sheets.push(['@settings', 'Réglages', 'Formes, conduite, capacités', settings, () => { if (animation?.clip) animation.close(); robot.choose(undefined); }]);
+    else if (entity) {
+      sheets.push([NATURE, 'Caractère', `Ce qu’il fait de lui-même, ce qu’il voit et entend, son regard et son repos : ${[natureWord(entity), ...(lives(entity) ? [lifeWord(entity, mode)] : [])].join(', ')}`, move === NATURE, () => openSheet(NATURE)]);
+      if (momentSections(entity, room, behaviours(entity), momentMode(room, entity)).length) sheets.push([MOMENTS, 'Réactions', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…', move === MOMENTS, () => openSheet(MOMENTS)]);
+      if (fights(entity)) sheets.push([FIGHT, 'Combat', `Ses tirs, ses points faibles, combien de tirs il encaisse : ${fightWord(entity, mode)}`, move === FIGHT, () => openSheet(FIGHT)]);
+    }
+    const focused = tabs.contains(document.activeElement) ? (document.activeElement as HTMLElement).dataset.characterBehaviour : undefined;
+    tabs.replaceChildren(...sheets.map(([id, label, title, pressed, open]) => {
+      const tab = button(label, open, title);
+      tab.dataset.characterBehaviour = id;
+      tab.setAttribute('aria-pressed', String(pressed && !trial.on));
+      return tab;
+    }));
+    if (focused) tabs.querySelector<HTMLElement>(`[data-character-behaviour="${focused}"]`)?.focus({ preventScroll: true });
+  }
+  // A part of the body touched in the view opens its sliders (docs/238 § 2): a click, never a drag.
+  let pressed: { readonly x: number; readonly y: number } | undefined;
+  const lifetime = new AbortController();
+  const inView = (event: PointerEvent) => on && event.button === 0 && event.target instanceof HTMLCanvasElement && event.target.closest('.stage') !== null;
+  shell.addEventListener('pointerdown', event => { pressed = inView(event) ? { x: event.clientX, y: event.clientY } : undefined; }, { capture: true, signal: lifetime.signal });
+  shell.addEventListener('pointerup', event => {
+    const from = pressed;
+    pressed = undefined;
+    if (!from || !inView(event) || Math.hypot(event.clientX - from.x, event.clientY - from.y) > 4 || trial.on || SHEETS.has(move)) return;
+    // The editor of the level answers the click first.
+    requestAnimationFrame(() => { if (on) touch(from.x, from.y); });
+  }, { capture: true, signal: lifetime.signal });
+  function touch(x: number, y: number) {
+    const entity = editor.document?.entities.find(item => item.id === subject);
+    let words: string | undefined, open = false;
+    if (subject === undefined) {
+      const found = robot.touch(x, y);
+      if (found) { ({ words, open } = found); if (found.find) more.querySelector(found.find)?.scrollIntoView({ block: 'nearest' }); }
+    } else if (entity && animation) {
+      const { origin, direction } = animation.ray(x, y);
+      words = bodyPartAt(entity, origin, direction);
+      if (words) open = animation.body(words);
+    }
+    if (words === undefined) return;
+    shell.dataset.characterTouched = words;
+    if (!open) {
+      const make = right.querySelector<HTMLButtonElement>('[data-character-modify]');
+      animation?.say(make ? `${words} : « ${make.textContent} », à droite, ouvre ses curseurs.` : `${words} : choisissez un mouvement, puis une de ses étapes.`);
+    }
+  }
   let stepShown = '';
   function robotSteps() {
     robot.follow();
@@ -415,6 +527,9 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     stepShown = now;
     renderSheet();
   }
+  /** The groups of movements open or folded, by character; whose list was last looked through. */
+  const groupsOpen = new Map<string, { readonly open: boolean; readonly chosen: boolean }>();
+  let found: string | undefined;
   /** Its moods, then everything its body does, the original movements and those of the author together. */
   function renderMoves() {
     const room = editor.document;
@@ -427,7 +542,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       plus.dataset.characterModeAdd = '';
       chips.append(plus);
       if (names.length) {
-        const map = button('Schéma', () => { move = MAP; refusal = undefined; animation?.close(); render(); }, 'Ses humeurs et ce qui le fait passer de l’une à l’autre, d’un coup d’œil');
+        const map = button('Schéma', () => openSheet(MAP), 'Ses humeurs et ce qui le fait passer de l’une à l’autre, d’un coup d’œil');
         map.dataset.characterBehaviour = MAP;
         map.setAttribute('aria-pressed', String(move === MAP));
         chips.append(map);
@@ -445,36 +560,14 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       }
     }
     const parts: Node[] = [el('h3', {}, subject === undefined ? 'Ses formes' : 'Humeur'), chips];
-    if (entity) {
-      const line = (id: string, label: string, tag: string, title: string) => {
-        const item = button('', () => { move = id; refusal = undefined; animation?.close(); render(); }, title);
-        item.className = 'char-row';
-        item.dataset.characterBehaviour = id;
-        item.setAttribute('aria-pressed', String(move === id));
-        item.append(el('strong', {}, label), el('small', {}, tag));
-        return item;
-      };
-      const moments = momentSections(entity, room, behaviours(entity), momentMode(room, entity)).length > 0;
-      parts.push(el('h3', {}, 'Comportement'), el('p', { className: 'char-sub' }, 'Essayer ici'), trial.line(entity, room, mode), line(NATURE, 'Son caractère', natureWord(entity), 'Ce qu’il fait de lui-même : ce qu’il voit, son allure, comment il réagit à R-01'),
-        ...(lives(entity) ? [line(LIFE, 'Regard et repos', lifeWord(entity, mode), 'Ce qu’il suit des yeux, comment il respire, ce qu’il fait quand il ne se passe rien')] : []),
-        ...(fights(entity) ? [line(FIGHT, 'Combat', fightWord(entity, mode), 'L’avertissement avant qu’il tire, ses points faibles, combien de tirs il encaisse')] : []),
-        ...(moments ? [line(MOMENTS, 'Ses réactions', 'quoi, quand', 'Le mouvement qu’il joue à chaque moment : à l’arrivée de R-01, quand on le touche…')] : []));
-    }
-    if (!entity) {
-      const settings = button('', () => { if (animation?.clip) animation.close(); robot.choose(undefined); }, 'Départ, formes, conduite, capacités');
-      settings.className = 'char-row';
-      settings.dataset.characterBehaviour = '@settings';
-      settings.setAttribute('aria-pressed', String(robot.open === undefined && !animation?.clip));
-      settings.append(el('strong', {}, 'Ses réglages'), el('small', {}, 'conduite, formes…'));
-      parts.push(el('h3', {}, 'Comportement'), settings);
-    }
     const starters = clipStarters(room), built = entity ? builtMoves(entity) : [];
     const own = new Set(built.map(({ id }) => ownOf(entity!, id)));
     const stands = entity ? standIns(entity) : new Set<string>();
     const clips = (room.animations?.clips ?? []).filter(clip => !own.has(clip.id) && !stands.has(clip.id) && movesCharacter(clip, subject) && (mode === undefined || clip.mode === undefined || clip.mode === mode));
+    const groups: { readonly group: MoveGroup; readonly plus?: HTMLElement; readonly lines: HTMLElement[] }[] = [];
     for (const group of Object.keys(moveGroups) as MoveGroup[]) {
       const [label, role] = moveGroups[group];
-      const lines: Node[] = [];
+      const lines: HTMLElement[] = entity ? [] : robot.lines(room, group);
       for (const item of built.filter(other => groupOf(other) === group)) {
         const mine = ownOf(entity!, item.id);
         const { line, name } = row(item.label, entity!.variants?.[item.id] ? `${entity!.variants[item.id]!.length + 1} au hasard` : mine ? 'modifié' : '', move === item.id, () => chooseMove(entity!, item.id), () => void tryMove(entity!, item.id), `${item.label}\n${item.when}`);
@@ -482,30 +575,42 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
         if (mine) name.dataset.own = mine;
         lines.push(line);
       }
-      if (group === 'look' && entity?.companion && canCompanion(entity)) {
-        const watch = el('input', { type: 'checkbox', checked: entity.companion.watch === true });
-        watch.dataset.characterWatch = '';
-        watch.onchange = () => update(entity.id, item => { const { watch: _watch, ...rest } = item.companion!; void _watch; return { ...item, companion: watch.checked ? { ...rest, watch: true } : rest }; });
-        lines.push(el('label', { className: 'char-check' }, watch, 'Suit R-01 des yeux'));
-      }
       for (const clip of group === 'look' ? [] : clips.filter(other => roleGroup(moveRole(other, starters.get(other.id))) === group)) {
         const { line, name } = row(clip.label, clip.tracks.length ? 'ajouté' : 'vide', move === undefined && clip.id === animation?.clip, () => animate(clip.id), () => tryClip(clip), clip.label);
         name.dataset.characterMove = clip.id;
         lines.push(line);
       }
-      if (!entity) {
-        lines.unshift(...robot.lines(room, group));
-        if (group === 'move' ? !lines.length : group !== 'gesture') { if (lines.length) parts.push(el('h3', {}, label), ...lines); continue; }
-      }
-      if (group === 'look' || (!lines.length && entity && !rolesOf(entity).includes(role))) { if (lines.length) parts.push(el('h3', {}, label), ...lines); continue; }
+      const adds = entity ? group !== 'look' && (lines.length > 0 || rolesOf(entity).includes(role)) : group === 'gesture' || (group === 'move' && lines.length > 0);
+      if (!adds) { if (lines.length) groups.push({ group, lines }); continue; }
       const plus = button('+', () => (entity ? newMove(role) : robot.add()), `Ajouter : ${label.toLowerCase()}`);
       plus.dataset.characterMoveNew = role;
       plus.setAttribute('aria-label', `Ajouter : ${label.toLowerCase()}`);
-      parts.push(el('h3', { className: 'char-role' }, label, plus), ...lines);
+      groups.push({ group, plus, lines });
     }
+    const many = groups.reduce((sum, { lines }) => sum + lines.length, 0) > MANY;
+    if (!many || found !== who()) { find.value = ''; found = who(); }
+    if (many) parts.push(find);
+    const words = find.value.trim().toLowerCase();
+    for (const { group, plus, lines } of groups) {
+      const [label] = moveGroups[group], kept = words ? lines.filter(line => line.textContent!.toLowerCase().includes(words)) : lines;
+      if (words && !kept.length) continue;
+      if (!many) { parts.push(el('h3', { className: 'char-role' }, label, ...(plus ? [plus] : [])), ...lines); continue; }
+      const key = `${who()}:${group}`, chosen = lines.some(line => line.querySelector('[aria-pressed="true"]')), held = groupsOpen.get(key);
+      // The group of the movement chosen opens with it; the author folds and unfolds the others.
+      const open = Boolean(words) || (held?.chosen === chosen ? held.open : chosen || (held?.open ?? group === groups[0]!.group));
+      if (!words) groupsOpen.set(key, { open, chosen });
+      const head = button('', () => { groupsOpen.set(key, { open: !open, chosen }); renderMoves(); moves.querySelector<HTMLElement>(`[data-character-group="${group}"]`)?.focus({ preventScroll: true }); }, open ? 'Replier' : 'Déplier');
+      head.className = 'char-group';
+      head.dataset.characterGroup = group;
+      head.setAttribute('aria-expanded', String(open));
+      head.append(el('span', {}, label), el('small', {}, String(kept.length)));
+      const fold = el('div', { className: 'char-group-lines', hidden: !open }, ...kept);
+      parts.push(el('div', { className: 'char-group-head' }, head, ...(plus ? [plus] : [])), fold);
+    }
+    if (words && !groups.some(({ lines }) => lines.some(line => line.textContent!.toLowerCase().includes(words)))) parts.push(hint('Aucun mouvement ne correspond.'));
     const extras = entity ? extraGestures(entity) : [];
     if (entity && extras.length) {
-      const pick = el('select', {}, new Option('+ Ajouter un geste tout fait…', ''), ...extras.map(([id, { label }]) => new Option(label, id)));
+      const pick = el('select', { hidden: Boolean(words) }, new Option('+ Ajouter un geste tout fait…', ''), ...extras.map(([id, { label }]) => new Option(label, id)));
       pick.setAttribute('aria-label', 'Ajouter un geste tout fait');
       pick.dataset.characterMoveFrom = '';
       pick.onchange = () => void (async () => {
@@ -518,6 +623,10 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       parts.push(pick);
     }
     moves.replaceChildren(...parts);
+    if (!SHEETS.has(move)) lastMove.set(who(), subject !== undefined ? (move === undefined ? { clip: animation?.clip } : { move }) : animation?.clip ? { clip: animation.clip } : robot.open ? { robot: robot.open } : lastMove.get('@robot') ?? {});
+    renderTabs(room);
+    // Under the view, beside what it shows.
+    animation?.under(entity && characterOf(entity) ? trial.line(entity, room, mode) : undefined);
   }
 
   // ---- The sheet ----
@@ -655,12 +764,6 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       temper.dataset.characterModeTemper = '';
       temper.onchange = () => own({ temper: (temper.value || undefined) as 'curious' | 'hunter' | undefined });
       section.append(el('label', { className: 'char-field' }, 'Comportement', temper));
-      if (entity.slime.laser) {
-        const laser = el('input', { type: 'checkbox', checked: traits?.laser !== false });
-        laser.dataset.characterModeLaser = '';
-        laser.onchange = () => own({ laser: laser.checked ? undefined : false });
-        section.append(el('label', { className: 'inline' }, laser, ' Tire au laser dans cette humeur'));
-      }
     }
     const list = passagesInto(entity, room, name, { edit: change, redraw: render, openLogic });
     const settle = button(entity.slime || (mobileRobot(entity) && !entity.courier) ? 'Tous ses passages et son trajet ›' : 'Tous ses passages ›', () => build(entity.id, 'modes'), 'Ce qui le fait changer d’humeur, dans l’inspecteur de Construire');
@@ -911,6 +1014,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     box.dataset.characterBehaviourSheet = move!;
     const sections = nature ? natureSections(entity, room, host) : momentSections(entity, room, host, momentMode(room, entity));
     const own = nature && mode !== undefined && modesOf(room, entity) ? [modeSection(entity, room, mode)] : [];
+    const life = nature && lives(entity) ? [fold('life', `Regard et repos : ${lifeWord(entity, mode)}`, lifeSheet(entity, room, mode, { update, figure, watch: () => trial.start(entity, room, mode, 'calm') }))] : [];
+    if (!nature) return [momentsSheet(box, sections, entity)];
     const senses = nature ? sensesSection(entity, room, { update, figure }) : undefined;
     if (senses) sections.unshift(senses);
     const tempers = nature ? tempersOf(entity) : [];
@@ -922,18 +1027,39 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       pick.onchange = () => { if (pick.value) host.edit(room => layTemper(room, entity.id, pick.value as TemperId)); };
       sections.unshift(el('section', { className: 'form-settings' }, el('label', { className: 'char-field' }, 'Modèle', pick), hint(now ? `${tempers.find(([id]) => id === now)![1].title}. Tout se change ensuite.` : 'Un modèle règle d’un coup sa vue, son allure et ses réactions ; tout se change ensuite.')));
     }
-    box.append(el('h2', {}, `${nature ? 'Son caractère' : 'Ses réactions'}${mode === undefined ? '' : `, « ${mode} »`}`), ...own, ...(own.length && sections.length ? [el('h3', { className: 'char-shared' }, 'Dans toutes ses humeurs')] : []),
-      ...sections, ...(sections.length || own.length ? [] : [hint('Il ne fait rien de lui-même : ajoutez-lui un mouvement, puis choisissez dans Construire ce qui le déclenche.')]));
+    // A mood is shown: what holds in every one of them waits under it, never mixed with its own.
+    box.append(title('Son caractère'), ...own, ...(own.length ? [...life, ...(sections.length ? [fold('shared', 'Dans toutes ses humeurs', ...sections)] : [])] : [...sections, ...life]), ...(sections.length || own.length ? [] : [hint('Il ne fait rien de lui-même : ajoutez-lui un mouvement, puis choisissez dans Construire ce qui le déclenche.')]));
     return [box];
+  }
+
+  const title = (words: string) => el('h2', {}, `${words}${mode === undefined ? '' : `, « ${mode} »`}`);
+  /** « Ses réactions »: the moments that play something, one more asked for by « + Ajouter ». */
+  const wanted = new Set<string>();
+  function momentsSheet(box: HTMLElement, sections: readonly HTMLElement[], entity: Entity) {
+    const of = (moment: string) => `${entity.id}|${mode ?? ''}|${moment}`;
+    const { left: others, shown } = onlySet(sections, moment => wanted.has(of(moment)));
+    box.append(title('Ses réactions'), ...(shown.length ? [] : [hint('Aucun moment réglé : il fait tout à sa façon.')]), ...shown);
+    if (others.length) {
+      const add = el('select', {}, new Option('+ Ajouter un moment…', ''), ...others.map(({ moment, words }) => new Option(words, moment)));
+      add.dataset.characterMomentAdd = '';
+      add.setAttribute('aria-label', 'Ajouter un moment');
+      add.onchange = () => {
+        const moment = add.value;
+        wanted.add(of(moment));
+        renderSheet();
+        right.querySelector<HTMLElement>(`[data-character-moment="${CSS.escape(moment)}"], [data-puppet-moment="${CSS.escape(moment)}"]`)?.focus();
+      };
+      box.append(add);
+    }
+    return box;
   }
 
   function sheetOf(entity: Entity): Node[] {
     const character = characterOf(entity), room = editor.document!;
     if (!character) return [el('h2', {}, entity.label), hint('Cet objet n’est pas un personnage : il se règle dans Construire.')];
-    if (move === LIFE) return [el('h2', {}, `Regard et repos${mode === undefined ? '' : `, « ${mode} »`}`), lifeSheet(entity, room, mode, { update, figure, watch: () => trial.start(entity, room, mode, 'calm') })];
-    if (move === FIGHT) return [el('h2', {}, `Combat${mode === undefined ? '' : `, « ${mode} »`}`), fightSheet(entity, room, mode, { update, figure, laser: () => { const now = editor.document; if (now) editor.commit(withLaser(now), entity.id); }, move: id => chooseMove(entity, id), reactions: () => { move = MOMENTS; render(); } })];
-    if (move === MAP && modesOf(room, entity)) return [moodMap(entity, room, mode, { mood: name => { folds.add('mode'); mode = name; render(); }, passages: () => build(entity.id, 'modes'), reaction: id => openLogic({ at: 'reaction', id }) })];
-    return move === NATURE || move === MOMENTS ? behaviourSheet(entity, room) : moveSection(entity, room);
+    if (move === FIGHT) return [title('Combat'), fightSheet(entity, room, mode, { update, figure, laser: () => { const now = editor.document; if (now) editor.commit(withLaser(now), entity.id); }, move: id => chooseMove(entity, id), reactions: () => openSheet(MOMENTS) })];
+    if (move === MAP && modesOf(room, entity)) return [moodMap(entity, room, mode, { mood: name => { mode = name; openSheet(NATURE); }, passages: () => build(entity.id, 'modes'), reaction: id => openLogic({ at: 'reaction', id }) })];
+    return SHEETS.has(move) ? behaviourSheet(entity, room) : moveSection(entity, room);
   }
   /** Under its pose: what is set once for the character. */
   function moreOf(entity: Entity): Node[] {
@@ -944,8 +1070,10 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     const form = button('Son mesh ›', () => mesh?.click(), 'Changer sa forme et ses pièces dans Meshs');
     form.className = 'link-button';
     form.dataset.characterMesh = '';
+    if (move === FIGHT) return [];
+    if (move === MOMENTS) return [ways];
     return [
-      ...(mode !== undefined && move !== NATURE && move !== LIFE && move !== FIGHT && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
+      ...(mode !== undefined && !SHEETS.has(move) && modesOf(room, entity) ? [fold('mode', `Humeur « ${mode} »`, modeSection(entity, room, mode))] : []),
       fold('freedom', 'Jusqu’où vont ses pièces', freedomSection(entity)),
       fold('cost', `Son coût : ${costWord(costOf(entity, room))}`, costSection(entity, room)),
       ways, ...(mesh && !mesh.hidden ? [form] : []),
@@ -969,7 +1097,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     shown = key;
     const body = editor.robotSelected ? robot.sheet(room) : undefined;
     more.hidden = !on || (editor.robotSelected && !body);
-    if (on) shell.dataset.characters = body || trial.on ? 'body' : 'sheet';
+    if (on) shell.dataset.characters = body || trial.on || (editor.robotSelected && !animation?.clip) ? 'body' : 'sheet';
+    shell.toggleAttribute('data-characters-tab', on && !trial.on && SHEETS.has(move));
     if (body) { right.replaceChildren(...body); more.replaceChildren(...robot.pose(room)); }
     else if (editor.robotSelected) right.replaceChildren(robotSettings(room, {
       document: () => editor.document,
@@ -980,8 +1109,8 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       },
       select: id => editor.select(id),
       refresh: () => renderSheet(),
-      addStation,
       animate,
+      build: buildRobot,
       addGesture: () => robot.add(),
     }));
     else if (entity && trial.on) { right.replaceChildren(...trial.sheet()); more.hidden = true; }
@@ -1037,15 +1166,16 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       on = false;
       asked++;
       trial.stop();
+      animation?.under(undefined);
       if (animation?.visiting) await animation.setOn(false);
       animation = undefined;
       editor.previewOnly(false);
       editor.previewMask(undefined);
     }
     toggle.setAttribute('aria-pressed', String(on));
-    left.hidden = right.hidden = !on;
+    left.hidden = right.hidden = tabs.hidden = !on;
     more.hidden = !on || (editor.robotSelected && robot.open === undefined);
-    if (on) shell.dataset.characters = 'sheet'; else delete shell.dataset.characters;
+    if (on) shell.dataset.characters = 'sheet'; else { delete shell.dataset.characters; shell.removeAttribute('data-characters-tab'); }
     if (on) await show(clip);
   }
 
@@ -1062,11 +1192,13 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       if (clip) animate(clip);
     },
     dispose() {
+      lifetime.abort();
       modeWatch.disconnect();
       void setOn(false);
       stop();
       left.remove();
       right.remove();
+      tabs.remove();
       more.remove();
     },
   };

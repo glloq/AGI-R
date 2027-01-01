@@ -3,9 +3,14 @@ import type { Entity } from '../../content/room';
 import type { Face } from '../../content/surface-materials';
 import { OPEN_UNDERSIDE, stairSteps } from '../../runtime/terrain';
 import { faceUv } from '../../content/uv';
-import { faceSurface, layout, materialKey, type FacePatch } from './geometry';
+import { faceSurface, layout, materialKey, parseMaterialKey, type FacePatch } from './geometry';
 
 type Vec3 = [number, number, number];
+
+/** The sheet of a ventilation duct (CONDUITS-29). */
+const SHEET = 'duct-sheet';
+/** Light an underside of it takes: some of the sky's, as off the floor below. Lit straight from below, it was a black band. */
+const UNDERSIDE: Vec3 = [0.57, -0.6, 0.57];
 
 /**
  * The six faces of a surfaced entity box, each with its own material. The box is the collision
@@ -20,11 +25,15 @@ export function surfacePatches(entity: Pick<Entity, 'surface' | 'size' | 'positi
   if (!entity.colliders || entity.mesh?.lod === 'drawn') return boxPatches(ductWall(entity) ? hung(entity) : entity, [0, 0, 0]);
   const boxes = entity.colliders;
   const shell = ductWall(entity);
+  /** How far the run a piece belongs to goes along an axis: its longest neighbour between the same two sides. */
+  const run = (piece: (typeof boxes)[number], axis: 0 | 2) => Math.max(...boxes
+    .filter(other => Math.abs(other.min[2 - axis]! - piece.min[2 - axis]!) < 1e-4 && Math.abs(other.max[2 - axis]! - piece.max[2 - axis]!) < 1e-4)
+    .map(other => (other.max[axis]! - other.min[axis]!) * entity.size[axis]!));
   return boxes.flatMap(({ min, max }) => {
     const offset = [0, 1, 2].map(axis => ((min[axis]! + max[axis]!) / 2 - 0.5) * entity.size[axis]!) as Vec3;
     const size = [0, 1, 2].map(axis => (max[axis]! - min[axis]!) * entity.size[axis]!) as Vec3;
     const box = { surface: entity.surface, size, position: entity.position.map((value, axis) => value + offset[axis]!) as Vec3 };
-    const patches = boxPatches(shell ? hung(box) : box, offset);
+    const patches = boxPatches(shell ? hung(box) : box, offset, undefined, entity.surface?.material === SHEET && run({ min, max }, 2) > run({ min, max }, 0) ? 'z' : 'x');
     // A duct's shell gathers pieces laid at different heights: each has its foot line, unless it stands on another.
     const based = shell && min[1]! > 1e-6 && !boxes.some(other => Math.abs(other.max[1]! - min[1]!) < 1e-4 && [0, 2].every(axis => Math.min(other.max[axis]!, max[axis]!) - Math.max(other.min[axis]!, min[axis]!) > 1e-4));
     return based ? patches.map(patch => ({ ...patch, base: min[1]! * entity.size[1] })) : patches;
@@ -93,7 +102,7 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { reado
         const way = (patch.face === 'top' ? 1 : -1) / Math.hypot(lean, 1);
         const normal = [0, way, 0];
         normal[axis] = -way * lean;
-        normals.push(...normal);
+        normals.push(...(patch.face === 'bottom' && parseMaterialKey(patch.material).material === SHEET ? UNDERSIDE : normal));
       } else {
         normals.push(...patch.normals.slice(vertex * 3, vertex * 3 + 3));
         // Its edges are slanted: the foot and roof lines measure from them, not from a level.
@@ -167,8 +176,8 @@ function stepped(entity: Sloped, slope: Slope): FacePatch[] {
   }).flat();
 }
 
-/** The faces of one box (`entity`, world centre), positions relative to that centre plus `offset`; `bend` moves its corners. */
-function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offset: Vec3, bend?: (corner: Vec3) => void): FacePatch[] {
+/** The faces of one box (`entity`, world centre), positions relative to that centre plus `offset`; `bend` moves its corners; `way`: where the flanges of a duct's sheet go across it. */
+function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offset: Vec3, bend?: (corner: Vec3) => void, way: 'x' | 'z' = entity.size[2] > entity.size[0] ? 'z' : 'x'): FacePatch[] {
   const patches: FacePatch[] = [];
   const half = entity.size.map(value => value / 2) as Vec3;
   for (const face of Object.keys(layout) as Face[]) {
@@ -194,6 +203,8 @@ function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offse
     if (facing < 0) corners = corners.reverse();
     if (bend) corners.forEach(bend);
     const tint = new Color(surface.tint);
+    // The flanges of a duct go across it, over its roof and under it as on its sides.
+    const turned = normal[1] !== 0 && surface.material === SHEET && way === 'z';
     const positions: number[] = [];
     const normals: number[] = [];
     const uvs: number[] = [];
@@ -201,10 +212,10 @@ function boxPatches(entity: Pick<Entity, 'surface' | 'size' | 'position'>, offse
     for (const index of [0, 1, 2, 0, 2, 3]) {
       const point = corners[index]!;
       positions.push(point[0] + offset[0], point[1] + offset[1], point[2] + offset[2]);
-      normals.push(...normal);
+      normals.push(...(surface.material === SHEET && face === 'bottom' ? UNDERSIDE : normal));
       // Same placement as the « Placement de la texture » preview (content/uv.ts).
       uvs.push(...faceUv(face, { local: [point[u]!, point[v]!], world: [point[u]! + entity.position[u]!, point[v]! + entity.position[v]!] },
-        faceSize, surface.scale, surface.rotation, surface.uv));
+        faceSize, surface.scale, surface.rotation + (turned ? 90 : 0), surface.uv));
     }
     patches.push({ face, material: materialKey(surface), tint: [tint.r, tint.g, tint.b], positions, normals, uvs });
   }

@@ -28,7 +28,7 @@ test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une co
   await page.getByRole('tab', { name: 'Catalogue', exact: true }).click();
   await page.locator('[data-catalog-family="models"]').click();
   const model = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Caisse grain e2e' });
-  await model.click();
+  await model.press('Enter');
   const inspector = page.locator('[data-model-grain-box]');
   await expect(inspector).toBeVisible({ timeout: 15_000 });
   await inspector.getByLabel('Cible').selectOption('0');
@@ -36,7 +36,7 @@ test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une co
   await expect(inspector.getByLabel('Intensité')).toHaveValue('strong');
   const canvas = page.locator('canvas[data-robot-model]');
   const first = await canvas.getAttribute('data-edit-selection');
-  await model.click();
+  await model.press('Enter');
   await expect(canvas).not.toHaveAttribute('data-edit-selection', first!);
   await expect(inspector.getByLabel('Intensité')).toHaveValue('');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);

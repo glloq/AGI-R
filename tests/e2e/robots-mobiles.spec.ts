@@ -15,7 +15,7 @@ test('robot mobile : posé depuis Plateformes, il part tout seul sur son trajet'
   await openTool(left, 'Plateformes');
   await left.locator('[data-platform-tab="robot"]').click();
   await expect(left.locator('[data-equipment-side] [data-equipment-model]')).toHaveCount(6);
-  await left.locator('[data-equipment-side] [data-equipment-model="kit:quadruped"]').click();
+  await left.locator('[data-equipment-side] [data-equipment-model="kit:quadruped"]').press('Enter');
   const sheet = page.locator('[data-mobile-robot="quadruped"]');
   await expect(sheet).toBeVisible();
   // It carries nobody: no « R-01 dessus ».

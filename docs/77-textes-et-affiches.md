@@ -38,7 +38,7 @@ CO-1 (affiches) et CO-2 (écrans) de docs/67.
 
 | Lot | Contenu | Coût jeu | Schéma |
 |---|---|---|---|
-| **AF-1** Pose sur la surface visée | Clic du catalogue : l'élément va sur la face que la caméra regarde (centre de la vue) ; un élément mural remonte l'écran jusqu'à la première paroi. « Déplacer » une affiche ou un texte la fait glisser sur les surfaces (murs, flancs des meubles, portes, dessus des bureaux), tournée vers la pièce, avec le contour vert ou rouge. | 0 (Studio) | non |
+| **AF-1** Pose sur la surface visée | Entrée sur une tuile (un clic la met en main depuis [docs/250](250-poser-en-deux-clics.md)) : l'élément va sur la face que la caméra regarde (centre de la vue) ; un élément mural remonte l'écran jusqu'à la première paroi. « Déplacer » une affiche ou un texte la fait glisser sur les surfaces (murs, flancs des meubles, portes, dessus des bureaux), tournée vers la pièce, avec le contour vert ou rouge. | 0 (Studio) | non |
 | **AF-2** Textes dans l'atlas | Textes, symboles et documents simples rejoignent l'atlas et le dessin unique des affiches fixes (un texte sans fond garde son fond transparent). Complexe : 6 plaques de porte. | négatif (moins de dessins) | non |
 | **AF-3** Polices, feuille A4 et affiches à mise en page | Polices du système en plus (condensée, manuscrite) pour le texte sur fond transparent. Feuille A4 : titre + texte, 3 mises en page (note, titre centré, liste). Panneaux avec ou sans titre, 4 styles d'affiche (bandeau, encadré, alerte, info). | 0 | oui |
 | **AF-4** Plaques | Plaques murales (accueil, direction, WC…) avec pictogramme et texte ; plaque de porte ; plaque en dur à poser sur un bureau (chevalet, recto-verso). Champ `support` : `plate`, `desk`. | ≈ 12 triangles par plaque | oui |

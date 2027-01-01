@@ -15,7 +15,7 @@ test('plateforme à vérins : posée, réglée, puis ramenée à une plateforme 
   const side = left.locator('[data-equipment-side]');
   const items = side.locator('[data-equipment-item]');
   const before = await items.count();
-  await side.locator('[data-equipment-model="prefab:platform-jacks-6"]').click();
+  await side.locator('[data-equipment-model="prefab:platform-jacks-6"]').press('Enter');
   await expect(items).toHaveCount(before + 1);
   await items.filter({ hasText: 'à 6 vérins' }).click();
   const sheet = page.locator('[data-platform-jacks]');

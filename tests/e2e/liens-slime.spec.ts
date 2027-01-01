@@ -10,7 +10,7 @@ test('un slime posé propose « Quand il… » dans Construire et dans Orchestre
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   const tile = page.locator('[data-tool-tile="enemy"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
-  await page.locator('[data-equipment-model="slime"]').click();
+  await page.locator('[data-equipment-model="slime"]').press('Enter');
   await page.locator('[data-slime-temper="hunter"]').click();
   await page.locator('[data-links]').locator('[data-new-reaction]', { hasText: '+ Quand il voit R-01…' }).click();
   await expect(page.locator(hooks.atelier.orchestrer)).toHaveAttribute('aria-pressed', 'true');

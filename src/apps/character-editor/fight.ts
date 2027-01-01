@@ -3,6 +3,7 @@ import { armorIn } from '../../content/mode-traits';
 import { firesLaser } from '../../content/reaction-words';
 import { bodySides, type Entity, type Room } from '../../content/room';
 import { button, el, hint } from '../dom';
+import { slimeSection } from '../slime-panel';
 import type { LifeHost } from './life';
 
 /** « Combat » (docs/238 § 7): the warning before it fires, its weak points, how many shots it takes; in every mood or in one. */
@@ -20,7 +21,7 @@ const SIDES: Readonly<Record<(typeof bodySides)[number], string>> = { front: 'De
 const AIM = 1.2, REST = 3.2;
 const seconds = (value: number) => `${String(Math.round(value * 100) / 100).replace('.', ',')} s`;
 
-export const fights = (entity: Entity) => entity.slime?.laser !== undefined || entity.solid;
+export const fights = (entity: Entity) => entity.slime !== undefined || entity.solid;
 /** In a few words, for the list. */
 export function fightWord(entity: Entity, mode: string | undefined) {
   const armor = armorIn(entity, mode), aim = entity.slime?.laser ? (mode === undefined ? undefined : entity.modeTraits?.[mode]?.aim) ?? entity.slime.aim : undefined;
@@ -32,6 +33,13 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
   const box = el('section', { className: 'char-life' });
   box.dataset.characterFight = own ?? '';
   const { slime } = entity;
+  if (slime && own === undefined) box.append(slimeSection(entity, host.update, 'fight'));
+  if (slime?.laser && own !== undefined) {
+    const fires = el('input', { type: 'checkbox', checked: traits?.laser !== false });
+    fires.dataset.characterModeLaser = '';
+    fires.onchange = () => host.update(entity.id, item => withTraits(item, own, { laser: fires.checked ? undefined : false }));
+    box.append(el('label', { className: 'char-check' }, fires, 'Tire au laser dans cette humeur'));
+  }
   if (slime?.laser) {
     const write = (key: 'aim' | 'rest', value: number | undefined) => host.update(entity.id, item => {
       const { [key]: _old, ...rest } = item.slime!;

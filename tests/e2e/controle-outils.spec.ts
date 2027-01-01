@@ -32,7 +32,7 @@ test('Outils : chaque outil ouvert se présente dans l’inspecteur ; un objet c
   }
   // A speaker posed by a click: on a wall, at ear height, chosen; the tool's text gives way to its settings.
   await openTool(left, 'speaker');
-  await left.locator('[data-equipment-model="speaker"]').click();
+  await left.locator('[data-equipment-model="speaker"]').press('Enter');
   await expect(page.locator('[data-edit-label]')).toHaveValue(/Haut-parleur/);
   await expect(about).toBeHidden();
   expect(Number(await page.locator('[data-edit-position]').nth(1).inputValue())).toBeGreaterThan(1.2);

@@ -364,6 +364,7 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 /* « Personnages »: the steps of the movement as cards, its tracks under them. */
 .anim-steps:not([hidden]) { display: grid; gap: 6px; padding: 6px 10px 8px; flex: none; border-top: 1px solid var(--line); }
 .anim-steps-head { display: flex; align-items: center; gap: 10px; }
+.anim-steps-head strong { flex: 1; width: 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .anim-steps-head small { margin-left: auto; color: var(--muted); }
 .anim-steps-cards { display: flex; align-items: stretch; gap: 6px; overflow-x: auto; }
 .anim-steps button { flex: none; padding: 4px 10px; font-size: .85rem; }

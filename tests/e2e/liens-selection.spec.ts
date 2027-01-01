@@ -57,9 +57,9 @@ test('Orchestrer vide : une énigme toute prête en un clic, ce qui manque est d
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   const label = page.locator('[data-edit-label]');
-  await page.locator('[data-equipment-model="kit:wall-button"]').click();
+  await page.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   await expect(label).toHaveValue('Bouton mural');
-  await page.locator('[data-equipment-model="kit:wall-button"]').click();
+  await page.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   await expect(label).toHaveValue('Bouton mural 2');
 
   await page.locator(hooks.atelier.orchestrer).click();
@@ -97,7 +97,7 @@ test('d’un bouton à une animation : posé à hauteur de R-01, voyant à côt�
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
-  await page.locator('[data-equipment-model="kit:wall-button"]').click();
+  await page.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   const height = page.locator('[data-edit-position]').nth(1);
   await expect.poll(async () => Number(await height.inputValue())).toBeGreaterThanOrEqual(0.35);
   const up = await height.inputValue();
@@ -157,7 +157,7 @@ test('une borne d’arcade posée est choisie aussitôt : « + Fin du niveau » 
   await page.locator('[data-left-tab="tools"]').click();
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   await page.locator('[data-tool-tile="minigame"]').click();
-  await page.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await page.locator('[data-equipment-model="prefab:arcade-cabinet"]').press('Enter');
   await expect(page.locator('[data-assembly-panel]')).toBeVisible();
   await page.locator('[data-create-target="exit"]').click();
   await expect(page.locator('[data-edit-label]')).toHaveValue('Fin du niveau');

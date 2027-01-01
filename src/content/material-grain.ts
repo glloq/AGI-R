@@ -32,7 +32,7 @@ const surfaceGrainPatterns: Record<ProceduralMaterialId, GrainPattern> = {
   'ceiling-tiles': 'resin', 'rubber-floor': 'resin',
   painted: 'painted', 'brushed-metal': 'painted', 'tread-plate': 'painted',
   grating: 'painted', panels: 'painted', hazard: 'painted', corrugated: 'painted',
-  rust: 'painted', perforated: 'painted',
+  'duct-sheet': 'painted', rust: 'painted', perforated: 'painted',
 };
 
 export function grainForSurface(material: string): GrainPattern | undefined {

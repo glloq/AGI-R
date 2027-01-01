@@ -35,7 +35,7 @@ test('vue de dessus : glisser un objet le déplace au sol sans le soulever ; son
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
-  await page.locator('[data-equipment-model="kit:card-reader"]').click();
+  await page.locator('[data-equipment-model="kit:card-reader"]').press('Enter');
 
   // « Son » : the reader's sounds, chosen here and written as the atelier Sons does.
   const sounds = page.locator('[data-object-sounds]');
@@ -97,11 +97,11 @@ test('LIENS-28 à 32 : deux leviers pour une sortie, et un dialogue de ZIA lanc�
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   const lever = page.locator('[data-equipment-model="lever"]').first();
-  await lever.click();
+  await lever.press('Enter');
   const message = page.locator('[data-edit-message]');
   await page.locator('[data-create-target="exit"]').click();
   await expect(message).toContainText('commande maintenant « Fin du niveau »');
-  await lever.click();
+  await lever.press('Enter');
   await page.locator('[data-command-step]').selectOption('2');
   const add = page.locator('[data-connection-add]');
   const both = (await add.locator('option').allTextContents()).find(text => /^Fin du niveau.*les deux/.test(text))!;
@@ -131,7 +131,7 @@ test('LIENS-36 : une cible laser des Actionneurs déverrouille la fin du niveau'
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   const tile = page.locator('[data-tool-tile="actuator"]');
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
-  await page.locator('[data-equipment-model="laser-target"]').click();
+  await page.locator('[data-equipment-model="laser-target"]').press('Enter');
   await expect(page.locator('[data-field="keep"]')).toBeChecked();
   // In front of R-01 (4, 0, 3, facing north), where the centre of the picture aims.
   const at = page.locator('[data-edit-position]');

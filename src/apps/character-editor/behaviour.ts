@@ -57,7 +57,7 @@ function fieldRow(entity: Entity, key: string, field: Field, host: BehaviourHost
 /** « Son caractère »: what it does by itself, how far it sees, how fast it goes. */
 export function natureSections(entity: Entity, room: Room, host: BehaviourHost): HTMLElement[] {
   const found: HTMLElement[] = [], type = entity.mechanism?.type;
-  if (entity.slime) found.push(slimeSection(entity, host.update, false));
+  if (entity.slime) found.push(slimeSection(entity, host.update, 'nature'));
   const minds = companionSection(entity, room, host.edit);
   if (minds) found.push(minds);
   if (type === 'clerk' || type === 'z-pet') {
@@ -86,7 +86,22 @@ export function momentSections(entity: Entity, room: Room, host: BehaviourHost, 
   return [puppetGesturesSection(entity, room, host.edit, host.open, mode), behaviourMomentsSection(entity, room, host, mode), shotMomentsSection(entity, room, host, mode)].filter(section => section !== undefined);
 }
 
-/** In a word, on its line of the list. */
+/** One row by moment in both lists (`clerk-panel.ts`, `character-moments.ts`). */
+const momentOf = (row: Element) => { const pick = row.querySelector<HTMLSelectElement>('select')!; return { pick, moment: pick.dataset.puppetMoment ?? pick.dataset.characterMoment!, words: row.querySelector('span')!.textContent! }; };
+/** The same sections, less the moments nothing is chosen for; `asked`: one of them to choose now. */
+export function onlySet(sections: readonly HTMLElement[], asked: (moment: string) => boolean) {
+  const left: { readonly moment: string; readonly words: string }[] = [];
+  const shown = sections.filter(section => {
+    const rows = [...section.querySelectorAll('.clerk-gesture')], kept = rows.filter(row => { const { pick, moment } = momentOf(row); return pick.value !== '' || asked(moment); });
+    for (const row of rows) if (!kept.includes(row)) { const { moment, words } = momentOf(row); left.push({ moment, words }); row.remove(); }
+    const fold = section.querySelector('.choice-fold');
+    if (fold) fold.replaceWith(...fold.querySelectorAll('.clerk-gesture'));
+    return kept.length > 0;
+  });
+  return { left, shown };
+}
+
+/** In a word, on its tab. */
 export function natureWord(entity: Entity): string {
   if (entity.slime) return entity.slime.temper === 'hunter' ? 'chasseur' : 'curieux';
   if (entity.courier) return entity.courier.start === 'follow' ? 'suit R-01' : entity.courier.start === 'carry' ? 'porte' : 'sur demande';

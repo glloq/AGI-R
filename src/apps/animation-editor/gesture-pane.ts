@@ -52,6 +52,8 @@ export interface GesturePanel {
   /** The shape a gesture is seen in, and R-01 put in a pose of it: for the pictures of its steps. */
   shapeOf(gesture: RobotGesture): RobotModeId;
   picture(gesture: RobotGesture, seconds: number): void;
+  /** The part of R-01 under the pointer; undefined: beside it, or « Poser » has the view. */
+  partAt(x: number, y: number): PosePart | undefined;
   /** A pose being set by a slider: shown, not written. */
   pose(gesture: RobotGesture, key: number): void;
 }
@@ -201,6 +203,43 @@ export function mountGestures(bench: Workbench): GesturePanel {
   let posing: (() => void) | undefined;
   const PART_NAMES: Record<PosePart, string> = { head: 'la tête', hull: 'la coque', left: 'la chenille gauche', right: 'la chenille droite', leftHand: 'la main gauche', rightHand: 'la main droite', leftFoot: 'le pied gauche', rightFoot: 'le pied droit' };
 
+  /** The part of R-01 nearest the pointer on the screen, if the pointer is on R-01. */
+  const robotPartAt = (x: number, y: number, at?: GestureKey): { part: PosePart; facing: number } | undefined => {
+    const session = bench.session();
+    const world = session.world;
+    const { scale } = world.size;
+    const [px, py, pz] = world.player as readonly number[] as [number, number, number];
+    const right = [Math.cos(world.heading), 0, -Math.sin(world.heading)] as const;
+    const neck = ((at?.neck ?? 0) + (at?.lift ?? 0)) / 100;
+    const point = (side: number, height: number) => session.edit.project([px + right[0] * side * scale, py + height * scale, pz + right[2] * side * scale]);
+    const anchors: [PosePart, readonly [number, number]][] = [
+      ['head', point(0, robotDimensions.eyeHeight + world.body.head + neck)],
+      ['hull', point(0, world.body.mode === 'humanoid' ? 0.42 : 0.2)],
+      // Standing, the foot is what moves, the track with it.
+      [world.body.mode === 'humanoid' ? 'leftFoot' : 'left', point(-0.15, 0.05)],
+      [world.body.mode === 'humanoid' ? 'rightFoot' : 'right', point(0.15, 0.05)],
+    ];
+    if (world.body.mode !== 'compact') for (const [part, side] of [['leftHand', 'L'], ['rightHand', 'R']] as const) {
+      const hand = session.edit.robotHand(side);
+      if (hand) anchors.push([part, session.edit.project(hand)]);
+    }
+    const centre = anchors[1]![1];
+    const head = anchors[0]![1];
+    // Within about R-01's size on the screen.
+    const reach = Math.max(24, Math.hypot(head[0] - centre[0], head[1] - centre[1]) * 0.9);
+    let best: PosePart | undefined;
+    let distance = reach;
+    for (const [part, [ax, ay]] of anchors) {
+      // A hand is small, over the rest: only close to it.
+      const d = Math.hypot(ax - x, ay - y) * (part.endsWith('Hand') ? 2 : 1);
+      if (d <= distance) { distance = d; best = part; }
+    }
+    if (!best) return undefined;
+    // R-01's right on the screen: a drag to it moves to the robot's right, whichever way it faces.
+    const facing = Math.sign(anchors[3]![1][0] - anchors[2]![1][0]) || 1;
+    return { part: best, facing };
+  };
+
   /**
    * « Poser » (docs/36 § 12.7): while armed, a drag that starts on R-01 in the view poses the
    * chosen key — on the head (turn, lift; Maj: lean, neck), the hull (height, lean; Maj: raise the
@@ -220,43 +259,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const found = gestures().find(item => item.id === gesture.id);
       return found ? { found, at: found.keys[key] } : undefined;
     };
-    /** The part of R-01 nearest the pointer on the screen, if the pointer is on R-01. */
-    const partAt = (x: number, y: number): { part: PosePart; facing: number } | undefined => {
-      const session = bench.session();
-      const world = session.world;
-      const { scale } = world.size;
-      const [px, py, pz] = world.player as readonly number[] as [number, number, number];
-      const right = [Math.cos(world.heading), 0, -Math.sin(world.heading)] as const;
-      const at = chosenKey()?.at;
-      const neck = ((at?.neck ?? 0) + (at?.lift ?? 0)) / 100;
-      const point = (side: number, height: number) => session.edit.project([px + right[0] * side * scale, py + height * scale, pz + right[2] * side * scale]);
-      const anchors: [PosePart, readonly [number, number]][] = [
-        ['head', point(0, robotDimensions.eyeHeight + world.body.head + neck)],
-        ['hull', point(0, world.body.mode === 'humanoid' ? 0.42 : 0.2)],
-        // Standing, the foot is what moves, the track with it.
-        [world.body.mode === 'humanoid' ? 'leftFoot' : 'left', point(-0.15, 0.05)],
-        [world.body.mode === 'humanoid' ? 'rightFoot' : 'right', point(0.15, 0.05)],
-      ];
-      if (world.body.mode !== 'compact') for (const [part, side] of [['leftHand', 'L'], ['rightHand', 'R']] as const) {
-        const hand = session.edit.robotHand(side);
-        if (hand) anchors.push([part, session.edit.project(hand)]);
-      }
-      const centre = anchors[1]![1];
-      const head = anchors[0]![1];
-      // Within about R-01's size on the screen.
-      const reach = Math.max(24, Math.hypot(head[0] - centre[0], head[1] - centre[1]) * 0.9);
-      let best: PosePart | undefined;
-      let distance = reach;
-      for (const [part, [ax, ay]] of anchors) {
-        // A hand is small, over the rest: only close to it.
-        const d = Math.hypot(ax - x, ay - y) * (part.endsWith('Hand') ? 2 : 1);
-        if (d <= distance) { distance = d; best = part; }
-      }
-      if (!best) return undefined;
-      // R-01's right on the screen: a drag to it moves to the robot's right, whichever way it faces.
-      const facing = Math.sign(anchors[3]![1][0] - anchors[2]![1][0]) || 1;
-      return { part: best, facing };
-    };
+    const partAt = (x: number, y: number) => robotPartAt(x, y, chosenKey()?.at);
     let drag: { part: PosePart; facing: number; x: number; y: number; index: number; base: GestureKey; next?: GestureKey } | undefined;
     const marker = (name: 'posing' | 'poseHover', value: string | undefined) => {
       const pane = document.querySelector<HTMLElement>('[data-anim-gestures]');
@@ -940,6 +943,7 @@ export function mountGestures(bench: Workbench): GesturePanel {
       key = at;
     },
     get at() { return { id: chosen, key }; },
+    partAt: (x, y) => (posing || aiming ? undefined : robotPartAt(x, y, gestures().find(({ id }) => id === chosen)?.keys[key])?.part),
     stand(shape) {
       // Asked again after a change of the level: its robot is a new one, in its own shape.
       if (shape === stance && (shape === undefined || bench.session().world.body.mode === shape)) return;

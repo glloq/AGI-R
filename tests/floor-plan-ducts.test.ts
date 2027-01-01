@@ -329,7 +329,7 @@ describe('hauteur libre, habillage et lumière des conduits (PL-10c)', () => {
     expect(checkFloorPlan(plan)).toEqual([]);
     const entities = floorPlanEntities(plan);
     const wall = entities.find(item => item.label.startsWith('Paroi'))!;
-    expect(wall.surface).toMatchObject({ material: 'corrugated' });
+    expect(wall.surface).toMatchObject({ material: 'duct-sheet' });
     const plate = entities.find(item => item.label.startsWith('Fond'))!;
     expect(plate.position[1] + plate.size[1] / 2).toBeCloseTo(0.01, 6);
     expect(entities.filter(item => item.id.startsWith('plan-duct-c1-light-'))).toHaveLength(1);

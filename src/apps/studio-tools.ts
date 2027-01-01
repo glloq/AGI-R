@@ -6,7 +6,7 @@ import { handGesture, handGets, HULL } from '../content/hand-traits';
 import { createPiece, pieceMount, socketCompanion } from '../content/pieces';
 import { withFreshLabels } from '../content/fresh-label';
 import { insertPrefab, leadOf } from '../content/prefabs';
-import type { Entity } from '../content/room';
+import type { Entity, Room } from '../content/room';
 import { describeError } from '../content/validation-messages';
 import { aimEntity, placeBeside, placeOn, surfaceHit, type SurfaceHit } from '../runtime/placement';
 import { lengthened } from '../content/belt-length';
@@ -17,7 +17,8 @@ import { covers, placeEnd } from './source-place';
 import { footOfWall, wallBeside } from './drop-aside';
 import { ROBOT_OBJECT, robotObject } from './robot-object';
 import { ports } from '../content/room';
-import { proposeLink } from '../content/room-edit';
+import { freelyTurnable, proposeLink, turnAssembly } from '../content/room-edit';
+import { mountTilePlacing } from './tile-placing';
 import { inferParents } from '../content/hierarchy';
 import type { mountSandboxEditor } from './sandbox-editor';
 import type { startSession } from './session';
@@ -38,8 +39,8 @@ type Vec3 = [number, number, number];
 
 /** What a drop at the cursor would do: a new entity or a prefab. */
 type Proposal =
-  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity; onBelt?: true; longer?: number }
-  | { kind: 'prefab'; key: string; at: Vec3; valid: boolean; reason?: string };
+  | { kind: 'entity'; entity: Entity; valid: boolean; reason?: string; companion?: Entity; onBelt?: true; onWall?: true; longer?: number }
+  | { kind: 'prefab'; key: string; at: Vec3; turn?: number; valid: boolean; reason?: string };
 
 /** A wall control placed by a click sits at least this high (m): the prefabs of the repository use 0.3 to 0.5. */
 const HAND_HEIGHT = 0.35;
@@ -64,6 +65,8 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
    */
   let startDrag: { pointer: number; x: number; y: number; moved: boolean; drag: boolean; capsule?: Entity; to?: Vec3; valid: boolean } | undefined;
 
+  /** Set while a plan covers the view: draws there what is about to be placed. */
+  let planShow: ((box: { position: Vec3; size: Vec3 } | undefined, valid: boolean) => void) | undefined;
   /** Set while a plan covers the view: the ray of a page point (undefined: the 3D view's). */
   let planRay: ((x: number, y: number) => { origin: Vec3; direction: Vec3 } | undefined) | undefined;
 
@@ -83,7 +86,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
 
   const propose = (choice: string, x: number, y: number) => proposeOn(choice, hitAt(x, y));
 
-  function proposeOn(choice: string, hit: SurfaceHit | undefined): Proposal | undefined {
+  function proposeOn(choice: string, hit: SurfaceHit | undefined, turn = 0): Proposal | undefined {
     const room = editor.document;
     if (!room || !hit) return undefined;
     // The editor hides the ceilings: a hanging poster (lot AF-5) or a ceiling lamp (lot LAMPES-1,
@@ -96,16 +99,16 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     if (choice.startsWith('prefab:')) {
       const floor = hit.normal[1] > 0.5;
       const at: Vec3 = [snap(hit.point[0], editor.grid), Number(hit.point[1].toFixed(3)), snap(hit.point[2], editor.grid)];
-      return { kind: 'prefab', key: choice.slice(7), at, valid: floor, reason: floor ? undefined : 'Un prefab se pose sur une surface horizontale.' };
+      return { kind: 'prefab', key: choice.slice(7), at, turn, valid: floor, reason: floor ? undefined : 'Un prefab se pose sur une surface horizontale.' };
     }
     try {
       const entity = createPiece(room, choice, hit.point[0], hit.point[2]);
       // A machine of a production line stands astride the belt it is aimed at, not on it (docs/172).
       const line = astride(room, entity, hit, editor.grid);
       if (line) return onLine(line);
-      const placed = placeOn(room, entity, hit, pieceMount(choice), editor.grid);
+      const placed = placeOn(room, entity, hit, pieceMount(choice), editor.grid, turn);
       // Linked to what it was dropped on (table, wall, ceiling): it follows it in the editor.
-      const proposal: Proposal = { kind: 'entity', ...placed, entity: { ...placed.entity, parent: hit.entity.id } };
+      const proposal: Proposal = { kind: 'entity', ...placed, entity: { ...placed.entity, parent: hit.entity.id }, ...(Math.abs(hit.normal[1]) < 0.5 ? { onWall: true } : {}) };
       const companion = placed.valid ? companionOf(placed.entity, hit.normal as Vec3) : undefined;
       return companion ? { ...proposal, companion } : proposal;
     } catch (error) {
@@ -118,16 +121,16 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
    * beside. What stands goes to the foot of the wall under the pointer, what hangs on the wall next
    * to the floor under it. The preview shows that place while the tile is dragged.
    */
-  function proposeDrop(choice: string, x: number, y: number): Proposal | undefined {
+  function proposeDrop(choice: string, x: number, y: number, turn = 0): Proposal | undefined {
     const room = editor.document;
     const hit = hitAt(x, y);
-    const first = proposeOn(choice, hit);
+    const first = proposeOn(choice, hit, turn);
     if (!room || !hit || !first || first.valid) return first;
     const mount = choice.startsWith('prefab:') ? 'floor' : pieceMount(choice);
     let aside: Proposal | undefined;
     if (mount !== 'wall' && Math.abs(hit.normal[1]) < 0.5) {
       // A ceiling lamp too: from that floor point, `proposeOn` goes up to the ceiling.
-      aside = proposeOn(choice, footOfWall(room, hit, sizeOf(first), editor.grid));
+      aside = proposeOn(choice, footOfWall(room, hit, sizeOf(first), editor.grid), turn);
     } else if (mount === 'wall' && hit.normal[1] > 0.5 && first.kind === 'entity') {
       const usual = hangingHeight(createPiece(room, choice)) || 1.3;
       const control = handGesture(first.entity) !== undefined;
@@ -178,6 +181,14 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     else edit.ghost({ position: [proposal.at[0], proposal.at[1] + 0.15, proposal.at[2]], size: [0.3, 0.3, 0.3] }, proposal.valid);
   }
 
+  /** The level with a prefab in it, turned as the author turned it before placing it. */
+  function withPrefab(room: Room, { key, at, turn }: Proposal & { kind: 'prefab' }) {
+    const inserted = insertPrefab(room, key, at);
+    if (!turn) return inserted;
+    const known = new Set(room.entities.map(entity => entity.id));
+    return { ...inserted, entities: [...inserted.entities.filter(entity => known.has(entity.id)), ...turnAssembly(inserted.entities.filter(entity => !known.has(entity.id)), at, turn)] };
+  }
+
   function apply(proposal: Proposal) {
     const room = editor.document;
     if (!room) return false;
@@ -197,7 +208,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       return done;
     }
     try {
-      const inserted = insertPrefab(room, proposal.key, proposal.at);
+      const inserted = withPrefab(room, proposal);
       const known = new Set(room.entities.map(entity => entity.id));
       const named = withFreshLabels(room, inserted.entities.filter(entity => !known.has(entity.id)));
       // LIENS-11: chosen as soon as it is placed, like a single object: its settings and its links show.
@@ -249,7 +260,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
   }
 
   (stage.parentElement ?? stage).addEventListener('pointerdown', event => {
-    if (tool || startDrag || !editor.editing || event.button !== 0 || event.shiftKey || !(event.target instanceof HTMLCanvasElement)) return;
+    if (tool || startDrag || placing.on || !editor.editing || event.button !== 0 || event.shiftKey || !(event.target instanceof HTMLCanvasElement)) return;
     const under = startUnder(event.clientX, event.clientY);
     const gesture = under && editor.startGesture(event.clientX, event.clientY);
     if (!under || !gesture) return;
@@ -479,7 +490,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
     if (proposal.kind === 'entity') return [proposal.entity];
     try {
       const known = new Set(room.entities.map(entity => entity.id));
-      return insertPrefab(room, proposal.key, proposal.at).entities.filter(entity => !known.has(entity.id));
+      return withPrefab(room, proposal).entities.filter(entity => !known.has(entity.id));
     } catch {
       return [];
     }
@@ -528,11 +539,38 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
   const tileNamed = (choice: string, proposal: Proposal): Proposal => proposal.kind === 'entity'
     ? { ...proposal, entity: { ...proposal.entity, label: toolName(choice, proposal.entity.label) } } : proposal;
 
+  /** A tile clicked, then its place clicked in the view (POSE-1, docs/250). */
+  const placing = mountTilePlacing(stage, editor, session, {
+    propose(choice, x, y, turn, named) {
+      const found = proposeDrop(choice, x, y, turn);
+      if (!found) return undefined;
+      const proposal = named ? tileNamed(choice, found) : found;
+      const entities = [...added(proposal), ...(proposal.kind === 'entity' && proposal.companion ? [proposal.companion] : [])];
+      return {
+        entities, valid: proposal.valid,
+        turns: proposal.kind === 'prefab' ? 'quarter' : (proposal.onWall && proposal.valid) || proposal.onBelt ? 'none' : freelyTurnable(proposal.entity) ? 'free' : 'quarter',
+        apply: () => apply(proposal),
+      };
+    },
+    fixed: choice => !choice.startsWith('prefab:') && pieceMount(choice) === 'wall',
+    showOnPlan(box, valid) { planShow?.(box, valid); },
+  });
+
   return {
     centre,
+    /** The tile's object follows the pointer until it is placed by a click; the same tile again lets it go. */
+    pick(choice: string, label: string, fromTile = false) {
+      if (tool) {
+        tool = undefined;
+        stage.querySelector('canvas')?.removeAttribute('data-studio-tool');
+      }
+      placing.start(choice, label, fromTile);
+    },
+    /** Lets go of the object that follows the pointer. */
+    stopPlacing: () => placing.stop(),
     addEnd,
     /** Lot PV-3b: the rays of the plan that covers the view, or undefined to aim in 3D again. */
-    aimFrom(ray: typeof planRay) { planRay = ray; },
+    aimFrom(ray: typeof planRay, showThere?: typeof planShow) { planRay = ray; planShow = showThere; },
     /** Updates the drop preview for the element being dragged; returns whether a drop is possible. */
     preview(choice: string, x: number, y: number) {
       if (!editor.editing) return false;
@@ -586,7 +624,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       if (!room || !proposal) return undefined;
       if (proposal.kind === 'entity') return [proposal.entity, ...proposal.companion ? [proposal.companion] : []];
       try {
-        const inserted = insertPrefab(room, proposal.key, proposal.at);
+        const inserted = withPrefab(room, proposal);
         return inserted.entities.filter(entity => !room.entities.some(item => item.id === entity.id));
       } catch {
         return undefined;
@@ -621,7 +659,7 @@ export function mountStudioTools(stage: HTMLElement, editor: Editor, session: ()
       stage.querySelector('canvas')?.setAttribute('data-studio-tool', 'point');
       editor.report('Cliquez sur l’objet, là où les particules sortent (Échap pour annuler).');
     },
-    dispose() { controller.abort(); },
+    dispose() { placing.dispose(); controller.abort(); },
   };
 }
 

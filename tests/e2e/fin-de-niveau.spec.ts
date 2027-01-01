@@ -101,7 +101,7 @@ test('FIN-1 : un point « Fin du niveau » posé depuis Outils finit le niveau q
   await page.locator('[data-left-tab="tools"]').click();
   await page.locator('[data-tool-family]', { hasText: 'Interact' }).click();
   await page.locator('[data-tool-tile="level"]').click();
-  await page.locator('[data-equipment-model="exit"]').click();
+  await page.locator('[data-equipment-model="exit"]').press('Enter');
   await expect(page.locator('[data-edit-label]')).toHaveValue('Fin du niveau');
   await page.screenshot({ path: 'test-results/fin-lab.png' });
   // Brought onto R-01's start: the test ends as soon as it plays, with no words nor statistics to show.

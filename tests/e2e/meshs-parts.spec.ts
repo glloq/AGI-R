@@ -69,7 +69,7 @@ test('Meshs : rendre une porte mobile, placer son pivot, essayer, publier, la re
   await page.locator('[data-catalog-family="models"]').click();
   const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Armoire e2e' });
   await expect(item).toHaveCount(1);
-  await item.click();
+  await item.press('Enter');
   await expect(canvas).toHaveAttribute('data-imported-models', /[1-9]/);
   await expect(canvas).toHaveAttribute('data-edit-selection', /./);
   const placed = (await canvas.getAttribute('data-edit-selection'))!;
@@ -265,7 +265,7 @@ test('Meshs : un clip enchaîne deux pièces — clés, parts, jouer, publier ; 
   await page.locator('[data-catalog-family="models"]').click();
   const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Clip e2e' });
   await expect(item).toHaveCount(1);
-  await item.click();
+  await item.press('Enter');
   await expect(canvas).toHaveAttribute('data-imported-models', /[1-9]/);
   await page.locator('[data-edit-mode]').click();
   await expect(page.locator('[data-sandbox-editor]')).toBeHidden();

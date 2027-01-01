@@ -14,7 +14,7 @@ test('écran plat : visage de ZIA, puis image fixe, puis petite vidéo de deux i
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="zia:video-conference-screen"]').click();
+  await side.locator('[data-equipment-model="zia:video-conference-screen"]').press('Enter');
   const id = (await view.getAttribute('data-edit-selection'))!;
   expect(id).not.toBe('');
   const section = page.locator('[data-screen-section]');
@@ -55,7 +55,7 @@ test('plan lumineux : posé depuis « Écrans » pour une IA ; le tableau des sc
   // The wall of screens and the score board are no longer offered to the AIs (greg, 2026-12-19).
   await expect(side.locator('[data-equipment-model="zia:monitor-wall"]')).toHaveCount(0);
   await expect(side.locator('[data-equipment-model="scores:video-conference-screen"]')).toHaveCount(0);
-  await side.locator('[data-equipment-model="zia:screen-plane"]').click();
+  await side.locator('[data-equipment-model="zia:screen-plane"]').press('Enter');
   const id = (await view.getAttribute('data-edit-selection'))!;
   expect(id).not.toBe('');
   await expect(page.locator('[data-screen-section] [data-screen-show]')).toHaveValue('zia');

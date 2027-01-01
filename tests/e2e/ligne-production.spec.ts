@@ -142,11 +142,11 @@ test('Une ligne en quelques clics : chaque machine choisie dans Outils se range 
   await openTool(left, 'Industrie');
   const side = left.locator('[data-equipment-side]');
   const settings = page.locator('[data-panel="right"] [data-parts-settings]');
-  await side.locator('[data-equipment-model="kit:part-chute"]').click();
+  await side.locator('[data-equipment-model="kit:part-chute"]').press('Enter');
   await expect(settings).toHaveAttribute('data-parts-settings', 'part-source');
   // The last one has no place left: the belt goes on for it.
   for (const [model, name] of [['part-drill', 'Perceuse'], ['laser-marker', 'Marqueur laser'], ['part-scale', 'Balance']] as const) {
-    await side.locator(`[data-equipment-model="kit:${model}"]`).click();
+    await side.locator(`[data-equipment-model="kit:${model}"]`).press('Enter');
     await expect(settings).toHaveAttribute('data-parts-settings', 'part-station');
     await expect(side.locator('[data-equipment-item]').filter({ hasText: name })).toHaveCount(1);
   }

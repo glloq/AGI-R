@@ -94,9 +94,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       toolsTab.showPanel();
     },
     addItem: value => catalogAdd(value, true),
+    pickItem: (value, label) => catalogPick(value, label, true),
     openTool: key => openTool(key),
     // Lot PF-3: the models of « Outils » glide into the view like the catalogue's.
-    dragItem: { start: value => { dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
+    dragItem: { start: value => { tools.stopPlacing(); dragged = value; fromTile = true; }, end: () => { dragged = undefined; tools.clear(); } },
   });
   const tools = mountStudioTools(stage, editor, lab.session);
   const arrangeBar = mountArrangeBar(stage, host.querySelector<HTMLElement>('[data-open-meshes]')!, editor, lab.session);
@@ -107,6 +108,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     shell.dataset.mode = editor.editing ? 'edit' : 'play';
     if (editor.editing) toast.hidden = true;
     else {
+      tools.stopPlacing();
       lightingPanel.close();
       levelDialog?.close();
     }
@@ -145,7 +147,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     },
   }, collisions);
   // Lot PV-3b (docs/91): with the plan shown, the catalogue aims at the plan, not the paused 3D view.
-  tools.aimFrom((x, y) => aids.planRay(x, y));
+  tools.aimFrom((x, y) => aids.planRay(x, y), (box, valid) => aids.planGhost(box, valid));
   // Every light of the room, editable at once (floating panel opened from « Ambiance »).
   const lightingPanel = mountLightingPanel(host, editor);
   // « Réglages niveau » (docs/33): one modal with tabs, loaded on its first opening.
@@ -409,10 +411,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (loaded) animation = loaded;
       return disposed ? undefined : loaded;
     },
-    // Nothing is put in the room from « Personnages »: « Construire » opens, with the station placed and chosen.
-    addStation: () => void leaveAteliers().then(() => {
+    // What R-01 has from the level: « Construire » opens on its sheet.
+    buildRobot: () => void leaveAteliers().then(() => {
       host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
-      catalogAdd('capsule-station');
+      editor.selectRobot();
     }),
   })));
   async function charactersMode() {
@@ -459,13 +461,19 @@ export function mountLabEditing(lab: LabEditingHost) {
     animate: animateFrom,
   });
   const stopLight = settings.onLight(() => sceneTreePanel.render());
-  // Catalogue: drag into the view (surface-aware preview), or click to drop at the view centre.
+  // Catalogue: drag into the view (surface-aware preview), or a click then a click; Entrée drops at the view centre.
   function catalogAdd(value: string, tile = false) {
     if (!editor.editing) {
       editor.report('Passez en « Éditer » pour ajouter des éléments.');
       return;
     }
     tools.add(value, ...tools.centre(value), tile);
+  }
+  /** A tile clicked with the pointer (POSE-1, docs/250): its object follows it, a click in the view places it. */
+  function catalogPick(value: string, label: string, tile = false) {
+    if (!editor.editing) return catalogAdd(value, tile);
+    hoverImpact(undefined);
+    tools.pick(value, label, tile);
   }
   /** A piece the review asks for: the end of the level goes to its last room, anything else to the centre of the view. */
   function addPiece(value: string) {
@@ -477,9 +485,10 @@ export function mountLabEditing(lab: LabEditingHost) {
   // « Outils » (lot OU-1): the route tool's panel, its rail and the equipment families.
   const toolsTab = mountToolsTab(host.querySelector<HTMLElement>('[data-left-tools]')!, () => editor.routePanel, tool => editor.aboutTool(tool));
   const catalog = mountCatalog(host, {
-    dragStart: value => { dragged = value; fromTile = false; },
+    dragStart: value => { tools.stopPlacing(); dragged = value; fromTile = false; },
     dragEnd: () => { dragged = undefined; tools.clear(); },
     add: value => catalogAdd(value),
+    pick: (value, label) => catalogPick(value, label),
     openTool,
     ...(lab.impact ? { hover: (value: string | undefined, label?: string, anchor?: HTMLElement) => hoverImpact(value, label, anchor) } : {}),
   });
@@ -555,7 +564,7 @@ export function mountLabEditing(lab: LabEditingHost) {
         width: Number(values.get('width')), depth: Number(values.get('depth')), height: Number(values.get('height')),
       }));
       newRoomDialog.close();
-      guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
+      guide.textContent = 'Nouveau niveau : cliquez un élément du catalogue puis sa place dans la vue (ou glissez-le), réglez-le dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id });
       await edit(newHands(room));
     } catch (error) {
@@ -576,7 +585,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     build: floorPlanRoom,
     create: async made => {
       const room = asNewLevel(made);
-      guide.textContent = 'Plan d’étage : cliquez ou glissez des éléments du catalogue dans la vue (lumières comprises), réglez-les dans l’inspecteur, puis « Tester ».';
+      guide.textContent = 'Plan d’étage : cliquez un élément du catalogue puis sa place dans la vue (ou glissez-le) (lumières comprises), réglez-le dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id });
       await edit(newHands(room));
     },
@@ -622,7 +631,7 @@ export function mountLabEditing(lab: LabEditingHost) {
     try {
       const room = asNewLevel(floorPlanRoom(stylePlan, `salle-${style.id}`, style.label));
       newRoomDialog.close();
-      guide.textContent = 'Nouveau niveau : cliquez ou glissez des éléments du catalogue dans la vue, réglez-les dans l’inspecteur, puis « Tester ».';
+      guide.textContent = 'Nouveau niveau : cliquez un élément du catalogue puis sa place dans la vue (ou glissez-le), réglez-le dans l’inspecteur, puis « Tester ».';
       lab.authored({ id: room.id });
       await edit(room);
       return true;
