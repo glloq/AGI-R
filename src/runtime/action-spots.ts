@@ -33,6 +33,7 @@ export function useVerb(world: World, entity: Entity): string {
   if (mechanism.type === 'socket') return world.active(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'photo-projector') return world.slideDisk(entity.id) ? 'Reprendre' : 'Insérer';
   if (mechanism.type === 'exit' && !world.canExit(entity)) return 'Verrouillé';
+  if (mechanism.type === 'selector' && mechanism.face) return 'Tourner';
   if (mechanism.type === 'z-pet') return 'Caresser';
   if (mechanism.type === 'clerk') { const phase = world.clerk(entity.id)?.phase; return phase === 'check' ? 'Insister' : phase === 'open' ? 'Redemander' : 'Présenter'; }
   return VERBS[mechanism.type] ?? 'Utiliser';
@@ -75,7 +76,7 @@ export function actionSpots(world: World, options: { readonly targets: readonly 
   const ordered = target ? [target, ...options.targets.filter(entity => entity !== target)] : options.targets;
   const usable = ordered.filter(entity => !held.includes(entity) && entity !== dragged && !pushOnly(entity) && (!options.firstPerson || direct(world, entity)));
   for (const entity of usable.slice(0, MAX_SPOTS)) buttons.push({ entity, act: 'use', verb: useVerb(world, entity) });
-  // MAINS-7: a crank of several turns goes both ways, as long as its button is held.
+  // MAINS-7: a crank of several turns, a selector with its names, goes both ways, as long as its button is held.
   const wheel = usable.slice(0, MAX_SPOTS).find(entity => manyTurns(entity));
   if (wheel) buttons.push({ entity: wheel, act: 'back', verb: 'Autre sens' });
   const grip = world.gripTarget;

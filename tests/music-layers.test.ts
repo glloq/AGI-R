@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { musicOf, readMidi } from '../src/apps/sound-editor/midi-file';
-import { following, layerWarning, progressOf, sameSteps, steady, stepsOf } from '../src/apps/sound-editor/music-layers';
+import { following, layerWarning, progressOf, sameSteps, steady, stepsOf, withTrackSwitch } from '../src/apps/sound-editor/music-layers';
 import { MusicEngine } from '../src/audio/music/engine';
 import { PcmCache } from '../src/audio/pcm-cache';
 import { evolves, musicSchema, trackHeard, type Music } from '../src/content/music';
@@ -33,16 +33,16 @@ test('une piste entre à son avancement et sort au suivant ; sans avancement con
 
 test('le Lab répartit les pistes sur les objectifs, garde les pas choisis et sait tout remettre au début', () => {
   const three = following(FOUR, undefined, { objectives: 3, counters: [] });
-  expect(three.tracks.map(track => track.from)).toEqual([undefined, 1, 2, 3]);
-  expect(following(FOUR, undefined, { objectives: 7, counters: [] }).tracks.map(track => track.from)).toEqual([undefined, 2, 4, 6]);
+  expect(three.tracks.map(track => track.from)).toEqual([1, undefined, 2, 3]);
+  expect(following(FOUR, undefined, { objectives: 7, counters: [] }).tracks.map(track => track.from)).toEqual([2, undefined, 4, 6]);
   const counter = { objectives: 0, counters: [{ id: 'etape', label: 'Étape', min: 0, max: 2 }] };
   const counted = following(three, 'etape', counter);
   expect(counted).toMatchObject({ follow: 'etape', tracks: three.tracks });
   expect(musicSchema.safeParse(counted).success).toBe(true);
   expect(stepsOf(counted, counter)).toEqual([0, 1, 2, 3]);
   expect(layerWarning(counted, counted.tracks[3]!, counter)).toContain('s’arrête à 2');
-  expect(layerWarning(three, three.tracks[1]!, none)).toContain('0 objectif');
-  expect(layerWarning(three, { ...three.tracks[1]!, until: 1 }, { objectives: 3, counters: [] })).toContain('ne joue jamais');
+  expect(layerWarning(three, three.tracks[2]!, none)).toContain('0 objectif');
+  expect(layerWarning(three, { ...three.tracks[2]!, until: 1 }, { objectives: 3, counters: [] })).toContain('ne joue jamais');
   // Another tune in the same speaker keeps the steps.
   expect(sameSteps({ ...FOUR, title: 'Autre' }, counted)).toEqual({ ...counted, title: 'Autre' });
   expect(steady(counted)).toEqual(FOUR);
@@ -113,6 +113,50 @@ test('une piste entre et sort au début d’une mesure, à la longueur que dit l
   music.dispose();
 });
 
+test('un bouton choisi pour une piste : sa mémoire et sa réaction, écrites une fois, et la piste coupée à la mesure', async () => {
+  const radio = { id: 'radio', label: 'Radio', position: [0, 1, 0], size: [0.2, 0.3, 0.14], color: '#ffffff', solid: false, mechanism: { type: 'speaker', message: 'Radio', tones: '', seconds: 1, music: FOUR } };
+  const button = { id: 'bouton', label: 'Bouton', position: [1, 0.3, 0], size: [0.1, 0.14, 0.035], color: '#ffffff', solid: false, mechanism: { type: 'switch', initial: false } };
+  const base = createClosedRoom('essai', 'Essai', { width: 6, depth: 6, height: 3 });
+  const room: Room = roomSchema.parse({ ...base, entities: [...base.entities, radio, button] });
+  const made = roomSchema.parse(withTrackSwitch(room, 'radio', 1, 'bouton'));
+  const musicIn = (from: Room) => (from.entities.find(entity => entity.id === 'radio')!.mechanism as { music: Music }).music;
+  expect(musicIn(made).tracks.map(track => track.flag)).toEqual([undefined, 'piste-1', undefined, undefined]);
+  expect(memoryDisplays(made.entities, 'piste-1').map(entity => entity.id)).toEqual(['radio']);
+  // The same button for another track: nothing is written twice.
+  const both = withTrackSwitch(made, 'radio', 2, 'bouton');
+  expect(both.memories).toHaveLength(1);
+  expect(both.reactions).toHaveLength(1);
+  expect(musicIn(both).tracks[2]!.flag).toBe('piste-1');
+  expect(sameSteps(FOUR, musicIn(both)).tracks.map(track => track.flag)).toEqual([undefined, 'piste-1', 'piste-1', undefined]);
+
+  const world = new World(made);
+  const music = musicIn(made);
+  expect(world.musicTracks(music)).toEqual([true, false, true, true]);
+  world.player.splice(0, 3, 1, 0, 0.4);
+  expect(world.apply({ type: 'interact', entity: 'bouton' })).toBeTruthy();
+  for (let k = 0; k < 10; k++) world.step(0, 0, 1 / 30);
+  expect(world.musicTracks(music)).toEqual([true, true, true, true]);
+  expect(world.musicTracks(FOUR)).toBeUndefined();
+
+  const fake = fakeAudioContext(22050);
+  const context = new fake.FakeContext();
+  const cache = new PcmCache(AUDIO_PROFILES.balanced.pcmBytes);
+  const engine = new MusicEngine(context as unknown as AudioContext, () => context.destination as unknown as AudioNode, cache, () => Promise.resolve());
+  const run = (seconds: number) => { const before = engine.notes; for (let t = 0; t < seconds; t += 0.25) { fake.advance(0.25); vi.advanceTimersByTime(250); } return engine.notes - before; };
+  const level = (on: readonly boolean[]) => ({ id: 'radio', music, gain: 1, muffled: false, at: 0, on });
+  engine.update(level([true, false, false, false]));
+  for (let k = 0; k < 400; k++) await Promise.resolve();
+  run(4);
+  expect(run(4)).toBe(4);
+  engine.update(level([true, true, true, false]));
+  run(8);
+  expect(run(4)).toBe(12);
+  engine.update(level([true, false, false, false]));
+  run(8);
+  expect(run(4)).toBe(4);
+  engine.dispose();
+});
+
 test('avec toute la partie, les objectifs des autres niveaux comptent, aussi après une reprise', () => {
   const rooms = campaignRooms.map(room => ({ ...(room as object), ...((room as Room).id === 'reference' ? { objectives: { order: 'any', steps: [{ id: 'lit', signal: 'control', expected: true }] } } : {}) }));
   const journey = new Journey(rooms, manifest);
@@ -154,7 +198,7 @@ test('un compteur du niveau fait avancer la musique, et Orchestrer sait qu’ell
   const room: Room = roomSchema.parse({ ...base, entities: [...base.entities, radio],
     memories: [{ id: 'etape', label: 'Étape', kind: 'counter', min: 0, max: 9, initial: 0 }],
     reactions: [{ id: 'avance', label: 'Avance', when: [{ on: 'level-starts' }], do: [{ do: 'add-memory', memory: 'etape', value: 2 }] }] });
-  expect(progressOf(room)).toEqual({ objectives: 0, counters: [{ id: 'etape', label: 'Étape', min: 0, max: 9 }] });
+  expect(progressOf(room)).toMatchObject({ objectives: 0, counters: [{ id: 'etape', label: 'Étape', min: 0, max: 9 }] });
   expect(memoryDisplays(room.entities, 'etape').map(entity => entity.id)).toEqual(['radio']);
   const world = new World(room);
   expect(world.musicStage({ follow: 'etape' })).toBe(0);

@@ -105,7 +105,7 @@ it('A1 : les voix libérées se déconnectent (pas de nœud vivant après la fin
 
 it('A7 : les trajets des sons continus ne sont refaits que si R-01 bouge ou si une porte change', async () => {
   const { LoopHearing } = await import('../src/audio/loop-hearing');
-  const { acousticLabRoom } = await import('../src/content/maps/acoustic-lab');
+  const { acousticLabRoom } = await import('./fixtures/maps/acoustic-lab');
   const { soundBarriers, soundPath } = await import('../src/audio/occlusion');
   const room = acousticLabRoom();
   const sources = room.entities.filter(entity => entity.soundLoop);

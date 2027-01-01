@@ -3,7 +3,7 @@ import { hooks } from './ui';
 
 test('Sons : composer un son sur la ligne de temps, pistes glissées et répétées, écouté puis rouvert', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
@@ -48,7 +48,7 @@ test('Sons : composer un son sur la ligne de temps, pistes glissées et répét�
 
 test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
   await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
@@ -90,7 +90,7 @@ test('Sons : catalogue et inspecteur du modal reprennent les volets du Lab', asy
 
 test('Sons : le réglage ZzFX du compositeur enregistre une copie native et laisse le témoin intact', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
   const dialog = page.locator('dialog[open].sound-recipe');
   const save = dialog.getByRole('button', { name: 'Enregistrer dans le niveau' });
@@ -171,7 +171,7 @@ test('Sons : le réglage ZzFX du compositeur enregistre une copie native et lais
 
 test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le montage', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
   await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
@@ -210,7 +210,7 @@ test('Sons : dézoomer jusqu’à 30 s, répéter dans le budget et retrouver le
 
 test('Sons : repère d’écoute, pause réelle et reprise sans relancer le montage', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
   await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.locator('[data-new-composite]').click();
@@ -245,7 +245,7 @@ test('Sons : repère d’écoute, pause réelle et reprise sans relancer le mont
 
 test('Sons : titre et commandes restent lisibles sur un écran étroit', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 820 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator(hooks.sons.dock);
   await expect(studio).toBeVisible({ timeout: 25_000 });
   const create = page.locator('[data-panel="left"] .sound-left').locator(hooks.sons.tab.creation);
@@ -265,7 +265,7 @@ test('Sons : titre et commandes restent lisibles sur un écran étroit', async (
 
 test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const catalogue = page.locator('[data-panel="left"] .sound-left');
   await catalogue.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await catalogue.locator('[data-new-composite]').click();
@@ -294,7 +294,7 @@ test('Sons : rogner et fondre un son intégré sans le convertir', async ({ page
 
 test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -347,7 +347,7 @@ test('Sons : pistes silencieuses et création rapide ZzFX avec nom incrémenté'
 
 test('Sons : créer un ZzFX sur écran étroit avec écoute et enregistrement à portée', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 760 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   const create = page.locator('[data-panel="left"] .sound-left').locator(hooks.sons.tab.creation);
   if (!await create.isVisible()) await page.getByRole('button', { name: 'Sources et bibliothèque' }).click();
@@ -369,7 +369,7 @@ test('Sons : créer un ZzFX sur écran étroit avec écoute et enregistrement à
 
 test('Sons : catalogue filtrable, écoute à part et raccourci vers les sons utilisés', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -396,7 +396,7 @@ test('Sons : catalogue filtrable, écoute à part et raccourci vers les sons uti
 
 test('Sons : glisser une poignée, annuler puis déplacer le bloc sans quitter le montage', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -435,7 +435,7 @@ test('Sons : banque de 411 recettes, écoute sans écriture et montage récupér
   await page.setViewportSize({ width: 1366, height: 768 });
   const fetchedAudio: string[] = [];
   page.on('request', request => { if (/\.(?:ogg|mp3|wav|opus)(?:\?|$)/i.test(request.url())) fetchedAudio.push(request.url()); });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -494,7 +494,7 @@ test('Sons : banque de 411 recettes, écoute sans écriture et montage récupér
 
 test('Sons : le fantôme annonce le chevauchement et Dupliquer garde les réglages', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -534,7 +534,7 @@ test('Sons : le fantôme annonce le chevauchement et Dupliquer garde les réglag
 
 test('Sons : Échap protège le montage et le brouillon survit au rechargement', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  const url = './studio/?page=studio&scene=noir&atelier=sons';
+  const url = './studio/?page=studio&scene=vide&atelier=sons';
   await page.goto(url);
   const studio = page.locator('[data-panel="left"] .sound-left');
   async function open() {
@@ -583,7 +583,7 @@ test('Sons : Échap protège le montage et le brouillon survit au rechargement',
 
 test('Sons : déplacement entre pistes et historique des gestes de montage', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -632,7 +632,7 @@ test('Sons : déplacement entre pistes et historique des gestes de montage', asy
 
 test('Sons : Muet et Solo affectent l’écoute mais pas le montage sauvegardé', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -666,7 +666,7 @@ test('Sons : Muet et Solo affectent l’écoute mais pas le montage sauvegardé'
 
 test('Sons : un bloc s’aligne sur le précédent et son départ reste éditable au millième', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-composite]').click();
@@ -698,7 +698,7 @@ test('Sons : un bloc s’aligne sur le précédent et son départ reste éditabl
 
 test('Sons : remplacer un bloc depuis le catalogue sans déplacer ses voisins', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir');
+  await page.goto('./studio/?page=studio&scene=vide');
   await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
   await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
   const studio = page.locator('[data-panel="left"] .sound-left');
@@ -750,7 +750,7 @@ test('Sons : Parlé à la demande, audition, glisser, remplacer, régler et rouv
   await page.setViewportSize({ width: 1366, height: 768 });
   const chunks: string[] = [];
   page.on('request', request => { if (/\/recipes-.*\.js/.test(request.url())) chunks.push(request.url()); });
-  await page.goto('./studio/?page=studio&scene=noir');
+  await page.goto('./studio/?page=studio&scene=vide');
   await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
   await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
   const studio = page.locator('[data-panel="left"] .sound-left');
@@ -790,7 +790,7 @@ test('Sons : Parlé à la demande, audition, glisser, remplacer, régler et rouv
 
 test('Sons : syllabes, essai indépendant, insertion atomique, limite et réouverture', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir');
+  await page.goto('./studio/?page=studio&scene=vide');
   await page.locator('[data-edit-mode]').click({ timeout: 25_000 });
   await page.locator('[data-sounds-mode]').click({ timeout: 25_000 });
   const studio = page.locator('[data-panel="left"] .sound-left');

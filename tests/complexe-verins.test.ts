@@ -22,7 +22,7 @@ describe('Complexe : la plateforme à vérins de l’accueil (lot VERINS-1)', ()
     const world = new World(direct());
     settle(world);
     world.player[1] = 0;
-    at(world, 7.75, 0.45, 0);
+    at(world, 7.87, 0.45, 0);
     for (let i = 0; i < 2; i++) expect(world.interact(JACK_TEST.angle)).toBe(true);
     at(world, 7.7, JACK_SPOT[1], Math.PI / 2);
     drive(world, [JACK_SPOT]);

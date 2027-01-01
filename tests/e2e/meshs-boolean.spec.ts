@@ -14,7 +14,7 @@ test('Meshs : Différence, Intersection en gardant l’outil, refus d’un seul 
   await page.setViewportSize({ width: 1366, height: 768 });
   // The lighter example map: the default Complexe can take most of the 90 s of this test to draw
   // on a slow runner (CI on 2026-12-19), and the booleans do not depend on the room.
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.locator(hooks.editer).click();
   await page.locator(hooks.atelier.meshs).click();

@@ -3,7 +3,7 @@ import { hooks } from './ui';
 
 test('Atelier à 430 px : clavier, modèle, transport et brouillon', async ({ page }) => {
   await page.setViewportSize({ width: 430, height: 820 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
   await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   const create = left.locator(hooks.sons.tab.creation);

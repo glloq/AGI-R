@@ -4,9 +4,10 @@ import { embedLine, engineFilesOf, folderAddress, hostedGame, hostedPage, partsO
 import { ENGINE_LIST_VERSION, partOfFile, type EngineList } from '../src/apps/engine-parts';
 import { AI_README_FILE, addLevel, compileDraft, draftFromZip, emptyDraft } from '../src/content/campaign-draft';
 import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
 import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { usineRoom } from '../src/content/maps/usine';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import { posters } from '../src/content/poster-library';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { readRoom } from '../src/content/room-migrations';
@@ -67,7 +68,7 @@ describe('parties du moteur qu’un niveau utilise', () => {
   });
 
   it('une ampoule au style par défaut, que l’export n’écrit pas, garde son dessin', async () => {
-    const { rooms } = await compile(complexeRoom());
+    const { rooms } = await compile(complexeAccueilRoom());
     const lamp = rooms[0]!.entities.find(entity => entity.id === 'guirlande-1');
     expect(lamp?.mechanism).not.toHaveProperty('style');
     expect(partsOf(rooms)).toContain('object:lamp-bulb');

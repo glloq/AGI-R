@@ -96,6 +96,8 @@ test('Orchestrer : la course toute prête compte 3, 2, 1, GO, puis montre le tem
     }).observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ['hidden'] });
   });
   await page.locator(hooks.tester).click();
+  // The switch comes a few frames after the click (loading window, docs/154): a key pressed before it is lost.
+  await expect(page.locator(hooks.editer)).toBeVisible({ timeout: 20_000 });
   const left = page.locator('[data-countdown-hud]');
   await expect(left).toBeHidden();
   const canvas = page.locator('canvas[data-robot-model]');

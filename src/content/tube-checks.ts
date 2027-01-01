@@ -1,3 +1,4 @@
+import { isDuctTube } from './duct-tubes';
 import { worldBox } from './collision-bodies';
 import type { Room } from './room';
 import { routesOf, isTube, type Tube } from './route-schema';
@@ -48,7 +49,7 @@ function inTheWay(tube: Tube, obstacles: readonly Rect[], floors: readonly Rect[
 export function tubesInTheWay(room: Pick<Room, 'entities' | 'routes' | 'robotScale'>): { tube: Tube; at: readonly [number, number] }[] {
   // A solid pipe (lot T3c) stops the robot: it is an obstacle the author wanted, not decor in the way.
   // A floor cable protector (lot TR-10) is a ramp made to be driven over.
-  const tubes = routesOf(room.routes).filter(isTube).filter(tube => tube.profile !== 'glow' && (tube.profile === 'cable' ? tube.look !== 'protector' : !tube.solid));
+  const tubes = routesOf(room.routes).filter(isTube).filter(tube => !isDuctTube(tube) && tube.profile !== 'glow' && (tube.profile === 'cable' ? tube.look !== 'protector' : !tube.solid));
   if (!tubes.length) return [];
   const field = fieldOf(room.entities);
   return tubes.flatMap(tube => {

@@ -63,6 +63,8 @@ test('un niveau qui interdit la résolution adaptative garde tous ses pixels sou
   await dialog.locator('[data-engine-setting="adaptiveResolution"]').selectOption('off');
   await dialog.locator(hooks.fermer).click();
   await page.locator(hooks.tester).click();
+  // The switch comes a few frames after the click (loading window, docs/154): a key pressed before it is lost.
+  await expect(page.locator(hooks.editer)).toBeVisible({ timeout: 20_000 });
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await slowDrawing(page, 80);
   await canvas.focus();

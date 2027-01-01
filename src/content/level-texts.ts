@@ -225,7 +225,10 @@ function objectTexts(entity: Entity, at: Path, of: (kind: TextKind) => AddText, 
       object([...own, 'disk', 'text'], 'Contenu de la disquette', mechanism.disk?.text, 240);
       break;
     case 'ai-console': object([...own, 'greeting'], 'Accueil', mechanism.greeting, 120); break;
-    case 'selector': case 'step-button':
+    case 'selector':
+      object([...own, 'face', 'title'], 'Titre du sélecteur', mechanism.face?.title, 24);
+      // falls through
+    case 'step-button':
       mechanism.labels?.forEach((label, n) => object([...own, 'labels', n], `Cran ${n + 1}`, label, 16));
       break;
     case 'elevator':

@@ -9,7 +9,7 @@ import { levelLogic } from '../src/content/level-logic';
 import { gameLevel } from '../src/content/game-export';
 import { nodeText } from '../src/apps/terminal-editor/dialogue-node-view';
 import { LOOKS, lookOf, outline, TOOLS } from '../src/apps/terminal-editor/dialogue-shapes';
-import { at, direct, settle } from './complexe-kit';
+import { at, directAccueil, settle } from './complexe-kit';
 
 function host(level = 3, holds: (value: number) => boolean = () => true) {
   const said: string[] = [];
@@ -142,7 +142,7 @@ test('ZN-1 : éditer plusieurs réponses, renommer, retirer, et créer boucle et
 });
 
 test('ZN-2 : chaque sorte de nœud a son outil, sa forme et dit ses réglages', () => {
-  const room = direct();
+  const room = directAccueil();
   const looks = Object.keys(LOOKS) as (keyof typeof LOOKS)[];
   expect(TOOLS.flatMap(tool => tool.looks).concat('start').sort()).toEqual([...looks].sort());
   const game = room.dialogues!.find(item => item.id === 'zia-devinette')!;
@@ -156,7 +156,7 @@ test('ZN-2 : chaque sorte de nœud a son outil, sa forme et dit ses réglages', 
 
 test('Complexe ZN : « jeu » lance la devinette, une mauvaise réponse revient, « VERT ! » gagne', async () => {
   const { World } = await import('../src/runtime/world');
-  const room = direct();
+  const room = directAccueil();
   const world = new World(room);
   at(world, 4, 3);
   world.zia.setNetwork(3);

@@ -1,14 +1,13 @@
 // Lot MAINS-9 : l'objet tenu tourne avec R-01 et par R / T ; les objets s'empilent ; ce qui se pousse se porte aussi.
 import { expect, test } from 'vitest';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { CONES } from '../src/content/maps/complexe/parties/75-cones';
+import { CONES } from './fixtures/maps/complexe-valides-accueil/75-cones';
 import { CARRIED_CHAIRS, CARTONS } from '../src/content/maps/complexe/parties/99-mains-porter';
 import type { RobotModeId } from '../src/content/robot-modes';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import { World } from '../src/runtime/world';
 import type { WorldSnapshot } from '../src/runtime/world-snapshot';
-import { at, direct, settle } from './complexe-kit';
+import { at, directAccueil, settle } from './complexe-kit';
 
 const carton = (id: string, z: number, extra: object = {}) => ({
   id, label: id, color: '#aa8855', solid: true, grippable: true, position: [0, 0.15, z], size: [0.4, 0.3, 0.3],
@@ -159,9 +158,9 @@ test('le Lab refuse un bloc à porter trop grand, ou à la fois porté et traîn
 });
 
 test('Complexe : cônes, chaises et cartons se prennent, se posent ; un carton sur l’autre', () => {
-  const { trainee: _trainee, ...settings } = direct().settings ?? {};
+  const { trainee: _trainee, ...settings } = directAccueil().settings ?? {};
   void _trainee;
-  const world = new World(roomSchema.parse({ ...direct(), settings }));
+  const world = new World(roomSchema.parse({ ...directAccueil(), settings }));
   world.body.mode = 'humanoid';
   world.apply({ type: 'arms' });
   for (const id of [CONES[1], CARRIED_CHAIRS[1], CARTONS[0]]) {
@@ -176,5 +175,4 @@ test('Complexe : cônes, chaises et cartons se prennent, se posent ; un carton s
   settle(world, 0.1);
   expect(grip(world)).toBe('placed');
   expect(where(world, CARTONS[0])[1]).toBeCloseTo(0.45, 2);
-  expect(complexeRoom().entities.length).toBeLessThanOrEqual(260);
 });

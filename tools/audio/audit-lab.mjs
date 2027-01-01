@@ -6,7 +6,7 @@ const browser = await chromium.launch({
 });
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 840 } });
-  await page.goto(process.argv[2] ?? 'http://127.0.0.1:5173/studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto(process.argv[2] ?? 'http://127.0.0.1:5173/studio/?page=studio&scene=vide&atelier=sons');
   const map = page.locator('.sound-map');
   await map.waitFor({ timeout: 60_000 });
   await map.locator('.sound-pins button').first().waitFor();

@@ -4,7 +4,7 @@ import { COMPOSITIONS } from '../src/apps/sound-editor/catalogue/compositions';
 import { buildRecipes } from '../src/apps/sound-editor/catalogue/recipes';
 import { slotSound, slotValue, withSlot, type SoundSlot } from '../src/apps/sound-editor/sound-slots';
 import { CUES, type Cue } from '../src/audio/cues';
-import { noirRoom } from '../src/content/maps/noir';
+import { noirRoom } from './fixtures/maps/noir';
 import { readCurrentRoom, type Room } from '../src/content/room';
 import type { VariantId } from '../src/content/sound-cues';
 import { soundsForPlay } from '../src/content/sound-export';

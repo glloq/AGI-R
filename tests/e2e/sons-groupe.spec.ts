@@ -3,7 +3,7 @@ import { hooks } from './ui';
 
 test('Sons : déplacement groupé de deux blocs, refus et historique', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const studio = page.locator('[data-panel="left"] .sound-left');
   await studio.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await studio.locator('[data-new-speech]').click();

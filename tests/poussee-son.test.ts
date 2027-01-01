@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SCRAPE_FULL_SPEED, SCRAPE_RECIPES, scrapeLevel } from '../src/audio/scrape';
 import { SoundPlayer } from '../src/audio/sound-player';
 import { coverAt, floorCovers } from '../src/content/floor-cover';
-import { CONES } from '../src/content/maps/complexe/parties/75-cones';
+import { CONES } from './fixtures/maps/complexe-valides-accueil/75-cones';
 import { entityFamily, familySound, materialSoundRefs, SOUND_FAMILIES } from '../src/content/material-sounds';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomDocumentSchema, type Entity, type Room } from '../src/content/room';
@@ -11,7 +11,7 @@ import { renameSounds } from '../src/content/sound-compile';
 import { soundsForPlay } from '../src/content/sound-export';
 import { slotLoops, slotTakesSilence, slotValue, withSlot, type SoundSlot } from '../src/apps/sound-editor/sound-slots';
 import { World } from '../src/runtime/world';
-import { at, direct, settle } from './complexe-kit';
+import { at, directAccueil, settle } from './complexe-kit';
 import { fakeAudioContext } from './fake-audio';
 
 const dt = 1 / 30;
@@ -94,7 +94,7 @@ describe('bruit d’une caisse poussée selon le sol (docs/228)', () => {
 
   it('Complexe : le cône de gauche frotte sur la moquette, les deux autres sur la tôle posée dans l’accueil', () => {
     const heard = CONES.map(id => {
-      const room = direct();
+      const room = directAccueil();
       const world = new World(room);
       const cone = world.bodies.find(body => body.id === id)!;
       const [x, , z] = world.position(cone);

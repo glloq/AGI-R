@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { GAME_LEXICON, numberWords, transcribe } from '../src/content/voix/transcribe';
 import { MOOD_VOICE, moodFactor, voiceOf } from '../src/content/voix/voices';
 import { PHONEMES_FR } from '../src/content/voix/phonemes-fr';

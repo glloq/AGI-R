@@ -24,7 +24,7 @@ export { COMPLEXE_CODE, complexePlan };
  *
  * R-01 starts in its capsule open only at the front (the robot view held, a boot of its eyes),
  * drives out and raises its head. Two doors of the hall open by hand: E on the button beside each.
- * The red room: eight puzzle tables (docs/194), three more in the hall. The dark room: lamp on (F), the code on the floor.
+ * The red room: what it held is validated. The dark room: lamp on (F), the code on the floor.
  * Up the tank's stairwell (switchbacks on belts): the terminal wants the code, the hatch opens.
  *
  * What greg has validated leaves the map (docs/178): it only holds what is still his to judge.
@@ -52,6 +52,8 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
       // boost (lot ROBOT): in the bar, so that a phone has its button too. The laser left with its target (docs/178).
       capabilities: { lamp: 'start', jump: 'start', boost: 'start', camera: 'off', projector: 'off', gripper: 'start', laser: 'off' },
       robotModes: { allowed: ['compact', 'tall', 'humanoid'], start: 'tall' },
+      // MAINS-7 (greg 2026-12-24): hands that hold something work no control: put it down first (G), or the head presses.
+      hands: { busy: true },
       idleReactions: { enabled: true, delay: 30 },
       // COMPLEXE-5 (greg 2026-12-24, docs/178): ZIA speaks by the speakers of the rooms; her questions stay on the phone.
       voices: { zia: { speaker: true } },
@@ -87,7 +89,7 @@ export function complexeOf(plan: FloorPlanInput, id: string, more: readonly Comp
     memories: parts.flatMap(part => part.memories ?? []),
     objectGroups: parts.flatMap(part => part.objectGroups ?? []),
     reactions: parts.flatMap(part => part.reactions ?? []),
-    ...(parts.some(part => part.animations) ? { animations: { clips: parts.flatMap(part => part.animations?.clips ?? []), gestures: parts.flatMap(part => part.animations?.gestures ?? []) } } : {}),
+    ...(parts.some(part => part.animations) ? { animations: { clips: parts.flatMap(part => part.animations?.clips ?? []), ...(parts.some(part => part.animations?.gestures) ? { gestures: parts.flatMap(part => part.animations?.gestures ?? []) } : {}) } } : {}),
     objectives: {
       order: 'any',
       steps: [

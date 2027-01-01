@@ -97,7 +97,7 @@ const sample = {
     object('parle', { type: 'speaker', message: 'mot' }), object('clerk', { type: 'clerk', code: 'A1', refusal: 'mot' }), object('fin', { type: 'exit', note: 'mot', answer: 'mot' }),
     object('ecran', { type: 'terminal', prompt: 'mot', answers: ['x'], hint: 'mot', ghost: { answers: ['x'], message: 'mot' } }),
     object('disque', { type: 'item', disk: { label: 'mot', text: 'mot' } }), object('console', { type: 'ai-console', greeting: 'mot' }),
-    object('choix', { type: 'selector', labels: ['mot', 'mot'] }), object('monte', { type: 'elevator', labels: ['mot'], fake: ['mot'] }),
+    object('choix', { type: 'selector', labels: ['mot', 'mot'], face: { title: 'mot' } }), object('monte', { type: 'elevator', labels: ['mot'], fake: ['mot'] }),
     object('scores', undefined, { screen: { show: 'scores', scores: { title: 'mot' } } }), object('lu', undefined, { inspect: { title: 'mot', text: 'mot' } }),
   ],
   memories: [{ id: 'm', label: 'mot', kind: 'counter', hud: 'seconds' }],

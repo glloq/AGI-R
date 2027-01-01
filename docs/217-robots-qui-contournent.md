@@ -42,4 +42,6 @@ ROBOTS-7 : `content/slope-line.ts` (la pente comme une ligne du pied au sommet, 
 
 ## Essayer
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Complexe, accueil : l'aspirateur tourne au pied des actionneurs. Mettre R-01 sur son tour.

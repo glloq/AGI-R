@@ -63,19 +63,19 @@ test('Qualité : deux allers-retours de salles sans objet graphique de plus, ref
   // The first « Qualité » view of the visit builds the environment (a time in milliseconds).
   await expect(canvas).toHaveAttribute('data-environment-ms', /^\d+$/);
 
-  // Measured in « noir », after leaving Complexe: what Complexe made must be gone. In Complexe
+  // Measured in « camisole », after leaving Complexe: what Complexe made must be gone. In Complexe
   // itself the count also holds what the camera happened to see while the room appeared (three.js
   // sends a mesh to the GPU at its first draw in view), which changes with the timing of the frames.
-  await chooseScene(page, 'noir');
-  await settled(page, 'noir');
+  await chooseScene(page, 'camisole');
+  await settled(page, 'camisole');
   // Every later view takes the environment of the renderer.
   await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
   const trip = async () => {
     await chooseScene(page, 'complexe');
     await settled(page, 'complexe');
     await expect(canvas).toHaveAttribute('data-environment-ms', 'shared');
-    await chooseScene(page, 'noir');
-    return settled(page, 'noir');
+    await chooseScene(page, 'camisole');
+    return settled(page, 'camisole');
   };
   // The first trip fills the caches kept for the visit (programs of the second scene); the
   // measure starts after it.

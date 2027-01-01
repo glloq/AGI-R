@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { DOG_TEST } from '../src/content/maps/complexe/parties/99-chien';
+import { DOG_TEST } from './fixtures/maps/complexe-valides-accueil/99-chien';
 import { World } from '../src/runtime/world';
-import { at, direct, drive, settle } from './complexe-kit';
+import { at, directAccueil, drive, settle } from './complexe-kit';
 
 // Complexe, lot CHIEN-1 (docs/201): the robot dog of the hall trots, waits for R-01 and gives its paw.
 it('joué : le robot chien patrouille, attend R-01 et lui donne la patte, puis repart', () => {
-  const world = new World(direct());
+  const world = new World(directAccueil());
   const dog = world.room.entities.find(entity => entity.id === DOG_TEST.dog)!;
   const x = () => world.position(dog)[0];
   at(world, 2.2, 4);
@@ -30,7 +30,7 @@ it('joué : le robot chien patrouille, attend R-01 et lui donne la patte, puis r
 });
 
 it('joué : R-01 qui s’en va le vexe (docs/238 § 4) ; il boude, refuse la patte, puis pardonne', () => {
-  const world = new World(direct());
+  const world = new World(directAccueil());
   const boude = () => world.animation?.snapshot()?.clips[DOG_TEST.sulks]?.s === 'playing';
   const mode = () => world.signalValue(DOG_TEST.modes), gesture = () => world.companions!.show(DOG_TEST.dog)!.gesture?.id;
   const near = () => { const [x, , z] = world.position(world.room.entities.find(({ id }) => id === DOG_TEST.dog)!); at(world, x, z + 1); settle(world, 0.2); };

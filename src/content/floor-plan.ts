@@ -2,6 +2,7 @@ import { FLOOR_ZONE, zoneLayers, zonePieces } from './floor-zones';
 import { holesOf, panelsOf, partLengths } from './wall-openings';
 import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
 import { DOOR_LOOK_SPECS, doorLook, doorMotion, doorMotionsFor, DOOR_MOTION_LABELS, type DoorMotion, ROOM_LIGHT_MODES, type RoomLightMode, doorLooksFor, LAMP_LOOK_SPECS, OPENING_DEFAULTS, OPENING_FRAMES, type DoorFrame, openingKindsFor, PILLAR_LOOKS, themeLamp, type LampLook, ROOM_THEMES, roomRects, SKIRTING_STYLES, skirtingLook, type SkirtingStyle, THEME_LIGHTS, type DoorLook, type OpeningKind, type PillarShape, type RoomTheme } from './floor-plan-data';
+import { withDuctTubes } from './duct-tubes';
 import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, gateLinks, isGateZone, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
@@ -1918,6 +1919,9 @@ export function hatchReaders(input: FloorPlanInput, content: readonly Entity[]):
   return { entities, links: floorPlanLinks(plan).filter(link => ids.has(link.from)) };
 }
 
+/** The floors of a storey's rooms, for the tubes of its ducts. */
+const floorsOf = (own: FloorPlan) => (x: number, z: number) => roomFloorY(roomAt(own, x, z));
+
 /** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0137). */
 export function floorPlanRoom(input: FloorPlanInput, id: string, title: string): Room {
   const plan = floorPlanSchema.parse(input);
@@ -1926,10 +1930,11 @@ export function floorPlanRoom(input: FloorPlanInput, id: string, title: string):
   // A new room has no object yet: the readers of hatches opened by an object (CD-4) wait for one.
   const entities = floorPlanEntities(plan).filter(entity => !isHatchReader(entity.id));
   const ids = new Set(entities.map(entity => entity.id));
+  const tubes = withDuctTubes(undefined, plan, floorsOf);
   return currentRoomSchema.parse({
     schemaVersion: ROOM_SCHEMA_VERSION, id, title, spawn: startOf(storeyPlan(plan, 0)),
     lighting: planLighting(plan.ambience?.level ?? PLAN_LEVEL),
-    entities, links: floorPlanLinks(plan).filter(link => ids.has(link.from) && ids.has(link.to)), floorPlan: plan,
+    entities, links: floorPlanLinks(plan).filter(link => ids.has(link.from) && ids.has(link.to)), ...(tubes ? { routes: tubes } : {}), floorPlan: plan,
   });
 }
 
@@ -2102,7 +2107,7 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const ducted = (entity: Entity) => (entity.mechanism?.type === 'zone' && entity.mechanism.duct === true) || entity.mechanism?.type === 'teleport';
   const entities = [...structure.filter(entity => entity.structure !== 'trigger' || used.has(entity.id) || ducted(entity) || isHatchReader(entity.id) || isGateZone(entity.id)), ...kept];
   // The room keeps its light: its ambience is set in the tree's « Lumière globale » (réponse 178).
-  const routes = routesAfter(room.routes, before, plan);
+  const routes = withDuctTubes(routesAfter(room.routes, before, plan), plan, floorsOf);
   return { ...room, spawn, entities, links: [...authored, ...approach.map(link => ({ input: 'in', ...link }))], ...(routes ? { routes } : {}), floorPlan: plan };
 }
 

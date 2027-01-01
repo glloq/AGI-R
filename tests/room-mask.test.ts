@@ -160,7 +160,10 @@ describe('lampes gardées dans leur pièce', () => {
     // The test is made at the vertices, at the centre of the cell of the decor, just in front of
     // the face; a fragment only multiplies its ambience (tested per fragment, it cost 5 to 15 %
     // of the frame rate in software rendering).
-    expect(shader.vertexShader).toContain(`vAgiAmbient = agiAmbientAt( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE} + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)}, ${DARK_SLACK} );`);
+    expect(shader.vertexShader).toContain(`vec3 agiFront = vAgiWorld + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)};
+vAgiAmbient = agiAmbientAt( agiFront + mat3( modelMatrix ) * ${CELL_ATTRIBUTE}, agiFront, ${DARK_SLACK} );`);
+    // The light of an opening fades from vertex to vertex, never by whole cells (SEUIL-1).
+    expect(shader.vertexShader).toContain('abs( agiFrom - vec3( agiSpills[ i ].x');
     expect(shader.vertexShader).toContain(`attribute vec3 ${CELL_ATTRIBUTE};`);
     const test = shader.vertexShader.slice(shader.vertexShader.indexOf('vec3 agiAmbientAt'), shader.vertexShader.indexOf('varying vec3 vAgiAmbient;'));
     expect(test).toContain('vec2 away = abs( p - agiDarkRooms[ i ].xy ) - agiDarkRooms[ i ].zw;');
@@ -170,7 +173,7 @@ describe('lampes gardées dans leur pièce', () => {
     expect(test).not.toMatch(/texture2D|agiRoomAt|\bif\b/);
     const dim = shader.fragmentShader.slice(shader.fragmentShader.indexOf('#if defined( AGI_DARK ) && defined( RE_IndirectDiffuse )'));
     expect(dim.replace(/\s+/g, ' ')).toContain('irradiance *= agiRoomAmbient;');
-    expect(shader.fragmentShader.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT vec3 agiRoomAmbient = agiAmbientAt( vAgiWorld, 0.0 ); #else vec3 agiRoomAmbient = vAgiAmbient; #endif #ifdef AGI_DUCTS agiRoomAmbient = mix( agiRoomAmbient, vec3( 1.0 ), agiInDuct ); #endif');
+    expect(shader.fragmentShader.replace(/\s+/g, ' ')).toContain('#ifdef AGI_DARK_EXACT vec3 agiRoomAmbient = agiAmbientAt( vAgiWorld, vAgiWorld, 0.0 ); #else vec3 agiRoomAmbient = vAgiAmbient; #endif #ifdef AGI_DUCTS agiRoomAmbient = mix( agiRoomAmbient, vec3( 1.0 ), agiInDuct ); #endif');
     // The light of the environment (reflections, Normal and Qualité) follows the ambience, after its maps (GR-5a).
     const end = shader.fragmentShader.indexOf('#include <lights_fragment_end>');
     const before = shader.fragmentShader.slice(0, end).replace(/\s+/g, ' ');

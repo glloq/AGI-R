@@ -60,7 +60,7 @@ import { Metrics } from '../rendering/metrics';
 import type { RoomModel } from '../rendering/glb';
 import type { KitPack } from '../rendering/kit/pack';
 import type { ImportedModels } from '../rendering/imported-model';
-import { View, type EditLight } from '../rendering/view';
+import { STAND_IN_MS, View, type EditLight } from '../rendering/view';
 import type { DebugLayers } from '../rendering/debug-layers';
 import { metricsLine, statusParts } from './session-hud';
 import { controlPresence, LENS, mountRobotViewHud } from './robot-view-hud';
@@ -93,7 +93,7 @@ import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
-import { moodGesture } from '../content/robot-moods';
+import { moodGesture, moodSide } from '../content/robot-moods';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
@@ -347,6 +347,8 @@ export function startSession(
   let afterRelease: (() => void) | undefined;
   /** The shaders finish behind the loading screen, before R-01's boot: nothing runs nor is drawn. */
   let warming = false;
+  /** What the first image of a played room waits for besides R-01: its models (`awaitArrival`). */
+  const arrivals: Promise<unknown>[] = [];
   /** MJ-3: a mini-game is being played (the world waits, the view keeps drawing). */
   let gameHold = false;
   let awaitingRestore = false;
@@ -451,6 +453,7 @@ export function startSession(
   const standingArms = () => (world.body.mode !== 'humanoid' || world.stairsUnder() ? undefined
     : world.straitjacket || world.heldObject || world.dragged || !world.can('gripper') ? 'none' : world.arms ? 'out' : 'in');
   mood.own = id => playOf(moodGesture(world.room.settings, id, world.body.mode === 'humanoid'));
+  mood.sideOf = id => moodSide(world.room.settings, id, world.body.mode === 'humanoid');
   const gesture = (id: string) => {
     const play = moods && !firstPerson && playOf(id);
     if (play) mood.perform(play, seconds());
@@ -1885,6 +1888,23 @@ export function startSession(
   let gaugeHidden: boolean | undefined;
   let statusShown: string | undefined;
 
+  /**
+   * A room is played with R-01, its straitjacket and its models, never with their stand-ins: a
+   * scene started on a yellow block instead of its robot arm (greg, 2027-01-01). Not for ever: past
+   * STAND_IN_MS the room opens with what it has. The editor does not wait.
+   */
+  async function allArrived() {
+    if (options.editable) return;
+    let limit: ReturnType<typeof setTimeout> | undefined;
+    const told = setTimeout(() => { if (!signal.aborted) reportBoot(host, { state: 'loading', text: 'Arrivée de R-01 et des objets du niveau…' }); }, 300);
+    await Promise.race([
+      Promise.all([view.robotArrival, ...arrivals]),
+      new Promise<void>(resolve => { limit = setTimeout(resolve, STAND_IN_MS); }),
+    ]);
+    clearTimeout(told);
+    clearTimeout(limit);
+  }
+
   function loop(time: number) {
     // The loading card (or the start screen) is painted once before the first frame, whose shader
     // compilation blocks the page: shown and hidden inside one frozen task, it never appeared
@@ -1904,9 +1924,13 @@ export function startSession(
         paceUntil = performance.now() + BOOT_BREATH_MS;
       } else if (firstFrame === 'compile') {
         firstFrame = 'compiling';
-        reportBoot(host, { state: 'loading', text: 'Préparation des shaders…' });
-        const fov = firstPerson ? lensAngle() : binoculars ? zoom : 60;
-        void view.precompile(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look())
+        void allArrived()
+          .then(() => {
+            if (signal.aborted) return;
+            reportBoot(host, { state: 'loading', text: 'Préparation des shaders…' });
+            const fov = firstPerson ? lensAngle() : binoculars ? zoom : 60;
+            return view.precompile(world, seen(orbit), fov, scale, clock.ticks, world.body.lamp, look());
+          })
           .catch(() => undefined)
           .then(() => {
             if (signal.aborted) return;
@@ -3043,6 +3067,10 @@ export function startSession(
     /** Draws the room's imported models (docs/37), owned by the caller like a kit pack. */
     applyModels(models: ImportedModels) {
       return view.applyModels(models);
+    },
+    /** Something this room is drawn with is on its way: its first image, when played, waits for it. */
+    awaitArrival(arrival: Promise<unknown>) {
+      arrivals.push(arrival);
     },
     setProfile(profile: string) {
       const chosen = graphicsProfileOf(profile);

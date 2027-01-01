@@ -27,7 +27,7 @@ const reliefAt = (page: Page) => page.evaluate(() => new Promise<number[]>((reso
 test('Meshs : un modèle à squelette de Blender se modifie et garde ses os et son relief', async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   await page.locator('[data-mesh-welcome-close]').click();
   const message = page.locator('[data-mesh-message]');
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('[data-mesh-import]').click()]);

@@ -17,7 +17,7 @@ async function importer(page: Page, name: string, bytes = fixture(name)) {
 }
 
 async function newEmptyRoom(page: Page) {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();

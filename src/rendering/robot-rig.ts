@@ -7,8 +7,8 @@ import type { HeldBy } from '../runtime/robot';
 
 /**
  * What the view asks of the drawn R-01, whichever model draws it: the procedural low-poly robot
- * (robot-lowpoly.ts, on screen at the first frame) or the beta model from Blender (robot-beta.ts,
- * loaded after it). The view calls these in this order at each image: `setPose`, `update`,
+ * (robot-lowpoly.ts, the spare shown only if the other cannot be had) or the beta model from Blender (robot-beta.ts,
+ * loaded on demand). The view calls these in this order at each image: `setPose`, `update`,
  * `crouch`, `holdObject`, then `express`, `closeEyes`, `mode`/`fold` and `pointHead`.
  */
 /**

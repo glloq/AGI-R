@@ -54,6 +54,8 @@ const WARM_AHEAD_MS = 30_000;
 const HEAD_TOP = 0.5;
 /** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
 const ROBOT_ARRIVAL_MS = 1500;
+/** Past this (ms), a robot still on its way is replaced by the low-poly one until it is there. */
+export const STAND_IN_MS = 20_000;
 import { ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { MovingContacts } from './moving-contacts';
 import type { AnimationBinder } from './animation/binder';
@@ -152,6 +154,7 @@ import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import type { LaserShow } from './laser-show';
+import type { LifeBars, LifeSpot } from './life-bars';
 import type { ThrowAim } from './throw-aim';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { decorInk, inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
@@ -338,7 +341,7 @@ export class View {
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
   private readonly lowPoly = new LowPolyRobot();
-  /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
+  /** The robot drawn: the beta model once loaded (robot-beta.ts); before, the low-poly one, hidden unless that fails. */
   private rig: RobotRig = this.lowPoly;
   /** RIG-18: the flight under the robot, in the units of its model. */
   private readonly stairFlight = { riser: 0, tread: 0, steps: 0 };
@@ -915,9 +918,9 @@ export class View {
     for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
     this.buildLines(world.room.entities);
 
-    // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
+    // The low-poly R-01 is a spare only: hidden unless the real one cannot be had (CHARGEMENT-1).
     this.placeholder.add(this.lowPoly.group);
-    this.loadBetaRobot();
+    this.loadBetaRobot(() => world.straitjacket);
     this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
     // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
@@ -1941,6 +1944,7 @@ export class View {
       if (this.throwAim.update(held && world.throwPath(held.id, toss.power!), held ? held.size[1] / 2 : 0)) this.changes++;
     } else if (look.toss) void this.loadThrowAim();
     const shots = world.lasers?.shots;
+    this.lifeBars?.update(this.still ? [] : this.livesOf(world), this.camera);
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
@@ -3578,16 +3582,35 @@ export class View {
   }
 
   private laserShow?: LaserShow;
+  private lifeBars?: LifeBars;
+  private lifeKey = '';
+  private readonly lifeAt = new T.Vector3();
+  /** Where the life bars go (docs/238 § 7): above what is seen and not out of action. */
+  private livesOf(world: World): LifeSpot[] {
+    const lives = world.lives, key = lives?.size ? JSON.stringify([...lives]) : '';
+    if (key !== this.lifeKey) { this.lifeKey = key; this.expose('lives', key); this.changes++; }
+    if (!key) return [];
+    const spots: LifeSpot[] = [], top = ({ size }: Entity, [x, y, z]: readonly number[], left: number) => { if (left) spots.push({ at: [x!, y! + size[1] / 2, z!], left }); };
+    const rest = new Map(lives);
+    for (const { entity, object } of this.dynamic) {
+      const left = rest.get(entity.id);
+      if (left !== undefined && rest.delete(entity.id) && object.visible) top(entity, object.getWorldPosition(this.lifeAt).toArray(), left);
+    }
+    // What never moves is drawn with the walls.
+    if (rest.size) for (const entity of world.room.entities) top(entity, entity.position, rest.get(entity.id) ?? 0);
+    return spots;
+  }
   private laserLoading = false;
   private laserTicks = 1;
   /** The hatch and the shots (docs/165): with the first image of a level where R-01 has the laser, else with the first shot. */
   private async loadLaser() {
     if (this.laserLoading) return;
     this.laserLoading = true;
-    const [{ LaserShow }, { LASER }] = await Promise.all([import('./laser-show'), import('../runtime/laser')]);
+    const [{ LaserShow }, { LASER }, { LifeBars }] = await Promise.all([import('./laser-show'), import('../runtime/laser'), import('./life-bars')]);
     if (this.disposed) return;
     this.laserTicks = LASER.shown;
     this.laserShow = new LaserShow(this.scene);
+    this.lifeBars = new LifeBars(this.scene);
     this.changes++;
   }
 
@@ -3804,15 +3827,15 @@ export class View {
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
-  /** R-01 is in the scene, whichever model it wears. */
-  private robotArrival: Promise<void> = Promise.resolve();
+  /** R-01 is in the scene with what it wears, or its spare if it cannot be had. */
+  robotArrival: Promise<void> = Promise.resolve();
 
   /**
-   * The beta R-01 (greg's Blender model) replaces the low-poly one once its file is in: the GLB
-   * and the glTF loader come after the first frame, outside the game's weight. `agi-r-robot` =
+   * The beta R-01 (greg's Blender model): the GLB and the glTF loader come outside the game's
+   * weight; a level waits for them, and for the straitjacket of a trainee, before its first image. `agi-r-robot` =
    * `lowpoly` in the browser storage keeps the old robot (comparison, a PC that struggles).
    */
-  private loadBetaRobot() {
+  private loadBetaRobot(trainee: () => boolean) {
     let skin: string | null = null;
     try { skin = localStorage.getItem('agi-r-robot'); } catch { /* storage refused: the default */ }
     if (skin === 'lowpoly') {
@@ -3820,13 +3843,23 @@ export class View {
       return;
     }
     this.expose('robotSkin', 'loading');
+    this.lowPoly.group.visible = false;
+    const spare = () => {
+      this.lowPoly.group.visible = true;
+      this.changes++;
+    };
+    const late = setTimeout(spare, STAND_IN_MS);
     this.robotArrival = import('./robot-beta')
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
-      .then(robot => {
+      .then(async robot => {
         if (!robot) throw new Error('R-01 bêta introuvable');
         if (this.disposed) {
           robot.dispose();
           return;
+        }
+        if (trainee()) {
+          robot.trainee(true);
+          await robot.vestArrival;
         }
         // Behind a Neural Boot, its programs linked in slices before it is drawn (not in one freeze).
         if (bootPacing() && !this.editable) return this.compileInSlices(robot.group).then(() => robot);
@@ -3852,7 +3885,13 @@ export class View {
         this.changes++;
         this.expose('robotSkin', 'beta');
       })
-      .catch(() => this.expose('robotSkin', 'lowpoly'));
+      .catch(error => {
+        if (this.disposed) return;
+        console.warn('R-01 non téléchargé : modèle de secours', error);
+        spare();
+        this.expose('robotSkin', 'lowpoly');
+      })
+      .finally(() => clearTimeout(late));
   }
 
   private expose(key: string, value: string) {
@@ -4015,6 +4054,7 @@ export class View {
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.laserShow?.dispose();
+    this.lifeBars?.dispose();
     this.throwAim?.dispose();
     this.roomMask.dispose();
     this.lease.dispose();

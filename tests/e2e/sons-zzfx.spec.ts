@@ -3,7 +3,7 @@ import { hooks } from './ui';
 
 test('Sons : un son ZzFX généré, muté par variantes, verrouillé, enregistré puis rouvert (audio v2, A3)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');

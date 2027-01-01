@@ -46,6 +46,8 @@ Une affiche avec une valeur sort de l'image commune des affiches (`atlasPoster`)
 
 ## Essayer
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Complexe, mur ouest de l'accueil : rouler sur la pédale de l'énigme « Programme ». L'affiche au-dessus des voyants montre le tirage et le total, et le message donne le total.
 
 Complexe, au téléphone (C) : écrire « jeu » à ZIA. Sa question dit les essais restants, un de moins à chaque mauvaise réponse.

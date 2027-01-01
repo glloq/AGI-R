@@ -10,8 +10,8 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto('./?page=studio&scene=complexe&edit=1&atelier=automatiser');
   await expect(page.locator('[data-logic-graph] [data-graph-node]').first()).toBeVisible({ timeout: 20_000 });
-  // Quatre onglets fixes (Vue d'ensemble, Parcours du joueur, Tout le niveau, et la ligne de la perceuse, docs/194) tant qu'aucune feuille n'est ouverte (ORCH-G6).
-  await expect(page.locator('[data-sheet-tabs] [data-sheet-tab]')).toHaveCount(4);
+  // Trois onglets fixes (Vue d'ensemble, Parcours du joueur, Tout le niveau ; la ligne de la perceuse a quitté Complexe, COMPLEXE-7) tant qu'aucune feuille n'est ouverte (ORCH-G6).
+  await expect(page.locator('[data-sheet-tabs] [data-sheet-tab]')).toHaveCount(3);
   await expect(page.locator('[data-sheet-tab=""]')).toHaveAttribute('aria-selected', 'true');
   await page.locator('[data-summary-piece="accueil"]').click();
   const sheet = page.locator('[data-sheet-canvas]');
@@ -51,7 +51,7 @@ test('Orchestrer · feuille d’une pièce en nœuds, onglets, zoom, nœud dépl
   // Une seconde feuille : un onglet de plus ; fermer un onglet rend le graphe des liens.
   await page.locator('[data-summary-puzzles] > summary').click();
   await page.locator('[data-summary-topic="ZIA"]').click();
-  await expect(page.locator('[data-sheet-tab]')).toHaveCount(6);
+  await expect(page.locator('[data-sheet-tab]')).toHaveCount(5);
   await page.locator('[data-sheet-tab-close="topic:ZIA"]').click();
   await page.locator('[data-sheet-tab-close="piece:accueil"]').click();
   await expect(sheet).toBeHidden();

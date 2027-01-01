@@ -1,12 +1,12 @@
 // 3191 (greg 2026-12-28) : un mur choisi dans la vue montre le bas de mur de sa pièce ; ajouté, réglé
-// en hauteur, limité à un mur, puis retiré.
+// en hauteur, limité à un mur, puis retiré. Posé tout autour, il laisse choisir ce qui est dans la pièce (greg 2027-01-01).
 import { expect, test, type Locator } from '@playwright/test';
-import { fixtureRoom, openTestRoom } from './helpers';
+import { fixtureRoom, fromAbove, openTestRoom } from './helpers';
 
 test.use({ viewport: { width: 1680, height: 960 } });
 
 async function screen(view: Locator, point: readonly [number, number, number]) {
-  await view.evaluate((canvas, value) => { canvas.parentElement!.dataset.tubeProbe = value; }, point.join(','));
+  await view.evaluate((canvas, value) => { delete canvas.dataset.tubeProbeScreen; canvas.parentElement!.dataset.tubeProbe = value; }, point.join(','));
   await expect(view).toHaveAttribute('data-tube-probe-screen', /,/);
   return (await view.getAttribute('data-tube-probe-screen'))!.split(',').map(Number) as [number, number];
 }
@@ -30,4 +30,12 @@ test('inspecteur : le bas de mur de la pièce, depuis un de ses murs', async ({ 
   await page.screenshot({ path: test.info().outputPath('bas-de-mur.png') });
   await box.locator('[data-wall-base-remove]').click();
   await expect(summary).toHaveText('Bas de mur aucun');
+
+  // All round again: its box covers the whole room, and a click on the floor still chooses the floor.
+  await box.locator('[data-wall-base-add]').click();
+  await expect(summary).toHaveText('Bas de mur 1 m, tous les murs');
+  await fromAbove(page);
+  const [fx, fy] = await screen(view, [2, 0, 4.5]);
+  await page.mouse.click(fx, fy);
+  await expect(view).toHaveAttribute('data-edit-selection', /^plan-floor-/);
 });

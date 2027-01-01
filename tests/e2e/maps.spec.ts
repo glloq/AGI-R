@@ -1,14 +1,14 @@
 // Cartes d'exemple (docs/63) : chacune s'ouvre sur la page joueur ; « Complexe » se joue au clavier,
-// « Noir » n'a aucune lumière en dehors de la lampe du robot.
+// la salle de test « Noir » n'a aucune lumière en dehors de la lampe du robot.
 import { expect, test } from '@playwright/test';
-import { face, faceTowards, goTo, openSettings, robotPosition, untilPlayable } from './helpers';
+import { faceTowards, fixtureRoom, goTo, openSettings, openTestRoom, robotPosition, untilPlayable } from './helpers';
 
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
   // A shader of the room mask that does not compile (halos of the openings, RENDU-3) only logs.
   page.on('console', message => { if (message.type() === 'error' && /shader|WebGLProgram/i.test(message.text())) errors.push(message.text().slice(0, 300)); });
-  for (const [key, title] of [['complexe', 'Complexe'], ['usine', 'Usine'], ['cubes', 'Atelier des cubes'], ['noir', 'Noir']]) {
+  for (const [key, title] of [['complexe', 'Complexe'], ['usine', 'Usine'], ['cubes', 'Atelier des cubes']]) {
     await page.goto(`./?page=jouer&scene=${key}`);
     await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!);
@@ -69,26 +69,14 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
   await canvas.focus();
   await page.clock.runFor(500);
   await goTo(page, 2.2, 4);
-  // CLERK holds the hatch (CLERK-1): the form of the west wall first, then its stamp at the counter.
-  await goTo(page, 0.5, 4.68);
-  await faceTowards(page, 0.095, 4.72, 'Formulaire de transit');
-  await page.keyboard.press('e');
-  await page.clock.runFor(300);
-  await goTo(page, 1.43, 4.7);
-  // CLERK waits for R-01 to present itself (CLERK-2).
-  await page.clock.runFor(300);
-  await page.keyboard.press('e');
-  if (process.env.AGI_R_SAVE_PHOTOS) await face(page, Math.PI, true);
-  await page.clock.runFor(5000);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-clerk.png` });
-  // CLERK opens its hatch while R-01 drives there. Past the counter, south of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
+  // South of the low table, then to the mouth of the duct (from x 7.2 east through the wall): its hatch opens as R-01 comes.
   await goTo(page, 2.6, 4.3);
   await goTo(page, 3.05, 5.75);
   await goTo(page, 5.8, 5.83);
   await goTo(page, 6.5, 6.3);
   await page.keyboard.press('Digit1');
-  await page.clock.runFor(800);
-  // CLERK has opened its hatch; along the duct, out in the dark room.
+  await page.clock.runFor(1500);
+  // Along the duct, out in the dark room.
   await goTo(page, 12.4, 6.3, 12000);
   expect((await robotPosition(page)).x).toBeGreaterThan(12);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-piece-sombre.png` });
@@ -97,8 +85,9 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
 test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./?page=jouer&scene=noir');
-  await untilPlayable(page);
+  // La salle s'ouvre maintenant dans le Lab : une petite vue, pour tenir le délai sur une machine lente.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await openTestRoom(page, fixtureRoom('salles/noir'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(500);
@@ -122,7 +111,7 @@ test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', 
 test('le Lab joue aussi le démarrage de R-01 quand « Réglages du Lab » le garde coché (q. 613), et plus une fois décoché', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.addInitScript(() => { if (!sessionStorage.getItem('rb-set')) { localStorage.setItem('agi-r-lab-robot-boot', 'on'); sessionStorage.setItem('rb-set', '1'); } });
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-boot', /wait|on|done/);
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 30_000 });

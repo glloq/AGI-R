@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { darkRooms } from '../src/content/engine-settings';
 import { checkFloorPlan } from '../src/content/floor-plan';
-import { noirPlan, noirRoom, NOIR_CODE } from '../src/content/maps/noir';
+import { noirPlan, noirRoom, NOIR_CODE } from './fixtures/maps/noir';
 import { floorPlanSchema } from '../src/content/room';
 import { World } from '../src/runtime/world';
 import { at, settle } from './complexe-kit';

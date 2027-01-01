@@ -8,7 +8,7 @@ import { NOTES_TEST } from '../src/content/maps/complexe/parties/99-notes-auteur
 it('Complexe : deux notes d’exemple dans le Lab, aucune dans le jeu', () => {
   const room = complexeRoom();
   const notes = notesOf(room);
-  expect(notes.map(note => note.id)).toEqual([NOTES_TEST.pet, NOTES_TEST.hall]);
+  expect(notes.map(note => note.id)).toEqual([NOTES_TEST.table, NOTES_TEST.hall]);
   expect(room.entities.some(entity => entity.id === notes[0]!.on)).toBe(true);
   const game = gameLevel(room);
   expect(game.removed.notes).toBe(2);

@@ -14,7 +14,7 @@ const SERVICE: Dialogue = {
     { kind: 'choice', id: 'demande', text: 'Tu m’aides à vérifier les commandes de l’accueil ?', choices: [
       { label: 'Oui', next: 'merci' }, { label: 'Non', next: 'tant-pis' },
     ], nudge: { after: 20, times: 2 } },
-    { kind: 'say', id: 'merci', channel: 'notify', text: 'Merci ! Essaie le levier et la manivelle, au mur ouest.', mood: 'happy', next: 'fin' },
+    { kind: 'say', id: 'merci', channel: 'notify', text: 'Merci ! Essaie la plateforme à vérins, au mur nord.', mood: 'happy', next: 'fin' },
     { kind: 'say', id: 'tant-pis', channel: 'notify', text: 'Tant pis, je les vérifierai plus tard.', mood: 'concerned', next: 'fin' },
     { kind: 'end', id: 'fin' },
   ],

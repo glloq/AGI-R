@@ -26,5 +26,5 @@ Inchangé : les lampes **à ombre** et les spots restent dans le budget par pixe
 Les écarts sont dans le bruit. L'image de l'enfilade à 16 lampes et celle du départ du niveau 2 sont identiques au pixel près. Poids du jeu : 436,6 → 436,7 ko.
 
 ## Où regarder
-- Complexe, grand hall (au sud de l'accueil) : guirlande de 18 lampes de couleur au bas des murs.
+- Complexe, grand hall (au sud de l'accueil) : guirlande de 18 lampes de couleur au bas des murs. *(Sorti de Complexe, validé : [docs/178](178-complexe-a-juger.md).)*
 - `tests/e2e/fixtures/salles/enfilade-48-lampes.json` : douze pièces de quatre lampes, à charger dans le Lab.

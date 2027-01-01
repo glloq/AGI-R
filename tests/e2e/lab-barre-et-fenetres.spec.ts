@@ -5,7 +5,7 @@ import { expect, test } from '@playwright/test';
 
 test('barre du bas, croix des fenêtres, onglets du volet gauche toujours visibles', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1');
+  await page.goto('./?page=studio&scene=vide&edit=1');
   const bar = page.locator('[data-status-bar]');
   await expect(bar).toBeVisible({ timeout: 30_000 });
   // Version on the right, the floating stamp gone. « AGI-R v575 · sha » or « Aperçu <branche> · … »;

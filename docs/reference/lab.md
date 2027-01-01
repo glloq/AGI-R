@@ -27,6 +27,8 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 
 Tous les outils se manient pareil, et l'inspecteur le dit tant que rien n'est choisi : **poser** (une tuile cliquée suit la souris dans la vue, la molette la tourne, chaque clic en pose une, Échap arrête (docs/250) ; glissée, elle va là où on la lâche ; Entrée sur une tuile la pose au centre de la vue ; un tracé se fait point par point), **choisir** (un clic dans la vue ou dans la liste « du niveau » de l'outil), **régler** (à droite, une seule fiche à la fois). Un escalier ou un ascenseur ajoute l'étage du dessus s'il manque.
 
+Dans l'arborescence, **Lumière du niveau** (en tête) ne règle que la base commune : ciel, soleils, ombres. Les lampes d'une pièce sont dans la partie **Lumière** de cette pièce, et nulle part ailleurs : un clic sur la ligne règle l'ambiance de la pièce, sa flèche montre ses lampes.
+
 Maj + glisser choisit des objets au cadre, Maj + clic un par un ; une barre au bas de la vue les met à égale distance, côte à côte, ou les remplace ([docs/233](../233-ranger-et-remplacer.md)). Le clic droit glisse la vue à la même hauteur, Ctrl + clic droit la monte et la descend aussi.
 
 Les points posés se manipulent de la même façon dans tous les outils ([docs/191](../191-points-3d-memes-gestes.md)). Les boîtes de collision d'un objet, fixe ou que R-01 pousse, traîne ou porte à deux bras, se dessinent sur lui, dans la vue 3D ([docs/208](../208-dessiner-les-boites-de-collision.md)). Le rangement des objets est expliqué dans [docs/182](../182-ranger-les-objets.md).
@@ -57,7 +59,7 @@ Dans la timeline détaillée :
 - **Son caractère** : partir d'un modèle (peureux, joueur, gardien, agressif), voir de dessus ce qu'il **voit et entend**. Humeurs toutes prêtes, dont « Se souvient de R-01 ».
 - Chaque mouvement dit où il est **utilisé**, se **copie** vers un personnage de mêmes pièces, et chaque étape peut avoir un **son**.
 - **Essayer ici** : R-01 approche, s'en va, touche ou tire, sans lancer le niveau. **Suivre pendant le test…** : ce que fait le personnage, ce qu'il voit et ce qui le retient, à côté du jeu.
-- R-01 : ses réactions et ses gestes, étape par étape ; ses réglages, dont sa **conduite** (vitesse, rotation, saut…), en commun ou par forme.
+- R-01 : ses réactions et ses gestes, étape par étape, et leur **côté** (au hasard, à l'endroit, en miroir) ; ses réglages, dont sa **conduite** (vitesse, rotation, saut…), en commun ou par forme.
 - Ce qui déclenche ses animations et le fait changer de mode se règle dans l'inspecteur de **Construire**, avec ses points de déplacement. **Orchestrer** montre tout.
 - Détail : [docs/238](../238-atelier-personnages.md).
 

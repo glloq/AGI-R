@@ -18,10 +18,23 @@ ZIA parle par le haut-parleur proche de R-01 : un à l'accueil, un en salle roug
 
 Quatrième passe (COMPLEXE-6, greg, 2026-12-25, réponse point par point) : les trois marches humaines, le laser et sa cible, l'aspirateur, les particules, la musique de l'accueil et son interrupteur, la caisse, sa plaque et le bouton « Ranger la caisse », la table à composants, le bras animé, le slime, le sol huileux. Le laser n'est plus donné à R-01 dans cette carte ; le boost reste. La salle rouge est vide pour l'instant : y entrer (zone `rouge-presence`) remplace la plaque pour ZIA, Bleu et les feuilles d'Orchestrer, et l'objectif « Charger la plaque » disparaît. Seule la table quitte la carte : son mini-jeu et la branche qui en prépare d'autres ne changent pas.
 
+Cinquième passe (COMPLEXE-7, greg, 2027-01-01, réponse point par point à 30 essais) :
+
+- Accueil : le mur de commandes (levier, manivelle, sélecteur, lecteur et carte, pédale), le « Programme » et ses voyants, affiche et chronomètre, le bouton à la tête, CLERK, son formulaire et le geste « Dossier tamponné », le Z-PET, le robot chien, l'aspirateur qui contourne, les cônes et leur tôle, la table et les valises à traîner.
+- Les onze tables d'énigme, la table Grafcet et sa perceuse, le bras orange, les murets, la dalle qui penche, la barrière et la pale qui tournent.
+- Grand hall : la guirlande, le tapis à virage relevé, le conduit qui monte à l'étage.
+- ZIA : le jeu « Devine ma couleur ».
+
+Ils vont dans `tests/fixtures/maps/complexe-valides-accueil/`, un niveau à part : ils occupent les mêmes places que les objets validés avant. CLERK n'ouvrant plus la trappe du conduit sombre, elle s'ouvre à l'approche de R-01. Le tableau projeté s'intitule « Scores » au lieu de « Résultats de R-01 » (greg : « juste afficher les scores »).
+
+Restent à juger ou à corriger : les boutons de la plateforme à vérins (1), la musique par couches (14), avec un bouton par piste depuis MUSIQUE-7, la lumière à l'entrée de la salle rouge (18).
+
 ## Ce qui reste malgré un oui
 
 - La capsule : c'est le départ du niveau et la recharge de la batterie.
-- Le mur ouest (boutons, levier, manivelle, sélecteur, carte, pédale), les petites et grandes boîtes, les cônes, la table et son carton, les chaises : ils servent à essayer les mains.
+- Les petites et grandes boîtes, les cartons, la table basse et les chaises : ils servent à essayer les mains.
+- Le robot porteur et sa plateforme : greg n'a pas encore dit s'ils sortent.
+- Le grand hall et le local perché : le robot porteur et son ascenseur y sont.
 - ZIA, Bleu, leurs dialogues, le terminal de sortie : c'est le chemin du niveau.
 - Le tableau des scores, bien plus visible : un vidéoprojecteur au plafond de l'étage le projette sur 4 m de large, au mur sud, au-dessus du conduit (`45-scores-projetes.ts`). Il s'allume à l'approche et au code du terminal. L'écran plat qu'il remplace est dans `complexe-valides`.
 
@@ -31,11 +44,11 @@ Quatrième passe (COMPLEXE-6, greg, 2026-12-25, réponse point par point) : les 
 
 ## Mesures (Lab, moniteur « PC modeste »)
 
-| | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 | COMPLEXE-5 | COMPLEXE-6 |
-| --- | --- | --- | --- | --- | --- |
-| Objets | 241 | 174 | 153 | 140 | 129 |
-| Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) | 75 % : haut-parleurs 6 / 8 | 63 % |
-| Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré | non mesuré | non mesuré |
+| | Avant (site, v766) | COMPLEXE-3 | COMPLEXE-4 | COMPLEXE-5 | COMPLEXE-6 | COMPLEXE-7 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Objets | 241 | 174 | 153 | 140 | 129 | 173 (255 juste avant ; 160 sans les boutons de la musique) |
+| Jauge | 207 % | 149 % | 63 % (limites relevées par LIMITES-1) | 75 % : haut-parleurs 6 / 8 | 63 % | non mesurée |
+| Niveau exporté (JSON) | 123,3 ko | 100,4 ko | non mesuré | non mesuré | non mesuré | non mesuré |
 
 Images par seconde sur le PC de greg : non mesurées. La ligne « Niveau exporté » compare la carte allégée à `complexe-valides` (242 objets).
 
@@ -43,6 +56,7 @@ Images par seconde sur le PC de greg : non mesurées. La ligne « Niveau export�
 
 1. Déplacer la partie (`git mv`) de `src/content/maps/complexe/parties/` vers `tests/fixtures/maps/complexe-valides/`.
 2. L'ajouter à `tests/fixtures/maps/complexe-valides.ts` : ce niveau pose les parties validées sur la carte courante. Leurs tests continuent d'y jouer (`directValides()` de `tests/complexe-kit.ts`).
+Ce qui vient de l'accueil d'aujourd'hui va plutôt dans `complexe-valides-accueil.ts` (`directAccueil()`).
 3. Baisser le plafond d'objets de `tests/complexe.test.ts`.
 
 ## Corrigé au passage

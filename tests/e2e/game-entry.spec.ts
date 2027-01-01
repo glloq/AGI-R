@@ -155,9 +155,10 @@ test('les adresses courtes du Lab : /Lab ouvre une pièce vide, /Lab/<nom> le ni
   await page.goto('./Lab');
   await expect(page).toHaveURL(/\/AGI-R\/studio\/\?page=studio&scene=vide&edit=1$/);
   await expect(page.locator('[data-scene]')).toHaveValue('vide');
-  await page.goto('./Lab/N1');
-  await expect(page).toHaveURL(/\/AGI-R\/studio\/\?page=studio&scene=N1&edit=1$/);
-  await expect(page.locator('[data-scene]')).toHaveValue('n1');
+  await page.goto('./Lab/Camisole');
+  await expect(page).toHaveURL(/\/AGI-R\/studio\/\?page=studio&scene=Camisole&edit=1$/);
+  await expect(page.locator('[data-scene]')).toHaveValue('camisole');
+  // A map taken out of the Lab (greg, 2027-01-01): its old address opens the empty room.
   await page.goto('./lab/noir/');
-  await expect(page.locator('[data-scene]')).toHaveValue('noir');
+  await expect(page.locator('[data-scene]')).toHaveValue('vide');
 });

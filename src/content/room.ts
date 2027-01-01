@@ -35,7 +35,7 @@ import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DEL
 import { handGesture } from './hand-traits';
 import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
 import { robotDriveSchema } from './robot-drive';
-import { robotMoodsSchema, standingMoodsSchema } from './robot-moods';
+import { moodSidesSchema, robotMoodsSchema, standingMoodsSchema, standingSidesSchema } from './robot-moods';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -512,7 +512,8 @@ const mechanisms = z.discriminatedUnion('type', [
    * positions (its panel shows the names); a step button goes to its next step at each press and
    * back to 1 after the last; a keypad sends the number typed and confirmed (0 before).
    */
-  z.strictObject({ type: z.literal('selector'), axis: z.enum(['x', 'y', 'z']), labels: list(text(1, 16), 2, 12) }),
+  /** `face` (docs/195): the names written around the knob, and a title under it; R-01 then turns it both ways without a panel. */
+  z.strictObject({ type: z.literal('selector'), axis: z.enum(['x', 'y', 'z']), labels: list(text(1, 16), 2, 12), face: z.optional(z.strictObject({ title: z.optional(text(1, 24)) })) }),
   z.strictObject({ type: z.literal('step-button'), count: int(2, 12), labels: z.optional(list(text(1, 16), 2, 12)) })
     .check(z.refine(item => item.labels === undefined || item.labels.length === item.count, 'Bouton à crans : un nom par cran.')),
   z.strictObject({ type: z.literal('keypad'), digits: int(1, 6) }),
@@ -1735,6 +1736,10 @@ export const roomDocumentSchema = z.strictObject({
     robotMoods: z.optional(robotMoodsSchema),
     /** The same for the humanoid alone (docs/245). Absent: those of all its shapes, else its own. */
     robotMoodsStanding: z.optional(standingMoodsSchema),
+    /** Which side they are played on (docs/245). Absent: at random for R-01's own, as written for a gesture of the level. */
+    robotMoodSides: z.optional(moodSidesSchema),
+    /** The same for the humanoid alone. Absent: that of all its shapes. */
+    robotMoodSidesStanding: z.optional(standingSidesSchema),
     /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
     hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**
@@ -2061,6 +2066,8 @@ export const roomDocumentSchema = z.strictObject({
     /** Its look and its rest (docs/238 § 4, `character-life.ts`). */
     life: z.optional(lifeSchema),
     armor: z.optional(armorSchema),
+    /** Its life bar above it, once R-01 has the laser; absent: as `showsLife` says (`life-bar.ts`). */
+    lifeBar: z.optional(z.boolean()),
     /** How near it hears R-01 at full speed, falling or bumping, whatever stands between them (m; docs/238 § 8); absent: it hears nothing. */
     hears: z.optional(num(1, 15)),
     /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */

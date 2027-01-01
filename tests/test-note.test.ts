@@ -1,12 +1,12 @@
 import { expect, it } from 'vitest';
 import { pointedAt } from '../src/apps/test-note';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { Z_PET_AT, Z_PET_TEST } from '../src/content/maps/complexe/parties/99-z-pet';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
+import { Z_PET_AT, Z_PET_TEST } from './fixtures/maps/complexe-valides-accueil/99-z-pet';
 import { World } from '../src/runtime/world';
 
 // docs/234: during a test, the note goes on what the mouse points at.
 it('la note va sur le décor visé, et sur la place de départ d’un objet déplacé', () => {
-  const world = new World(complexeRoom());
+  const world = new World(complexeAccueilRoom());
   const pet = world.room.entities.find(entity => entity.id === Z_PET_TEST.pet)!;
   const above = (x: number, z: number) => pointedAt(world, [x, 1.2, z], [0, -1, 0]);
   const on = above(...Z_PET_AT)!;

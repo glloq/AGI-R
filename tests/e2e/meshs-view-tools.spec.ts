@@ -9,7 +9,7 @@ async function openMeshs(page: Page, width = 1280, height = 720) {
   await page.setViewportSize({ width, height });
   // The lighter example map (the default one is the larger Complexe, which needs more than the 5 s
   // of a local assertion to show its view): Meshs does not depend on the room.
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.locator(hooks.editer).click();
   await page.locator(hooks.atelier.meshs).click();
@@ -46,10 +46,13 @@ async function handle(page: Page, view: Locator, axis: 'x' | 'y' | 'z') {
   return found!;
 }
 
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, rest = 0) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+    if (i === 4 && rest) await page.waitForTimeout(rest);
+  }
   await page.mouse.up();
 }
 
@@ -97,7 +100,8 @@ test('Meshs : déplacer, tourner, mettre à l’échelle au gizmo — un pas d�
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'move');
   await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'move');
   let point = await handle(page, view, 'x');
-  await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 });
+  // The pointer rests a second on the way (or the PC is slow): still one step to undo.
+  await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 }, 1000);
   await expect.poll(async () => Number(await field(page, 'position-0').inputValue())).toBeGreaterThan(0.05);
   expect(Number(await field(page, 'position-1').inputValue())).toBeCloseTo(0.2, 5);
   await page.locator('[data-edit-undo]').click();

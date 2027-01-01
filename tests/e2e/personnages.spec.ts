@@ -1,5 +1,6 @@
 // Atelier « Personnages » (docs/238) : la liste, la fiche, les mêmes données que Construire, un seul atelier ouvert.
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
 const DOG = 'chien-hall';
@@ -11,7 +12,8 @@ const unfold = async (page: Page, key: string) => { const fold = page.locator(`[
 test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, puis leurs déclencheurs dans Construire', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  // The dog, CLERK and the vacuum cleaner of Complexe's hall, validated since (docs/178).
+  await openTestRoom(page, fixtureRoom('salles/personnages-accueil'), { atelier: 'personnages' });
   const mode = page.locator(hooks.atelier.personnages);
   await expect(mode).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   await expect(page.locator('[data-atelier-build]')).toHaveAttribute('aria-pressed', 'false');
@@ -37,7 +39,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
   const masked = async () => Number(await page.locator('canvas[data-edit-hidden]').first().getAttribute('data-edit-hidden'));
   await list.locator(`[data-character="${DOG}"]`).click();
   await expect(list.locator(`[data-character="${DOG}"]`)).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(masked).toBeGreaterThan(100);
+  await expect.poll(masked).toBeGreaterThan(5);
 
   // Its walk, of the game; then the author's version, pose by pose, and back.
   const walk = page.locator('[data-character-built="goes"]'), steps = page.locator('[data-anim-step]');
@@ -97,7 +99,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
   // What starts it: the inspector of « Construire », beside its points; and back to the animation.
   await page.locator('[data-character-build]').click();
   await expect(mode).toHaveAttribute('aria-pressed', 'false');
-  await expect.poll(masked).toBeLessThan(100);
+  await expect.poll(masked).toBeLessThan(5);
   const stage = (key: string) => page.locator(`[data-object-settings] [data-character-moment="${key}"]`);
   await expect(page.locator('[data-object-settings] [data-puppet-gestures="companion"]')).toBeVisible();
   await expect(stage('0')).toHaveValue('chien-ecoute');
@@ -109,7 +111,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
 
 test('Personnages : deux ateliers demandés coup sur coup, le dernier s’ouvre seul ; le test rend l’écran au jeu', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=noir&edit=1');
+  await page.goto('./?page=studio&scene=vide&edit=1');
   await expect(page.locator(hooks.tester)).toBeVisible({ timeout: 40_000 });
   await page.evaluate(([first, last]) => {
     document.querySelector<HTMLElement>(first!)!.click();
@@ -128,7 +130,8 @@ test('Personnages : deux ateliers demandés coup sur coup, le dernier s’ouvre 
 test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de liberté, puis ce qui l’y amène dans Construire', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  // The dog, CLERK and the vacuum cleaner of Complexe's hall, validated since (docs/178).
+  await openTestRoom(page, fixtureRoom('salles/personnages-accueil'), { atelier: 'personnages' });
   const list = page.locator('[data-character-list]'), sheet = page.locator('[data-character-more]'), modes = page.locator('[data-character-moves] [data-character-mode]');
   const own = (hook: string) => page.locator(`[data-character-sheet] ${hook}, [data-character-more] ${hook}`);
   await expect(list.locator('[data-character="@robot"]')).toBeVisible({ timeout: 40_000 });
@@ -283,7 +286,8 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
 test('Personnages : un aspirateur a un trajet à lui quand il est en colère, réglé dans Construire et sur ses points dans la vue', async ({ page }) => {
   test.setTimeout(process.env.CI ? 150_000 : 80_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=personnages');
+  // The dog, CLERK and the vacuum cleaner of Complexe's hall, validated since (docs/178).
+  await openTestRoom(page, fixtureRoom('salles/personnages-accueil'), { atelier: 'personnages' });
   await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   await page.locator('[data-character="robot-aspirateur-detour"]').click();
   await page.locator('[data-character-mode-ready]').selectOption('angry');
@@ -364,6 +368,19 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await expect(steps.locator('[data-anim-step]').last()).toContainText('3 s');
   await sheet.locator('[data-character-move-remove]').click();
   await expect(victory).not.toContainText('modifié');
+  // docs/245: the side it is played on, kept from one play to the next; nothing to choose where it does not show.
+  const side = sheet.locator('[data-character-move-side]');
+  await reach(page, '[data-character-built="yes"]');
+  await list.locator('[data-character-built="yes"]').click();
+  await expect(side).toHaveCount(0);
+  await reach(page, '[data-character-built="look-player"]');
+  await list.locator('[data-character-built="look-player"]').click();
+  await expect(side).toHaveValue('random');
+  for (const [value, turned] of [['mirror', /^-\d\d/], ['same', /^\d\d/]] as const) {
+    await side.selectOption(value);
+    await expect(page.locator('canvas[data-edit-robot-pose]')).toHaveAttribute('data-edit-robot-pose', turned);
+    await expect(side).toHaveValue(value);
+  }
   // A ready-made gesture, added, then played in place of a reaction.
   await reach(page, '[data-character-template="coucou"]');
   await list.locator('[data-character-template="coucou"]').click();
@@ -465,6 +482,12 @@ test('Personnages : combat, fin du personnage et schéma de ses humeurs', async 
   await expect(fight).toHaveAttribute('title', /3 tirs/);
   await sheet.locator('[data-character-figure="aim"]').fill('2');
   await expect(fight).toHaveAttribute('title', /vise 2 s/);
+  // Its life bar, shown by default, is its author's to take away.
+  const bar = sheet.locator('[data-character-fight-life]');
+  await expect(bar).toBeChecked();
+  await bar.uncheck();
+  await expect(bar).not.toBeChecked();
+  await expect(page.locator('[data-character-fight-beaten]')).toHaveCount(0);
   await sheet.locator('[data-character-fight-reactions]').click();
   await expect(page.locator('[data-character-moment-add] option', { hasText: 'tir encaissé' })).toHaveCount(2);
   // Its moods at a glance; one opens, and it may be out of action there.
@@ -585,4 +608,43 @@ test('Personnages : cliquer son corps ouvre ses curseurs, le dupliquer garde ses
     await page.locator('[data-character-behaviour="@fight"]').click();
     await expect(page.locator('[data-slime-laser="stun"]:visible')).toHaveCount(1);
   }
+});
+
+test('Ennemis : Construire n’a plus les onglets de Personnages, et les dégâts d’un slime au contact se règlent à côté de ceux de son tir', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="boss"]').click({ timeout: 60_000 });
+  const tabs = page.locator('.char-tabs'), fight = page.locator('[data-character-fight]');
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  // The boss hunts in its last phase only.
+  await expect(fight).toContainText('Seulement quand il est chasseur : « Phase 3 »');
+  await expect(fight.locator('[data-slime="grab"]')).toBeVisible();
+  await expect(fight.locator('[data-slime="damage"]')).toBeVisible();
+  // From a mood, straight to what holds in all.
+  await page.locator('[data-character-moves] [data-character-mode]', { hasText: 'Phase 3' }).click();
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  await page.locator('[data-character-fight-common]').click();
+  await expect(fight.locator('[data-slime="grab"]')).toBeVisible();
+  // Construire: no tab of Personnages over its sheet, and a way back to the fight.
+  await page.locator('[data-character-behaviour="@moments"]').click();
+  await page.locator('[data-character-build]').click();
+  await expect(page.locator('[data-slime-settings]:visible')).toHaveCount(1);
+  await expect(tabs).toBeHidden();
+  const open = page.locator('[data-open-fight="boss"]');
+  await open.click();
+  await expect(fight).toBeVisible();
+  await expect(page.locator('[data-character-behaviour="@fight"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Ennemis : un slime curieux dit pourquoi il ne blesse pas au contact, et devient chasseur d’un clic', async ({ page }) => {
+  await page.goto('/?page=studio&scene=vide&edit=1&atelier=personnages');
+  await page.locator('[data-character-add]').click({ timeout: 60_000 });
+  await page.locator('[data-character-cast="slime"]').click();
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  const fight = page.locator('[data-character-fight]');
+  await expect(fight).toContainText('sans le blesser');
+  await expect(fight.locator('[data-slime="grab"]')).toHaveCount(0);
+  await fight.locator('[data-slime-hunt]').click();
+  const grab = fight.locator('[data-slime="grab"]');
+  await grab.fill('12');
+  await expect(grab.locator('xpath=../output')).toHaveText('12 %');
 });

@@ -32,10 +32,22 @@ test('en vue robot, un clic suffit', async ({ page }) => {
 test.describe('téléphone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
   test('le bouton « Tir » n’est là que si le niveau donne le laser', async ({ page }) => {
-    await page.goto('./?page=jouer&scene=noir');
+    await page.goto('./?page=jouer&scene=vide');
     await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
     await expect(page.locator('[data-touch-button="laser"]')).toBeHidden();
     await openTestRoom(page, fixtureRoom('salles/tir-laser'));
     await expect(page.locator('[data-touch-button="laser"]')).toBeVisible({ timeout: 40_000 });
   });
+});
+
+test('un ennemi touché perd de sa barre de vie (docs/238 § 7)', async ({ page }) => {
+  const room = fixtureRoom('salles/tir-laser') as ReturnType<typeof fixtureRoom> & { entities: { id: string }[] };
+  await openTestRoom(page, { ...room, entities: room.entities.map(entity => (entity.id === 'caisse' ? { ...entity, armor: { hits: 3 } } : entity)) });
+  const view = page.locator(canvas);
+  await expect(view).toHaveAttribute('data-lives', '[["caisse",1]]', { timeout: 20_000 });
+  await view.focus();
+  await page.keyboard.down('KeyX');
+  await expect(page.locator(sight)).toHaveAttribute('data-laser-sight', 'aiming', { timeout: 20_000 });
+  await page.keyboard.up('KeyX');
+  await expect(view).toHaveAttribute('data-lives', /^\[\["caisse",0\.66/, { timeout: 20_000 });
 });

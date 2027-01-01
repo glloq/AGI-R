@@ -8,7 +8,7 @@ import { fullParams, PARAM_INFO } from '../src/apps/sound-editor/zzfx-presets';
 import { buildRecipes } from '../src/apps/sound-editor/catalogue/recipes';
 import { matches, variant, variantId } from '../src/apps/sound-editor/catalogue/model';
 import { CATEGORIES, SUBCATEGORIES } from '../src/apps/sound-editor/catalogue/taxonomy';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { MAX_SOUND_VARIANTS, readCurrentRoom, type Room } from '../src/content/room';
 import { soundsForPlay } from '../src/content/sound-export';
 

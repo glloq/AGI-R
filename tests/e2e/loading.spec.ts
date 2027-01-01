@@ -84,7 +84,7 @@ test('fenêtre de chargement du Lab : le cube, les vraies étapes, et rien pour 
   });
   const boot = page.locator('#boot');
   try {
-    await page.goto('./studio/?page=sandbox&scene=noir', { waitUntil: 'commit' });
+    await page.goto('./studio/?page=sandbox&scene=vide', { waitUntil: 'commit' });
     await expect(boot.locator('.lab-cube')).toBeVisible();
     await expect(page.locator('#neural-boot')).toHaveCount(0);
     // Real steps: what is still being fetched, and what has arrived.
@@ -146,7 +146,7 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
     };
     requestAnimationFrame(loop);
   });
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   const boot = page.getByRole('region', { name: 'Chargement du Lab' });
   await expect(boot).toBeHidden();
@@ -181,7 +181,7 @@ test('la carte de chargement est réellement peinte et la page ne gèle pas apr�
 
 test('fenêtre de chargement du Lab : mouvement réduit, le cube ne tourne pas', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto('./studio/?page=sandbox&scene=noir', { waitUntil: 'commit' });
+  await page.goto('./studio/?page=sandbox&scene=vide', { waitUntil: 'commit' });
   await expect.poll(() => page.locator('.lab-cube > div').evaluate(cube => getComputedStyle(cube).animationName)).toBe('none');
 });
 
@@ -206,8 +206,8 @@ test('affiche la récupération WebGL et reprend après restauration du contexte
   await page.keyboard.up('d');
 });
 
-test('joue avec le R-01 low poly dès la première image, ne télécharge que le modèle du robot bêta et garde les signaux optiques', async ({ page }) => {
-  // RB-BETA: the beta R-01 (one GLB, after the first frame) is the only model a room without
+test('ne télécharge que le modèle de R-01 et garde les signaux optiques', async ({ page }) => {
+  // RB-BETA: the beta R-01 (one GLB, before the first frame) is the only model a room without
   // imported models fetches.
   let requests = 0;
   let robot = 0;
@@ -231,8 +231,8 @@ test('endurance : 50 changements de salle sans croissance de mémoire, de canvas
   // Since the lamp's warm-up (LAMPE-1) the series takes about 11 minutes on a usual runner and has
   // gone past 15 on a slow one: what it checks is memory, not speed.
   test.setTimeout((process.env.CI ? 1_500_000 : 300_000) * Math.max(1, count / 50));
-  // The two example maps: six lit rooms, cables, pipes and floor lines, then the dark basement.
-  const rooms: [string, string][] = [['complexe', 'Complexe'], ['noir', 'Noir']];
+  // Two example maps: six lit rooms, cables, pipes and floor lines, then one light room.
+  const rooms: [string, string][] = [['complexe', 'Complexe'], ['cubes', 'Atelier des cubes']];
   const heading = page.getByRole('heading', { level: 1 });
   const canvas = page.locator('canvas[data-robot-model]');
   const open = async ([key, title]: [string, string]) => {

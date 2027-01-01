@@ -1,4 +1,5 @@
-import type { bodySides, Entity } from '../content/room';
+import { lifePlan, showsLife, type LifePlan } from '../content/life-bar';
+import type { bodySides, Entity, Room } from '../content/room';
 import { opticalScene, type OpticalElement } from './optics/elements';
 import { traceOptics, type BeamSegment } from './optics/trace';
 import { hasOptics } from './optics/has-optics';
@@ -127,6 +128,16 @@ export class Lasers {
     const taken = (this.taken.get(entity) ?? 0) + 1;
     if (taken >= hits) this.taken.delete(entity); else this.taken.set(entity, taken);
     return taken >= hits ? 'blow' : 'hit';
+  }
+
+  private plans: (readonly [Entity, LifePlan])[] | undefined;
+  /** The life left of each character that shows it, from 0 to 1 (docs/238 § 7); `mode`: the mood it is in, `asleep`: it shows none until it is hit. */
+  lives(room: Room, mode: (entity: Entity) => string | undefined, asleep: (id: string) => boolean): ReadonlyMap<string, number> {
+    this.plans ??= room.entities.flatMap(entity => { const plan = lifePlan(room, entity); return plan && showsLife(entity, plan) ? [[entity, plan] as const] : []; });
+    return new Map(this.plans.filter(([{ id }]) => this.taken.has(id) || !asleep(id)).map(([entity, { total, from }]) => {
+      const left = from(mode(entity));
+      return [entity.id, (left - (this.taken.get(entity.id) ?? 0)) / Math.max(total, left, 1)];
+    }));
   }
 
   /** The first thing met from `from` along `direction`, where the shot of a player who looks there has to go. */

@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { gameLevel, describeGameLevel } from '../src/content/game-export';
 import { campaignSoundReport, mergeSameSounds, soundModules } from '../src/content/sound-compile';
 

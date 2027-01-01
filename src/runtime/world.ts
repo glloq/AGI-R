@@ -73,7 +73,8 @@ import { CommandBus, EventBus } from '../core/bus';
 import { SandboxCheck, type ExpectedSignal } from '../core/sandbox-check';
 import { currentRoomSchema, ports, type Entity, type Mechanism, type Room } from '../content/room';
 import type { Air } from './flight';
-import { canThrow, handGesture, handGets, headGets, type HandGesture } from '../content/hand-traits';
+import { canThrow, handGesture, handGets, headGets, manyTurns, type HandGesture } from '../content/hand-traits';
+import { selectorAngle } from '../content/selector-face';
 import { mechanismTraits } from '../content/mechanism-traits';
 import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './world-snapshot';
 import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody, type RobotDriveProfile } from './robot-body';
@@ -258,6 +259,8 @@ const ARMS_AGILITY = 1.2;
 const SPOT_SPEED = 0.1;
 /** A crank kept turning (MAINS-7) goes on a step every so many ticks: 6 a second. */
 const WIND_TICKS = 5;
+/** The same for a selector: slow enough to stop on a position. */
+const SELECT_TICKS = 14;
 
 /** Free way between two shocks of the robot against an obstacle (m, docs/36 § 6.3). */
 const BUMP_TRAVEL = 0.25;
@@ -834,7 +837,7 @@ export class World {
     this.matrices = this.room.entities.filter(entity => entity.mechanism?.type === 'photo-matrix');
     this.movingBodies = this.bodies.filter(entity => entity.solid && (entity.mechanism !== undefined || entity.grippable === true || entity.mount !== undefined || entity.slime !== undefined || this.animatedBodies.has(entity.id) || turnedOf(entity) !== undefined || this.carriedBy.has(entity.id) || this.liftRiders.has(entity.id)));
     const moving = new Set(this.movingBodies);
-    this.still = new Set(this.bodies.filter(entity => entity.solid && !moving.has(entity)));
+    this.still = new Set([...this.bodies.filter(entity => entity.solid && !moving.has(entity)), ...this.layers.robot.filter(entity => entity.id.includes('#under-')), ...this.layers.outside?.roofs ?? []]);
     // Not on a carriage, not moved by an animation, and no mechanism that travels by itself.
     this.placed = new Set(this.movingBodies.filter(entity => entity.mount === undefined && entity.slime === undefined && !this.animatedBodies.has(entity.id) && !this.carriedBy.has(entity.id) && !this.liftRiders.has(entity.id) &&
       entity.mechanism?.type !== 'elevator' && entity.mechanism?.type !== 'door' && entity.mechanism?.type !== 'slider'));
@@ -1607,7 +1610,7 @@ export class World {
     this.traction.restore(state.drive);
     const drag = state.gripper.drag && this.draggables.find(block => block.id === state.gripper.drag!.held);
     if (state.gripper.drag && !(drag && this.gripper.grab(drag, this.position(drag), this.blocks.angle(drag), this.player, this.heading, state.gripper.drag.by))) return false;
-    if (state.winding && this.entities.get(state.winding.entity)?.mechanism?.type !== 'crank') return false;
+    if (state.winding && !['crank', 'selector'].includes(this.entities.get(state.winding.entity)?.mechanism?.type ?? '')) return false;
     this.winding = state.winding && { ...state.winding };
     [this.stride, this.lost, this.sinceBump] = state.travel ?? [0, 0, Infinity];
     this.teeter = state.balance?.teeter ?? 0;
@@ -2353,8 +2356,8 @@ export class World {
     const step = typeof value === 'number' ? Math.round(value) : 1;
     if (mechanism?.type === 'lever') return offset + mechanism.detents[Math.min(mechanism.detents.length - 1, Math.max(0, step - 1))]!;
     if (mechanism?.type === 'crank') return offset + (step - 1) * 2 * Math.PI / (mechanism.perTurn ?? mechanism.stops);
-    // A selector turns its knob 30° per position.
-    if (mechanism?.type === 'selector') return offset + (step - 1) * Math.PI / 6;
+    // A selector points its knob at the mark of its position, clockwise.
+    if (mechanism?.type === 'selector') return offset - selectorAngle(mechanism.labels.length, Math.min(mechanism.labels.length, Math.max(1, step)) - 1);
     if (mechanism?.type === 'gear') {
       const input = this.inputValue(id, 'in');
       const turn = typeof input === 'number' ? positionAt(mechanism.positions ?? defaultPositions.turn, input)
@@ -3165,6 +3168,12 @@ export class World {
     };
   }
 
+  /** The life left of the characters that show it, 0 to 1, as long as R-01 has its laser; those out of action show none. */
+  get lives(): ReadonlyMap<string, number> | undefined {
+    if (!this.lasers || !this.can('laser')) return undefined;
+    return this.lasers.lives(this.room, entity => modeNow(this.room, entity, entity.modes && this.signals.get(entity.modes)), id => this.slimes?.actor(id)?.order === 'asleep');
+  }
+
   /** What a character has of its own in the mode it is in (docs/238 § 4). */
   private traits(entity: Entity) {
     const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));
@@ -3488,10 +3497,10 @@ export class World {
         const over = (x: number, z: number) => (surface ? surface(x, z) !== undefined : Math.abs(x - cx) <= belt.size[0] / 2 && Math.abs(z - cz) <= belt.size[2] / 2);
         const ahead = (x: number, z: number, out = 0): readonly [number, number, number?] => (turning ? turning.curveStep(belt, [cx, cy, cz], x, z, dx, out) : [dx, dz]);
         let occupied = false;
-        // On a sloped belt (ES-5, stairwell of the tank), anywhere between its foot and its top.
+        // On a sloped belt (ES-5, stairwell of the tank), at its height there: not on the roof of its duct, nor under it (CONDUITS-31).
         const bend = surface?.(this.player[0], this.player[2]);
         const on = bend !== undefined ? this.player[1] > bend - 0.02 && this.player[1] < bend + Math.max(0.07, 0.6 * this.size.radius + 0.02) : belt.slope && (belt.shape === 'stairs' || belt.shape === 'ramp')
-          ? this.player[1] >= cy - belt.size[1] / 2 - 0.02 && this.player[1] <= top + 0.02
+          ? Math.abs(this.player[1] - (surfaceUnder(belt, [cx, cy, cz], this.player[0], this.player[2], this.size.radius) ?? Infinity)) <= Math.max(0.07, 0.6 * this.size.radius + 0.02)
           // Lot PF-6 (answer 704): still carried when the foot of the next, sloped piece lifts R-01 a little.
           // On that foot already, by as much as the steepest line (60 cm a metre) lifts its front.
           : this.player[1] > top - 0.02 && this.player[1] < top + (this.sloped ? Math.max(0.07, 0.6 * this.size.radius + 0.02) : 0.07);
@@ -3615,6 +3624,11 @@ export class World {
   musicStage({ follow, whole }: { readonly follow?: string | undefined; readonly whole?: true | undefined }) {
     if (follow !== undefined) return Number(this.reactions?.memory(follow) ?? 0);
     return this.objectivesProven + (whole ? this.elsewhere?.(this.room.id) ?? 0 : 0);
+  }
+
+  /** Which tracks of a music the level lets play now (MUSIQUE-7); undefined when none waits for a memory. */
+  musicTracks({ tracks }: { readonly tracks: readonly { readonly flag?: string | undefined }[] }): readonly boolean[] | undefined {
+    return tracks.some(track => track.flag !== undefined) ? tracks.map(({ flag }) => flag === undefined || this.reactions?.memory(flag) === true) : undefined;
   }
 
   /** Objectives of this level achieved so far. */
@@ -3856,10 +3870,39 @@ export class World {
     return this.position(entity, this.signals, out);
   }
 
+  /** Whether R-01 is in a sloping duct, or under it: the top of its roof is then no ground for it (CONDUITS-31). */
+  private underRoof = false;
+  /** What R-01 may stand on where it is. */
+  private get underfoot(): Pick<MeshRegistry, 'ground' | 'slopes'> {
+    return this.underRoof ? this.layers : this.layers.outside ?? this.layers;
+  }
+  /** On a roof of a duct that slopes. */
+  private get onRoof() {
+    return !this.underRoof && this.contact.entity !== undefined && this.layers.outside?.roofs.includes(this.contact.entity) === true;
+  }
+  /** Known as long as R-01 is on something: in a jump, it stays on the side it left from. */
+  private lookUp() {
+    const roofs = this.layers.outside?.roofs;
+    if (!roofs) return;
+    const [x, y, z] = this.player;
+    const { radius } = this.size;
+    // On the slope inside: R-01 stands at the height of its highest edge, over the roof of its lowest on a steep one.
+    const support = this.contact.entity;
+    const inside = support !== undefined && isSlope(support) && !roofs.includes(support);
+    this.underRoof = roofs.some(roof => {
+      // Its whole hull counts along the duct, its centre across: about to come in, or beside it.
+      const along = roof.size[0] > roof.size[2] ? 0 : 2;
+      const near = (axis: 0 | 2, at: number) => Math.abs(at - roof.position[axis]) < roof.size[axis] / 2 + (axis === along ? radius + 0.1 : 0);
+      if (!near(0, x) || !near(2, z)) return false;
+      const clamp = (axis: 0 | 2, at: number) => Math.max(roof.position[axis] - roof.size[axis] / 2 + 1e-4, Math.min(roof.position[axis] + roof.size[axis] / 2 - 1e-4, at));
+      return inside || y < surfaceUnder(roof, roof.position, clamp(0, x), clamp(2, z), 0)! - STEP_HEIGHT - 1e-6;
+    });
+  }
+
   /** Free of walls and not against the high side of a ramp. */
   private canStand(x: number, z: number) {
     return !this.collides(x, z) &&
-      rampTop(this.layers.slopes, this.locate, x, z, this.size.radius, this.player[1], this.player[1] + this.body.height, this.body.mode === 'humanoid') <= this.player[1] + STEP_HEIGHT + 1e-9;
+      rampTop(this.underfoot.slopes, this.locate, x, z, this.size.radius, this.player[1], this.player[1] + this.body.height, this.body.mode === 'humanoid') <= this.player[1] + STEP_HEIGHT + 1e-9;
   }
 
   /**
@@ -3870,8 +3913,8 @@ export class World {
   private backsOut(x: number, z: number) {
     if (!this.sloped) return false;
     const [ownX, floor, ownZ] = this.player;
-    const lower = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, floor, this.barred);
-    if (lower >= floor - 1e-9 || rampTop(this.layers.slopes, this.locate, x, z, this.size.radius, floor, floor + this.body.height, this.body.mode === 'humanoid') > floor) return false;
+    const lower = groundAt(this.underfoot.ground, this.locate, x, z, this.size.radius, floor, this.barred);
+    if (lower >= floor - 1e-9 || rampTop(this.underfoot.slopes, this.locate, x, z, this.size.radius, floor, floor + this.body.height, this.body.mode === 'humanoid') > floor) return false;
     let wedged = false;
     for (const entity of this.layers.robot) {
       const inside = this.hits(entity, ownX, ownZ, floor);
@@ -3888,7 +3931,7 @@ export class World {
   private jump(power = 0) {
     if (!this.can('jump') || this.fall !== 0 || this.gripper.heavy || this.gripper.drag || !Number.isFinite(power) || power < 0 || power > 1) return false;
     const [x, floor, z] = this.player;
-    const ground = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, floor, this.barred);
+    const ground = groundAt(this.underfoot.ground, this.locate, x, z, this.size.radius, floor, this.barred);
     if (Math.abs(ground - floor) > 1e-6 || this.collides(x, z, floor + JUMP_ROOM)) return false;
     // The highest clear rise, tested every few centimetres from the floor (a beam stops it).
     let height = JUMP_ROOM;
@@ -3910,7 +3953,7 @@ export class World {
     const falling = this.fall;
     this.groundQueries++;
     const before = this.contact.entity;
-    const ground = groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
+    const ground = groundContact(this.underfoot.ground, this.locate, this.player[0], this.player[2], this.size.radius, floor, this.contact, this.barred, this.body.mode === 'humanoid').height;
     let next: number;
     // Down a ramp it keeps to it at any speed: by more than a step a tick on a steep one, it took off and
     // came out through the roof of its duct (CONDUITS-25, greg 2026-12-29).
@@ -3942,6 +3985,7 @@ export class World {
       this.player[1] = next;
       this.moving = true;
     }
+    if (this.fall === 0) this.lookUp();
     this.grounded();
     if (falling < -LANDING_SPEED && this.fall === 0) {
       this.landings++;
@@ -3974,7 +4018,8 @@ export class World {
 
   /** What the robot stands on, looked up afresh (a new world, a restored one, a robot put elsewhere). */
   private touch() {
-    groundContact(this.layers.ground, this.locate, this.player[0], this.player[2], this.size.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
+    this.lookUp();
+    groundContact(this.underfoot.ground, this.locate, this.player[0], this.player[2], this.size.radius, this.player[1], this.contact, this.barred, this.body.mode === 'humanoid');
     this.grounded();
   }
 
@@ -4040,7 +4085,7 @@ export class World {
     if (!held) {
       // Past the edge of its support: another body may carry on at the same height.
       this.groundQueries++;
-      held = groundAt(this.layers.ground, this.locate, cx, cz, COG_RADIUS, y, this.barred) >= y - STEP_HEIGHT - 1e-9;
+      held = groundAt(this.underfoot.ground, this.locate, cx, cz, COG_RADIUS, y, this.barred) >= y - STEP_HEIGHT - 1e-9;
     }
     if (held) {
       if (this.teeter > 0) this.teeter = Math.max(0, this.teeter - seconds / RECOVER);
@@ -4182,7 +4227,7 @@ export class World {
     }
     if (this.tracks?.revision !== this.changes) {
       this.groundQueries += 4;
-      this.tracks = { revision: this.changes, samples: sampleTracks(this.layers.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale, this.contact.entity?.shape === 'ramp' ? this.contact.entity : undefined) };
+      this.tracks = { revision: this.changes, samples: sampleTracks(this.underfoot.ground, this.locate, this.player as [number, number, number], this.heading, this.size.scale, this.contact.entity?.shape === 'ramp' ? this.contact.entity : undefined) };
     }
     return this.tracks.samples;
   }
@@ -4196,7 +4241,7 @@ export class World {
     const [x, y, z] = this.player;
     let drop = 0;
     for (const distance of distances) {
-      const ground = groundAt(this.layers.ground, this.locate, x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y, this.barred);
+      const ground = groundAt(this.underfoot.ground, this.locate, x - Math.sin(this.heading) * distance, z - Math.cos(this.heading) * distance, 0.03, y, this.barred);
       drop = Math.max(drop, y - ground);
     }
     return drop;
@@ -4204,7 +4249,7 @@ export class World {
 
   /** Ground normal under the robot (tilts the visual on ramps). */
   get groundNormal() {
-    return groundNormal(this.layers.slopes, this.locate, this.player[0], this.player[2], this.player[1]);
+    return groundNormal(this.underfoot.slopes, this.locate, this.player[0], this.player[2], this.player[1]);
   }
 
   /**
@@ -4214,7 +4259,7 @@ export class World {
   groundPitch() {
     // Asked at every image by the moods: a room without ramp nor stairs has no slope to look for.
     const face = this.tilted;
-    if (this.fall !== 0 || (this.layers.slopes.length === 0 && !face)) return 0;
+    if (this.fall !== 0 || (this.underfoot.slopes.length === 0 && !face)) return 0;
     const normal = face ? this.normal : this.groundNormal;
     return Math.atan2(normal[0] * Math.sin(this.heading) + normal[2] * Math.cos(this.heading), normal[1]);
   }
@@ -4227,7 +4272,7 @@ export class World {
    * the flight, −1 facing down. The same object at each call. Nothing in the simulation reads it.
    */
   stairsUnder() {
-    const slopes = this.layers.slopes;
+    const slopes = this.underfoot.slopes;
     // A room without stairs, another form, a jump that rises: nothing to look for.
     if (slopes.length === 0 || this.body.mode !== 'humanoid' || this.fall > 0) return undefined;
     const x = this.player[0], y = this.player[1], z = this.player[2];
@@ -4391,7 +4436,7 @@ export class World {
    */
   get headDip() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
-    if (!folded || !this.layers.slopes.length) return 0;
+    if (!folded || !this.underfoot.slopes.length) return 0;
     const [floor, share] = this.headGround;
     return share && share * (floor - this.rampLevel(ahead * this.size.scale, floor));
   }
@@ -4404,7 +4449,7 @@ export class World {
   private get headGround(): readonly [floor: number, share: number] {
     const [x, y, z] = this.player;
     if (!this.fall) return [y, 1];
-    const floor = groundAt(this.layers.ground, this.locate, x, z, this.size.radius, y, this.barred);
+    const floor = groundAt(this.underfoot.ground, this.locate, x, z, this.size.radius, y, this.barred);
     return [floor, Math.max(0, Math.min(1, 1 - (y - floor) / HEAD_FREE))];
   }
 
@@ -4416,7 +4461,7 @@ export class World {
   get headTilt() {
     const { folded, ahead } = ROBOT_MODES[this.body.mode];
     if (folded && (this.deck || this.tilted)) return this.groundPitch();
-    if (!folded || !this.layers.slopes.length) return 0;
+    if (!folded || !this.underfoot.slopes.length) return 0;
     const [front, rear] = [ahead * this.size.scale, this.size.radius];
     const [floor, share] = this.headGround;
     return share && share * Math.atan2(this.rampLevel(front, floor) - this.rampLevel(-rear, floor), front + rear);
@@ -4435,7 +4480,7 @@ export class World {
     const support = this.contact.entity;
     // Leaving a ramp by its foot: no lower than that foot, whatever is beyond it.
     let lowest = support?.shape === 'ramp' ? this.where(support)[1] - support.size[1] / 2 : Infinity;
-    for (const slope of this.layers.slopes) {
+    for (const slope of this.underfoot.slopes) {
       if (slope.shape !== 'ramp') continue;
       const top = surfaceUnder(slope, this.where(slope), x, z, 0);
       if (top === undefined) continue;
@@ -4446,7 +4491,7 @@ export class World {
       deepest = Math.min(deepest, reach);
     }
     if (lowest === Infinity) return floor;
-    return Math.min(floor, Math.max(deepest, lowest, groundAt(this.layers.ground, this.locate, x, z, 0.01, floor, this.barred)));
+    return Math.min(floor, Math.max(deepest, lowest, groundAt(this.underfoot.ground, this.locate, x, z, 0.01, floor, this.barred)));
   }
 
   /** Folded on a ramp: its hull lies along it, under the roof of a sloping duct (CONDUITS-25). */
@@ -4528,7 +4573,7 @@ export class World {
   /** Whether a point at R-01's height is in a duct or in a stairwell of the tank (ES-4). */
   private foldZoneAt(x: number, z: number) {
     const y = this.player[1] + 0.05;
-    return this.zones.some(zone => zone.mechanism?.type === 'zone' && (zone.mechanism.duct || zone.mechanism.fold) && zoneHolds(zone, x, y, z));
+    return !this.onRoof && this.zones.some(zone => zone.mechanism?.type === 'zone' && (zone.mechanism.duct || zone.mechanism.fold) && zoneHolds(zone, x, y, z));
   }
 
   /**
@@ -4562,7 +4607,7 @@ export class World {
    * get in, and stands it up again after, as anywhere else.
    */
   get inDuct() {
-    return this.zones.some(zone => zone.mechanism?.type === 'zone' && zone.mechanism.duct && this.inZone(zone));
+    return !this.onRoof && this.zones.some(zone => zone.mechanism?.type === 'zone' && zone.mechanism.duct && this.inZone(zone));
   }
 
   /**
@@ -5763,11 +5808,11 @@ export class World {
     return done;
   }
 
-  /** A step of a crank, one way or the other; between its two ends when it has some (MAINS-7). */
+  /** A step of a crank, or of a selector with its names around it, one way or the other; between its two ends when a crank has some (MAINS-7). */
   private wind(id: string, back: boolean): boolean {
     const mechanism = this.entities.get(id)?.mechanism, prior = this.outputs.get(id);
-    if (mechanism?.type !== 'crank' || typeof prior !== 'number') return false;
-    const { stops, ends } = mechanism;
+    if (!mechanism || !manyTurns({ mechanism }) && mechanism.type !== 'crank' || typeof prior !== 'number') return false;
+    const { stops, ends } = mechanism.type === 'crank' ? mechanism : { stops: (mechanism as Extract<Mechanism, { type: 'selector' }>).labels.length, ends: false };
     const next = Math.round(prior) + (back ? -1 : 1);
     if (ends && (next < 1 || next > stops)) return false;
     return this.commitOutput(id, (next - 1 + stops) % stops + 1);
@@ -5786,7 +5831,7 @@ export class World {
       return true;
     }
     const target = this.reachable(id);
-    if (target?.mechanism?.type !== 'crank' || !this.wind(id, back)) return false;
+    if (!target || !this.wind(id, back)) return false;
     this.reactions?.activate(id);
     this.winding = { entity: id, back, ticks: 0 };
     return true;
@@ -5795,7 +5840,7 @@ export class World {
   /** A tick of the crank kept turning: out of reach, at its end or refused, it stops. */
   private windStep() {
     const winding = this.winding!;
-    if (++winding.ticks < WIND_TICKS) return;
+    if (++winding.ticks < (this.entities.get(winding.entity)?.mechanism?.type === 'selector' ? SELECT_TICKS : WIND_TICKS)) return;
     winding.ticks = 0;
     if (!this.reachable(winding.entity) || !this.wind(winding.entity, winding.back)) this.winding = undefined;
     this.changes++;

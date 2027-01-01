@@ -1,4 +1,5 @@
 import type { Entity } from '../content/room';
+import { isSlantRoof, isSlantSlab, roofGround, slantSlices } from '../content/slant-bodies';
 import { isSlope, OPEN_UNDERSIDE } from './terrain';
 
 /**
@@ -21,6 +22,11 @@ export interface MeshRegistry {
   readonly camera: readonly Entity[];
   /** Solids that stop light: beams, photo projections, sight lines, lamps (`mesh.optics` not false). */
   readonly opaque: readonly Entity[];
+  /**
+   * The same ground and slopes with the tops of the sloping ducts (CONDUITS-31): for R-01 when it
+   * is not in one. Absent: no such duct in the room.
+   */
+  readonly outside?: { readonly roofs: readonly Entity[]; readonly ground: readonly Entity[]; readonly slopes: readonly Entity[] };
 }
 
 /** Layer of a line-of-sight test: the robot's reach, the camera, or light. */
@@ -36,6 +42,7 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
   const slopes: Entity[] = [];
   const camera: Entity[] = [];
   const opaque: Entity[] = [];
+  const roofs: Entity[] = [];
   for (const body of bodies) {
     // A deck on jacks (docs/195): its edge stops R-01 while it is over a step, as the side of a ramp does.
     if (body.jacks) {
@@ -48,7 +55,12 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
       ground.push(body);
       if (body.mesh?.camera !== false) camera.push(...slopeCameraBoxes(body));
     }
-    if (body.shear && !body.solid && body.structure === 'wall' && body.mesh?.camera !== false) camera.push(...roofCameraBoxes(body));
+    if (isSlantRoof(body)) {
+      roofs.push(...roofGround(body));
+      if (body.mesh?.camera !== false) camera.push(...roofCameraBoxes(body));
+    }
+    // Under it, R-01 bumps its head; the plate inside carries it above.
+    if (isSlantSlab(body)) robot.push(...slantSlices(body, true).map((box, index) => ({ ...body, ...box, id: `${body.id}#under-${index}`, solid: true, shear: undefined, surface: undefined }) as Entity));
     if (!body.solid) continue;
     if (collidesWithRobot(body)) {
       robot.push(body);
@@ -57,7 +69,7 @@ export function meshRegistry(bodies: readonly Entity[]): MeshRegistry {
     if (keepsCameraOut(body)) camera.push(body);
     if (stopsLight(body)) opaque.push(body);
   }
-  return { robot, ground, slopes, camera, opaque };
+  return { robot, ground, slopes, camera, opaque, ...(roofs.length ? { outside: { roofs, ground: [...ground, ...roofs], slopes: [...slopes, ...roofs.filter(isSlope)] } } : {}) };
 }
 
 /** Length of run of each camera box over a sloping roof (m), and the thickness the roof has there at least. */

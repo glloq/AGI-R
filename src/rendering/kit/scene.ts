@@ -34,7 +34,7 @@ const FLIPPED_WHEN_ON = new Set<string>(['toggle-switch']);
 
 /** Mechanisms whose state is a functional clue: their indicator must light up when active. */
 /** What a conveyor's look adds to a cache key (lot CONVOYEURS-1): its axis, sides and legs. */
-const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.mechanism.curve ? `${entity.mechanism.curve.centre.join()},${entity.mechanism.curve.inner},${entity.mechanism.curve.bank ?? 0}` : ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : entity.mechanism?.type === 'terminal' && entity.mechanism.table ? `|table:${entity.mechanism.table.kind}` : '');
+const dressKey = (entity: Entity) => (entity.mechanism?.type === 'conveyor' ? `|${entity.mechanism.axis}|${entity.mechanism.sides ?? ''}|${entity.mechanism.legs ?? ''}|${entity.mechanism.look === 'rollers'}|${entity.mechanism.sidesOpen?.join(',') ?? ''}|${entity.mechanism.curve ? `${entity.mechanism.curve.centre.join()},${entity.mechanism.curve.inner},${entity.mechanism.curve.bank ?? 0}` : ''}|${entity.fittings?.map(item => `${item.kind}${item.side ?? ''}`).join(',') ?? ''}` : entity.mechanism?.type === 'terminal' && entity.mechanism.circuit ? JSON.stringify(entity.mechanism.circuit) : entity.mechanism?.type === 'terminal' && entity.mechanism.table ? `|table:${entity.mechanism.table.kind}` : entity.mechanism?.type === 'selector' ? `|${(entity.mechanism.labels as readonly string[] | undefined)?.length}|${entity.mechanism.face !== undefined}` : '');
 
 export const emissiveMechanisms: ReadonlySet<string> = new Set(
   Object.entries(mechanismTraits).flatMap(([type, traits]) => traits.showsState ? [type] : []),
@@ -458,6 +458,14 @@ export class KitLibrary {
       group.add(handle);
       handle.userData[OUTLINE_APART] = true;
       group.userData[TURNING_PART] = handle;
+    }
+    if (entity.mechanism?.type === 'selector' && entity.mechanism.face && kitAssetFor(entity) === 'selector-knob') {
+      const names = visuals.get('decals').buildSelectorFace(entity, visualQuarterTurns(entity) ? localSize(entity) : entity.size, this.decals);
+      if (names) {
+        group.add(names);
+        this.owned.add(names.geometry);
+        this.perObject.set(group, [...this.perObject.get(group) ?? [], names.geometry]);
+      }
     }
     let indicator: Indicator | undefined;
     if (parts.light) {

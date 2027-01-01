@@ -249,6 +249,7 @@ export function withTraits(entity: Entity, mode: string, change: { readonly [K i
 export const readyModes = {
   angry: { label: 'Calme, puis en colère', title: 'Un événement le fâche : il va plus vite pendant 8 s, puis se calme' },
   broken: { label: 'En marche, puis en panne', title: 'Un événement le met en panne ; il se répare avec E, ou au bout de 10 s' },
+  beaten: { label: 'En forme, puis vaincu', title: 'Un tir laser le met hors d’action, ou plusieurs : « Encaisse », dans Combat. Donne aussi le tir laser à R-01' },
   boss: { label: 'Boss en trois phases', title: 'À chaque tir laser reçu, une phase de plus : toujours plus rapide, puis vaincu et immobile. Un slime tire dès la phase 2 (il sonne R-01). Donne aussi le tir laser à R-01' },
   remembers: { label: 'Se souvient de R-01', title: 'Un mauvais coup le rend méfiant, une aide en fait un ami ; il s’en souvient jusqu’à la fin du niveau, sauvegarde comprise' },
 } as const;
@@ -256,7 +257,7 @@ export type ReadyModes = keyof typeof readyModes;
 export function layModes(room: Room, id: string, ready: ReadyModes): Room {
   const entity = room.entities.find(item => item.id === id);
   if (!entity || modesOf(room, entity)) return room;
-  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ready === 'broken' ? ['En marche', 'En panne'] : ready === 'remembers' ? ['Neutre', 'Méfiant', 'Ami'] : ['Calme', 'En colère'];
+  const names = ready === 'boss' ? ['Phase 1', 'Phase 2', 'Phase 3', 'Vaincu'] : ready === 'broken' ? ['En marche', 'En panne'] : ready === 'beaten' ? ['En forme', 'Vaincu'] : ready === 'remembers' ? ['Neutre', 'Méfiant', 'Ami'] : ['Calme', 'En colère'];
   const made = addMode(room, id);
   if (!made) return room;
   let next = withMemory(made.room, modesOf(made.room, made.room.entities.find(item => item.id === id))!.memory, memory => ({ ...memory, values: names }));
@@ -289,11 +290,13 @@ export function layModes(room: Room, id: string, ready: ReadyModes): Room {
     traits('En panne', { out: 'broken' });
     return next;
   }
+  const beaten = () => traits('Vaincu', { speed: 0, out: 'beaten', ...(entity.slime ? { laser: false as const } : {}) });
+  if (ready === 'beaten') { beaten(); return next; }
   // A boss that never fights back is none: a slime without guns gets those that only stun.
   if (entity.slime && !entity.slime.laser) next = withEntity(next, id, item => ({ ...item, slime: { ...item.slime!, laser: 'stun' } }));
   if (entity.slime) traits('Phase 1', { laser: false });
   traits('Phase 2', { speed: 1.4 });
   traits('Phase 3', { speed: 1.8, ...(entity.slime ? { temper: 'hunter' as const } : {}) });
-  traits('Vaincu', { speed: 0, out: 'beaten', ...(entity.slime ? { laser: false as const } : {}) });
+  beaten();
   return next;
 }

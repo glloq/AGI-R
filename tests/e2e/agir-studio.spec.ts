@@ -15,7 +15,7 @@ async function downloadRoom(page: Page) {
 }
 
 test('crée une salle depuis un modèle, y glisse des éléments du catalogue et peint une face', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -61,7 +61,7 @@ test('crée une salle depuis un modèle, y glisse des éléments du catalogue et
 });
 
 test('vise une cible avec le spot, place le départ du robot, puis joue la salle', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -119,7 +119,7 @@ test('en jeu, seule la vue reste ; en édition, les panneaux se masquent et la v
 });
 
 test('le catalogue montre des vignettes ; un tableau au mur se règle par images dans le panneau ; la salle se redimensionne', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -155,7 +155,7 @@ test('le catalogue montre des vignettes ; un tableau au mur se règle par images
 });
 
 test('sélection multiple : Maj+clic, duplication et suppression du groupe ; verrouiller empêche la sélection dans la vue', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -230,7 +230,7 @@ test('exporte la salle en JSON puis la rouvre en édition depuis les fenêtres d
 });
 
 test('choisit le modèle de salle et le matériau d’une face par leur image', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -253,7 +253,7 @@ test('choisit le modèle de salle et le matériau d’une face par leur image', 
 });
 
 test('relie un signal en cliquant le récepteur dans la vue', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -468,7 +468,7 @@ test('vue du robot : cadre photo, photo au format du cadre, angle de projection 
 });
 
 test('un clic sur une face la choisit dans « Apparence » et son matériau change aussitôt', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   // An empty room: in front view the north wall fills the middle of the view.
@@ -657,7 +657,7 @@ test('arborescence de la salle : repliée, liaisons déduites, K lie au dernier 
 });
 
 test('style de salle : habille sol, murs, plafond et lumière en une étape annulable', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -688,7 +688,7 @@ test('style de salle : habille sol, murs, plafond et lumière en une étape annu
 });
 
 test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un navigateur qui ne les a plus', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -764,7 +764,7 @@ test('exporte le niveau et ses images en un seul fichier, puis la rouvre dans un
 test('les textures résidentes estimées restent sous 128 Mio dans les cartes d’exemple', async ({ page }) => {
   const canvas = page.locator('canvas[data-robot-model]');
   const measured: Record<string, number> = {};
-  for (const scene of ['complexe', 'noir']) {
+  for (const scene of ['complexe', 'usine']) {
     await page.goto(`./?page=studio&scene=${scene}`);
     await expect(canvas).toHaveAttribute('data-texture-bytes', /^\d+$/, { timeout: 20_000 });
     measured[scene] = Number(await canvas.getAttribute('data-texture-bytes'));
@@ -938,7 +938,7 @@ test('lampes et murs en jeu : éclairée au sommet, la lampe reste dans sa pièc
   const seen = async (shadows: boolean) => {
     // From the light example map: the default Complexe keeps drawing while the file loads, and on a
     // slow CI runner the room opened only after the 10 s of the assertion (main, 2026-12-11).
-    await page.goto('./?page=studio&scene=noir');
+    await page.goto('./?page=studio&scene=vide');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.locator(hooks.open.charger).click();
     await page.locator('[data-room-file]').setInputFiles(variant(shadows));
@@ -1007,7 +1007,7 @@ test('veilleuse : dans une salle noire, une commande éteinte se voit ; à 0 ell
   const shot = async (room: object, glow: string) => {
     // From the light example map: the default Complexe keeps drawing while the file loads, and on a
     // slow CI runner the room opened only after the 10 s of the assertion (main, 2026-12-11).
-    await page.goto('./?page=studio&scene=noir');
+    await page.goto('./?page=studio&scene=vide');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.locator(hooks.open.charger).click();
     await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });
@@ -1056,7 +1056,7 @@ test('bouton temporisé : son témoin clignote une fois par seconde tant que le 
   const press = async (room: object) => {
     // From the light example map: the default Complexe keeps drawing while the file loads, and on a
     // slow CI runner the room opened only after the 10 s of the assertion (main, 2026-12-11).
-    await page.goto('./?page=studio&scene=noir');
+    await page.goto('./?page=studio&scene=vide');
     await expect(canvas).toHaveAttribute('data-robot-position', /,/);
     await page.locator(hooks.open.charger).click();
     await page.locator('[data-room-file]').setInputFiles({ name: 'veilleuse.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify({ ...room, spawn: [0.5, 0, 1.15] })) });
@@ -1270,11 +1270,11 @@ test('lumière du niveau : trois soleils d’ambiance sans ombre, visibles dans 
   await page.locator(hooks.editer).click();
   await page.locator(hooks.leftTab.arborescence).click();
   const tree = page.getByRole('tree', { name: 'Arborescence du niveau' });
-  // One row for the light of the level, then every lamp of the level under it (LUMIERE-1).
+  // One row for the light of the level; the lamps stand under the light of their room (ARBRE-LUMIERE).
   const globalRow = tree.locator('[data-tree-item="global-light"] > .scene-tree-row');
   await expect(globalRow).toContainText('Lumière du niveau');
   await expect(globalRow).not.toContainText('Soleil à ombre');
-  await expect(tree.locator('[data-tree-item^="light-source:"]').first()).toBeVisible();
+  await expect(tree.locator('[data-tree-item="global-light"] [data-tree-item]')).toHaveCount(0);
   // The row shows the level's light in the inspector itself (LUMIERE-PIECE), the row chosen.
   await globalRow.click();
   const light = page.locator('[data-object-settings] [data-light-inspector="level"]');
@@ -1346,7 +1346,7 @@ test('inspecteur : aperçu du panneau joueur, crans du levier en degrés et fich
 });
 
 test('panneaux séparés : choisir et ajouter à gauche, l’inspecteur à droite ne montre que les réglages de l’objet', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -1766,7 +1766,7 @@ test('inspecteur : champs de mécanisme en français, degrés, séquence, lentil
 });
 
 test('affichage : texte sur plusieurs lignes, style prêt « Étiquette », couleur et réglages fins (INS-4, schéma v15)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -1846,7 +1846,7 @@ test('fiches : terminal (réponses en liste, test de réponse), crans du levier 
 });
 
 test('surface : une seule couleur, motif répété ou image ajustée à la face (INS-3)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -1948,7 +1948,7 @@ test('crans et nombres : positions d’une pièce, comparateur, « au cran… »
 });
 
 test('catalogue compact : une porte du kit fonctionne dès l’ajout, son modèle se change dans l’inspecteur (docs/engine/31)', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();

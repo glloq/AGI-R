@@ -1,0 +1,931 @@
+{
+ "schemaVersion": 100,
+ "id": "personnages-accueil",
+ "title": "Personnages de l’accueil",
+ "spawn": [
+  -2,
+  0,
+  1
+ ],
+ "lighting": {
+  "ambient": 1.2,
+  "ambientColor": "#eef2f8",
+  "sun": false,
+  "ground": "#5a5450",
+  "fill": {
+   "intensity": 1.8,
+   "color": "#e4ecff",
+   "azimuth": 15,
+   "elevation": 35
+  },
+  "contact": true
+ },
+ "entities": [
+  {
+   "id": "floor",
+   "label": "Sol",
+   "position": [
+    0,
+    -0.075,
+    0
+   ],
+   "size": [
+    9.3,
+    0.15,
+    7.3
+   ],
+   "color": "#354953",
+   "solid": true
+  },
+  {
+   "id": "ceiling",
+   "label": "Plafond",
+   "position": [
+    0,
+    2.875,
+    0
+   ],
+   "size": [
+    9.3,
+    0.15,
+    7.3
+   ],
+   "color": "#405964",
+   "solid": true,
+   "castShadow": false
+  },
+  {
+   "id": "west",
+   "label": "Mur ouest",
+   "position": [
+    -4.575,
+    1.4,
+    0
+   ],
+   "size": [
+    0.15,
+    2.8,
+    7
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "east",
+   "label": "Mur est",
+   "position": [
+    4.575,
+    1.4,
+    0
+   ],
+   "size": [
+    0.15,
+    2.8,
+    7
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "north",
+   "label": "Mur nord",
+   "position": [
+    0,
+    1.4,
+    -3.575
+   ],
+   "size": [
+    9.3,
+    2.8,
+    0.15
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "south",
+   "label": "Mur sud",
+   "position": [
+    0,
+    1.4,
+    3.575
+   ],
+   "size": [
+    9.3,
+    2.8,
+    0.15
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "chien-hall",
+   "label": "Robot chien (réagit à R-01)",
+   "position": [
+    1.4000000000000004,
+    0.25,
+    -0.5
+   ],
+   "size": [
+    0.56,
+    0.5,
+    0.56
+   ],
+   "color": "#e2b13c",
+   "solid": true,
+   "yaw": 3,
+   "colliders": [
+    {
+     "min": [
+      0.14,
+      0,
+      0.14
+     ],
+     "max": [
+      0.86,
+      0.96,
+      0.86
+     ]
+    }
+   ],
+   "model": "quadruped",
+   "route": {
+    "points": [
+     [
+      -1.7,
+      0,
+      0
+     ]
+    ],
+    "mode": "cycle",
+    "speed": 0.6,
+    "dwell": 2,
+    "legs": [
+     {
+      "play": "chien-ecoute"
+     }
+    ]
+   },
+   "modes": "chien-modes",
+   "modeTraits": {
+    "Vexé": {
+     "limits": {
+      "tete-tourne": [
+       -15,
+       15
+      ]
+     },
+     "speed": 0.6
+    }
+   },
+   "companion": {
+    "range": 1.5,
+    "watch": true,
+    "wait": true
+   }
+  },
+  {
+   "id": "clerk-guichet",
+   "label": "CLERK, guichet des conduits",
+   "position": [
+    -3.0700000000000003,
+    1.115,
+    2.5
+   ],
+   "size": [
+    2.66,
+    2.23,
+    1.82
+   ],
+   "color": "#e9ad20",
+   "solid": true,
+   "yaw": 2,
+   "model": "clerk-station",
+   "mechanism": {
+    "type": "clerk",
+    "range": 1.5,
+    "code": "0306",
+    "call": true,
+    "refusal": "Dossier incomplet. Le formulaire de transit se remplit au bouton du mur ouest."
+   }
+  },
+  {
+   "id": "robot-aspirateur-detour",
+   "label": "Robot aspirateur (contourne R-01)",
+   "position": [
+    -2.9,
+    0.045,
+    -1.65
+   ],
+   "size": [
+    0.34,
+    0.09,
+    0.34
+   ],
+   "color": "#e8eef0",
+   "solid": true,
+   "yaw": 1,
+   "model": "robot-vacuum",
+   "route": {
+    "points": [
+     [
+      2.55,
+      0,
+      0
+     ],
+     [
+      2.55,
+      0,
+      1.2
+     ],
+     [
+      0,
+      0,
+      1.2
+     ]
+    ],
+    "mode": "cycle",
+    "speed": 0.4,
+    "dwell": 0.5,
+    "closed": true,
+    "around": 4,
+    "legs": [
+     {},
+     {
+      "wait": 1.5,
+      "play": "aspirateur-secoue"
+     }
+    ]
+   }
+  }
+ ],
+ "links": [],
+ "animations": {
+  "clips": [
+   {
+    "id": "chien-ecoute",
+    "label": "Chien : tend l’oreille",
+    "role": "move",
+    "duration": 1.6,
+    "delay": 0,
+    "speed": 1,
+    "loop": "none",
+    "end": "reset",
+    "autoplay": false,
+    "phase": 0,
+    "priority": 0,
+    "tracks": [
+     {
+      "id": "chien-tete-penche",
+      "label": "Tête, penche",
+      "enabled": true,
+      "group": "Robot chien",
+      "type": "keys",
+      "targets": [
+       "chien-hall"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.5
+       },
+       {
+        "t": 0.3,
+        "v": 0.917
+       },
+       {
+        "t": 0.8,
+        "v": 0.917
+       },
+       {
+        "t": 1.1,
+        "v": 0.167
+       },
+       {
+        "t": 1.6,
+        "v": 0.5
+       }
+      ],
+      "part": "tete-penche"
+     },
+     {
+      "id": "chien-antenne",
+      "label": "Antenne, remue",
+      "enabled": true,
+      "group": "Robot chien",
+      "type": "keys",
+      "targets": [
+       "chien-hall"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.5
+       },
+       {
+        "t": 0.2,
+        "v": 0.889
+       },
+       {
+        "t": 0.4,
+        "v": 0.111
+       },
+       {
+        "t": 0.6,
+        "v": 0.889
+       },
+       {
+        "t": 0.8,
+        "v": 0.5
+       }
+      ],
+      "part": "antenne"
+     }
+    ]
+   },
+   {
+    "id": "chien-boude",
+    "label": "Chien : boude",
+    "role": "behaviour",
+    "mode": "Vexé",
+    "duration": 1.6,
+    "delay": 0,
+    "speed": 1,
+    "loop": "loop",
+    "end": "reset",
+    "autoplay": false,
+    "phase": 0,
+    "priority": 0,
+    "tracks": [
+     {
+      "id": "chien-tete-leve",
+      "label": "Tête, se lève",
+      "enabled": true,
+      "group": "Robot chien",
+      "type": "keys",
+      "targets": [
+       "chien-hall"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.778
+       },
+       {
+        "t": 0.8,
+        "v": 0.856
+       },
+       {
+        "t": 1.6,
+        "v": 0.778
+       }
+      ],
+      "part": "tete-leve"
+     },
+     {
+      "id": "chien-antenne",
+      "label": "Antenne, remue",
+      "enabled": true,
+      "group": "Robot chien",
+      "type": "keys",
+      "targets": [
+       "chien-hall"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.056
+       },
+       {
+        "t": 1.6,
+        "v": 0.056
+       }
+      ],
+      "part": "antenne"
+     }
+    ]
+   },
+   {
+    "id": "clerk-au-suivant",
+    "label": "CLERK : au suivant",
+    "duration": 3.6,
+    "delay": 0,
+    "speed": 1,
+    "loop": "none",
+    "end": "reset",
+    "autoplay": false,
+    "phase": 0,
+    "priority": 0,
+    "tracks": [
+     {
+      "id": "clerk-buste-monte",
+      "label": "Buste, monte",
+      "enabled": true,
+      "group": "CLERK",
+      "type": "keys",
+      "targets": [
+       "clerk-guichet"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0
+       },
+       {
+        "t": 0.6,
+        "v": 0.5
+       },
+       {
+        "t": 3,
+        "v": 0.5
+       },
+       {
+        "t": 3.6,
+        "v": 0
+       }
+      ],
+      "part": "buste-monte"
+     },
+     {
+      "id": "clerk-tete-tourne",
+      "label": "Tête, tourne",
+      "enabled": true,
+      "group": "CLERK",
+      "type": "keys",
+      "targets": [
+       "clerk-guichet"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.5
+       },
+       {
+        "t": 0.8,
+        "v": 0.306
+       },
+       {
+        "t": 1.5,
+        "v": 0.306
+       },
+       {
+        "t": 2.3,
+        "v": 0.694
+       },
+       {
+        "t": 3,
+        "v": 0.694
+       },
+       {
+        "t": 3.6,
+        "v": 0.5
+       }
+      ],
+      "part": "tete-tourne"
+     },
+     {
+      "id": "clerk-tete-incline",
+      "label": "Tête, s’incline",
+      "enabled": true,
+      "group": "CLERK",
+      "type": "keys",
+      "targets": [
+       "clerk-guichet"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.722
+       },
+       {
+        "t": 0.8,
+        "v": 0.5
+       },
+       {
+        "t": 3,
+        "v": 0.5
+       },
+       {
+        "t": 3.6,
+        "v": 0.889
+       }
+      ],
+      "part": "tete-incline"
+     },
+     {
+      "id": "clerk-epaule-gauche-leve",
+      "label": "Bras gauche : épaule, lève",
+      "enabled": true,
+      "group": "CLERK",
+      "type": "keys",
+      "targets": [
+       "clerk-guichet"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.388
+       },
+       {
+        "t": 0.8,
+        "v": 0.75
+       },
+       {
+        "t": 3,
+        "v": 0.75
+       },
+       {
+        "t": 3.6,
+        "v": 0.388
+       }
+      ],
+      "part": "epaule-gauche-leve"
+     },
+     {
+      "id": "clerk-coude-gauche",
+      "label": "Bras gauche : coude",
+      "enabled": true,
+      "group": "CLERK",
+      "type": "keys",
+      "targets": [
+       "clerk-guichet"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.529
+       },
+       {
+        "t": 0.8,
+        "v": 0.412
+       },
+       {
+        "t": 1.2,
+        "v": 0.588
+       },
+       {
+        "t": 1.6,
+        "v": 0.412
+       },
+       {
+        "t": 2,
+        "v": 0.588
+       },
+       {
+        "t": 2.4,
+        "v": 0.412
+       },
+       {
+        "t": 3,
+        "v": 0.412
+       },
+       {
+        "t": 3.6,
+        "v": 0.529
+       }
+      ],
+      "part": "coude-gauche"
+     },
+     {
+      "id": "clerk-pince-gauche",
+      "label": "Bras gauche : pince, s’ouvre",
+      "enabled": true,
+      "group": "CLERK",
+      "type": "keys",
+      "targets": [
+       "clerk-guichet"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.103
+       },
+       {
+        "t": 0.8,
+        "v": 1
+       },
+       {
+        "t": 3,
+        "v": 1
+       },
+       {
+        "t": 3.6,
+        "v": 0.103
+       }
+      ],
+      "part": "pince-gauche"
+     }
+    ]
+   },
+   {
+    "id": "aspirateur-secoue",
+    "label": "Aspirateur : se secoue",
+    "duration": 1.5,
+    "delay": 0,
+    "speed": 1,
+    "loop": "none",
+    "end": "reset",
+    "autoplay": false,
+    "phase": 0,
+    "priority": 0,
+    "tracks": [
+     {
+      "id": "taille",
+      "enabled": true,
+      "type": "keys",
+      "targets": [
+       "robot-aspirateur-detour"
+      ],
+      "property": "transform.scale",
+      "keys": [
+       {
+        "t": 0,
+        "v": [
+         1,
+         1,
+         1
+        ]
+       },
+       {
+        "t": 0.2,
+        "v": [
+         1.15,
+         0.7,
+         1.15
+        ]
+       },
+       {
+        "t": 0.45,
+        "v": [
+         0.9,
+         1.5,
+         0.9
+        ]
+       },
+       {
+        "t": 0.7,
+        "v": [
+         1.12,
+         0.75,
+         1.12
+        ]
+       },
+       {
+        "t": 0.95,
+        "v": [
+         0.95,
+         1.3,
+         0.95
+        ]
+       },
+       {
+        "t": 1.5,
+        "v": [
+         1,
+         1,
+         1
+        ]
+       }
+      ]
+     }
+    ]
+   }
+  ],
+  "cameras": []
+ },
+ "memories": [
+  {
+   "id": "chien-modes",
+   "label": "Mode : Robot chien",
+   "kind": "steps",
+   "values": [
+    "Content",
+    "Vexé"
+   ]
+  }
+ ],
+ "reactions": [
+  {
+   "id": "chien-patte",
+   "label": "Robot chien : donner la patte",
+   "when": [
+    {
+     "on": "companion",
+     "entity": "chien-hall",
+     "event": "arrives"
+    }
+   ],
+   "if": {
+    "mode": "all",
+    "terms": [
+     {
+      "is": false,
+      "group": {
+       "mode": "any",
+       "terms": [
+        {
+         "memory": "chien-modes",
+         "step": "Vexé"
+        }
+       ]
+      }
+     }
+    ]
+   },
+   "do": [
+    {
+     "do": "companion",
+     "entity": "chien-hall",
+     "gesture": "paw"
+    }
+   ],
+   "rerun": "restart"
+  },
+  {
+   "id": "chien-refus",
+   "label": "Robot chien : refuser de la tête",
+   "when": [
+    {
+     "on": "companion",
+     "entity": "chien-hall",
+     "event": "blocked"
+    }
+   ],
+   "do": [
+    {
+     "do": "companion",
+     "entity": "chien-hall",
+     "gesture": "refuse"
+    }
+   ],
+   "rerun": "restart"
+  },
+  {
+   "id": "chien-vexe-patte",
+   "label": "Robot chien (Vexé) : refuser de la tête",
+   "when": [
+    {
+     "on": "companion",
+     "entity": "chien-hall",
+     "event": "arrives"
+    }
+   ],
+   "if": {
+    "mode": "all",
+    "terms": [
+     {
+      "memory": "chien-modes",
+      "step": "Vexé"
+     }
+    ]
+   },
+   "do": [
+    {
+     "do": "companion",
+     "entity": "chien-hall",
+     "gesture": "refuse"
+    }
+   ],
+   "rerun": "restart"
+  },
+  {
+   "id": "chien-se-vexe",
+   "label": "Robot chien : devient Vexé",
+   "when": [
+    {
+     "on": "companion",
+     "entity": "chien-hall",
+     "event": "leaves"
+    }
+   ],
+   "if": {
+    "mode": "all",
+    "terms": [
+     {
+      "memory": "chien-modes",
+      "step": "Content"
+     }
+    ]
+   },
+   "do": [
+    {
+     "do": "set-memory",
+     "memory": "chien-modes",
+     "value": "Vexé"
+    }
+   ],
+   "rerun": "ignore"
+  },
+  {
+   "id": "chien-boude-reaction",
+   "label": "Robot chien : Vexé",
+   "when": [
+    {
+     "on": "memory-step",
+     "memory": "chien-modes",
+     "step": "Vexé"
+    }
+   ],
+   "do": [
+    {
+     "do": "play",
+     "clip": "chien-boude"
+    },
+    {
+     "do": "wait-until",
+     "until": {
+      "mode": "all",
+      "terms": [
+       {
+        "is": false,
+        "group": {
+         "mode": "any",
+         "terms": [
+          {
+           "memory": "chien-modes",
+           "step": "Vexé"
+          }
+         ]
+        }
+       }
+      ]
+     }
+    },
+    {
+     "do": "stop",
+     "clip": "chien-boude"
+    }
+   ],
+   "rerun": "restart"
+  },
+  {
+   "id": "chien-pardonne",
+   "label": "Robot chien : devient Content",
+   "when": [
+    {
+     "on": "memory-step",
+     "memory": "chien-modes",
+     "step": "Vexé"
+    }
+   ],
+   "do": [
+    {
+     "do": "wait",
+     "seconds": 12
+    },
+    {
+     "do": "if",
+     "if": {
+      "mode": "all",
+      "terms": [
+       {
+        "memory": "chien-modes",
+        "step": "Vexé"
+       }
+      ]
+     },
+     "then": [
+      {
+       "do": "set-memory",
+       "memory": "chien-modes",
+       "value": "Content"
+      }
+     ]
+    }
+   ],
+   "rerun": "restart"
+  },
+  {
+   "id": "clerk-au-suivant-lance",
+   "label": "CLERK : au suivant",
+   "when": [
+    {
+     "on": "clerk",
+     "entity": "clerk-guichet",
+     "event": "leaves"
+    }
+   ],
+   "do": [
+    {
+     "do": "play",
+     "clip": "clerk-au-suivant"
+    }
+   ],
+   "rerun": "restart"
+  }
+ ]
+}

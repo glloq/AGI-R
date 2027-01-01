@@ -25,17 +25,27 @@ export function modelCache(signal: AbortSignal, readAuthorModel?: ModelReader) {
         import('../rendering/imported-model'), import('../loading/bundled-models'),
       ]);
       // Models shipped with the game first (ADR 0065), then the author's own (Studio only).
-      const readModel = async (id: string) => await readBundledModel(id) ?? await readAuthorModel?.(id);
+      // One that the network refused is left out of this load, the others are not; the next session asks again.
+      const unreached = new Set<string>();
+      const readModel = async (id: string) => {
+        try {
+          return await readBundledModel(id) ?? await readAuthorModel?.(id);
+        } catch (error) {
+          console.warn(`Modèle ${id} non téléchargé`, error);
+          unreached.add(id);
+          return undefined;
+        }
+      };
       library ??= new ImportedModels();
       // Parametric forms (lot FP-1) are built by the loader from their key: no store, no file.
       const wanted = ids.filter(id => !library!.has(id) && !failed.has(id));
       if (wanted.length) {
         const { library: loaded, missing } = await loadImportedModels(wanted, readModel);
-        for (const id of missing) failed.add(id);
+        for (const id of missing) if (!unreached.has(id)) failed.add(id);
         library.adopt(loaded);
       }
       if (signal.aborted) return undefined;
-      return { library, missing: ids.filter(id => failed.has(id)) };
+      return { library, missing: ids.filter(id => failed.has(id) || unreached.has(id)) };
     });
     queue = run.catch(() => undefined);
     return run;
@@ -59,15 +69,17 @@ export function modelCache(signal: AbortSignal, readAuthorModel?: ModelReader) {
      * session. Called again after an edit, it only redraws when the room names a model the
      * session was not dressed with yet.
      */
-    dress(session: { applyModels(models: ImportedModels): number }, room: Pick<Room, 'entities'>, current: () => boolean) {
+    dress(session: { applyModels(models: ImportedModels): number; awaitArrival?(arrival: Promise<unknown>): void }, room: Pick<Room, 'entities'>, current: () => boolean) {
       const ids = visualIdsOf(room);
       const known = dressed.get(session);
       if (!ids.length || (known !== undefined && ids.every(id => known.has(id)))) return;
-      void ensure(ids).then(result => {
+      // Played, its first image waits for them (no stand-in on screen, no scene without its props).
+      const arrival = ensure(ids).then(result => {
         if (!result || !current()) return;
         dressed.set(session, new Set(ids));
         session.applyModels(result.library);
       }).catch(() => undefined);
+      session.awaitArrival?.(arrival);
     },
     /** Starts loading what a room names, before its view exists: never waited for. */
     prepare(room: Pick<Room, 'entities'>) {

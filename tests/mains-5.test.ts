@@ -5,12 +5,12 @@ import type { Entity } from '../src/content/room';
 import { createClosedRoom } from '../src/content/room-builder';
 import { roomSchema } from '../src/content/room-migrations';
 import type { RobotModeId } from '../src/content/robot-modes';
-import { DRAGGED } from '../src/content/maps/complexe/parties/99-mains-trainer';
+import { DRAGGED } from './fixtures/maps/complexe-valides-accueil/99-mains-trainer';
 import { World } from '../src/runtime/world';
 import type { WorldSnapshot } from '../src/runtime/world-snapshot';
 import { actionSpots } from '../src/runtime/action-spots';
 import { PUSH_SPEED } from '../src/runtime/push-limits';
-import { at, direct, settle } from './complexe-kit';
+import { at, directAccueil, settle } from './complexe-kit';
 
 const box = (extra: object = {}, mass = 5) => ({
   id: 'bac', label: 'Bac', color: '#7788aa', solid: true, position: [0, 0.2, 2.4], size: [0.4, 0.4, 0.4],
@@ -177,9 +177,9 @@ test('les boutons disent « Traîner », puis « Lâcher »', () => {
 });
 
 test('Complexe : les valises du hall se tirent', () => {
-  const { trainee: _trainee, ...settings } = direct().settings ?? {};
+  const { trainee: _trainee, ...settings } = directAccueil().settings ?? {};
   void _trainee;
-  const world = new World(roomSchema.parse({ ...direct(), settings }));
+  const world = new World(roomSchema.parse({ ...directAccueil(), settings }));
   world.apply({ type: 'arms' });
   const id = DRAGGED;
   const cone = world.position(block(world, id));

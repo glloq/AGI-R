@@ -9,6 +9,7 @@ import { fitPicture } from './board';
 import { decalExtent, paintMarking, SCREEN_GREY, textResolution } from './marking';
 
 export { decalExtent, paintArtwork, paintMarking, SCREEN_GREY };
+export { buildSelectorFace } from './selector-face';
 
 /** Side of a page of the shared poster atlas, in cells, and side of a cell in pixels. */
 const ATLAS_CELLS = 4;

@@ -41,7 +41,7 @@ describe('Complexe, l’étage de ZIA', () => {
     expect(service).toMatchObject({ who: 'bleu', via: 'network' });
     expect(world.apply({ type: 'zia-answer', seq: service.seq, choice: 0 })).toBe(true);
     settle(world, 1);
-    expect(world.zia.state.posts.at(-1)).toMatchObject({ who: 'bleu', text: expect.stringContaining('levier') });
+    expect(world.zia.state.posts.at(-1)).toMatchObject({ who: 'bleu', text: expect.stringContaining('vérins') });
   });
 
   it('a trois plateformes de saut à l’étage, que l’aide au saut classe (P-1, P-0)', () => {

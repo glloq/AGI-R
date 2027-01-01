@@ -4,7 +4,7 @@ import { barrierBodies, withSolidBodies } from '../src/content/tube-solid';
 import { BARRIER_PRESETS, GLOW_PRESETS, LOW_WALL_PRESETS } from '../src/content/route-presets';
 import { BARRIER, GLOW, glowDots, glowMesh, tubesMesh, tubeTriangles } from '../src/rendering/tube-mesh';
 import { moveRoom, rebuiltByPlan } from '../src/content/floor-plan';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import type { Room } from '../src/content/room';
 import { buildFloorLines, disposeFloorLines } from '../src/rendering/floor-lines';
 import { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } from '../src/runtime/terrain';

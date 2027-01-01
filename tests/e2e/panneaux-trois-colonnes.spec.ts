@@ -18,7 +18,7 @@ async function slide(page: Page, edge: Locator, dx: number) {
 
 test('Meshs : volets repliés au clic et au glisser, largeur au séparateur, retrouvés au rechargement', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-dock]')).toBeVisible({ timeout: 20_000 });
   const grid = page.locator('[data-panel-columns="meshs"]');
   const left = page.locator('.mesh-left');
@@ -72,7 +72,7 @@ test('Meshs : volets repliés au clic et au glisser, largeur au séparateur, ret
 
 test('ZIA : les mêmes volets ; Construire garde les siens, au glisser aussi', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=terminaux');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=terminaux');
   await expect(page.locator('[data-term-dock]')).toBeVisible({ timeout: 20_000 });
   const leftEdge = page.locator('[data-term-dock] button[data-cols-toggle="left"]');
   const left = page.locator('.term-left');

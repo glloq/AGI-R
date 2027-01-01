@@ -2126,10 +2126,21 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
   /** Rotary selector (v18): named positions; it sends the position's number (1, 2…). */
   function selectorSection(entity: Entity, mechanism: Extract<Mechanism, { type: 'selector' }>) {
     const axisField = mechanismField(entity, mechanism, 'axis', mechanismFields.selector.axis);
+    const { face } = mechanism;
+    const written = checkbox('Noms écrits autour du bouton', face !== undefined, on => {
+      withMechanism<typeof mechanism>(entity, { face: on ? {} : undefined });
+      void render(true);
+    });
+    written.dataset.selectorFace = '';
+    written.title = 'R-01 le tourne alors directement, dans les deux sens, sans ouvrir de liste. Pour des noms longs, élargir l’objet.';
+    const title = el('input', { value: face?.title ?? '', maxLength: 24, placeholder: 'Sans titre' });
+    title.dataset.field = 'face-title';
+    title.onchange = () => withMechanism<typeof mechanism>(entity, { face: title.value.trim() ? { title: title.value.trim() } : {} });
     return el('section', {}, el('h3', {}, 'Sélecteur rotatif'),
-      el('p', { className: 'hint' }, `E ouvre ses ${mechanism.labels.length} positions ; il envoie le numéro de la position choisie.`),
+      el('p', { className: 'hint' }, `${face ? 'E le tourne d’une position, T dans l’autre sens' : `E ouvre ses ${mechanism.labels.length} positions`} ; il envoie le numéro de la position choisie.`),
       el('h4', {}, 'Positions'),
       namesField(entity, mechanism.labels, labels => withMechanism<typeof mechanism>(entity, { labels }), 2),
+      written, ...(face ? [field('Titre sous le bouton', title)] : []),
       ...(axisField ? [axisField] : []));
   }
   /** Step button (v18): each press goes to the next step, back to 1 after the last. */
@@ -2317,6 +2328,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         go.dataset.openCharacter = entity.id;
         go.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id });
         body.append(go);
+        if (entity.slime || entity.solid) {
+          const combat = el('button', { type: 'button', className: 'link-button', title: 'Ses points faibles, combien de tirs il encaisse, sa barre de vie' }, 'Son combat dans Personnages ›');
+          combat.dataset.openFight = entity.id;
+          combat.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id, part: 'fight' });
+          body.append(el('br'), combat);
+        }
       }
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);

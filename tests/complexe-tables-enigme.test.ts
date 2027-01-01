@@ -1,17 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
-import { PUZZLE_TABLES, standAt, tableId } from '../src/content/maps/complexe/parties/62-tables-enigme';
+import { PUZZLE_TABLES, standAt, tableId } from './fixtures/maps/complexe-valides-accueil/62-tables-enigme';
 import { useVerb } from '../src/runtime/action-spots';
 import { TABLE_KINDS } from '../src/content/tables/kinds';
 import { TABLE_WORDS } from '../src/content/tables/words';
 import { partsOf } from '../src/apps/hosted-game';
 import { insertPrefab } from '../src/content/prefabs';
-import { n1Room } from '../src/content/maps/une-piece';
-import { at, direct, settle } from './complexe-kit';
+import { n1Room } from './fixtures/maps/n1';
+import { at, directAccueil, settle } from './complexe-kit';
 
 describe('Complexe, les tables d’énigme (TABLES-1)', () => {
   it('joué : R-01 atteint chacune des onze tables ; montée, elle donne son signal', () => {
-    const world = new World(direct());
+    const world = new World(directAccueil());
     expect(PUZZLE_TABLES.map(table => table.kind).sort()).toEqual([...TABLE_KINDS].sort());
     for (const place of PUZZLE_TABLES) {
       const { kind } = place;

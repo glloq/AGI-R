@@ -5,8 +5,9 @@ import { gameLevel } from '../src/content/game-export';
 import { groupActions, groupCandidates, newGroup } from '../src/content/group-words';
 import { copiedLogic, withCopiedLogic } from '../src/content/logic-copy';
 import { givenTo, groupUsers, withGroup, withoutGroup, type GroupStep } from '../src/content/object-groups';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
 import { complexeRoom } from '../src/content/maps/complexe';
-import { PROGRAMME } from '../src/content/maps/complexe/parties/99-programme';
+import { PROGRAMME } from './fixtures/maps/complexe-valides-accueil/99-programme';
 import { niveau2Room } from '../src/content/maps/niveau-2';
 import { retargetReaction } from '../src/content/reaction-retarget';
 import { stepText } from '../src/content/reaction-words';
@@ -78,6 +79,7 @@ it('copier pour un autre objet détache du groupe ; coller des objets copie leur
 it('le jeu exporté ne garde pas les groupes ; Complexe et le niveau 2 en montrent', () => {
   const played = gameLevel(room()).room;
   expect([played.objectGroups, marks(played as Room)]).toEqual([undefined, []]);
-  expect(complexeRoom().objectGroups).toEqual([{ id: 'boutons-portes', label: 'Boutons des portes', members: ['bouton-rouge', 'bouton-sombre'] }, { id: 'programme-voyants', label: 'Voyants du programme', members: [...PROGRAMME.lamps] }]);
+  expect(complexeRoom().objectGroups).toEqual([{ id: 'boutons-portes', label: 'Boutons des portes', members: ['bouton-rouge', 'bouton-sombre'] }]);
+  expect(complexeAccueilRoom().objectGroups).toContainEqual({ id: 'programme-voyants', label: 'Voyants du programme', members: [...PROGRAMME.lamps] });
   expect(niveau2Room().objectGroups!.map(group => group.members.length)).toEqual([5, 9]);
 });

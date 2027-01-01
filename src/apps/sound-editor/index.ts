@@ -30,7 +30,7 @@ import { LICENSE_LABELS } from './audio-import/sources';
 import { base64Bytes } from '../../content/sound-files';
 import { tuneComposer } from './tune-composer';
 import { musicBrowser, type Tune } from './music-browser';
-import { progressOf, sameSteps } from './music-layers';
+import { progressOf, sameSteps, withTrackSwitch } from './music-layers';
 import { musicPanel } from './music-panel';
 import { RONDE_DE_NUIT } from '../../content/ronde-de-nuit';
 import { audioProfileOf } from '../../content/audio-profiles';
@@ -1898,7 +1898,7 @@ export function mountSoundEditor({ host, editor, openLogic, openObjectives }: So
             },
             ...(openObjectives ? { openObjectives } : {}),
             follow: music => { if (musicTried?.id === active.id && !musicTried.tune) tryMusic(room, active, music); },
-          }, keyed, tunes.element, progressOf(room));
+          }, keyed, tunes.element, progressOf(room), (index, source) => { if (editor.document) editor.commit(withTrackSwitch(editor.document, active.id, index, source), active.id); });
           // A speaker that has a music is there for it: first, as the noise of a sound point (NOUVEL-AUTEUR).
           if (mechanism.music) eventActions.prepend(el('h3', {}, 'Musique'), tunePanel);
           else inspector.append(el('h4', {}, 'Musique'), tunePanel);

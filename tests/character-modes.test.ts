@@ -6,8 +6,8 @@ import { objectTriggers } from '../src/content/reaction-words';
 import { addMode, layModes, modePassages, modePlay, modesOf, nextPassage, removeMode, renameMode, setModePlay, setPassage, startMode, withTraits } from '../src/content/character-modes';
 import { momentChoice, setMoment } from '../src/content/clerk-moments';
 import { limitsIn } from '../src/content/mode-traits';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { DOG_TEST } from '../src/content/maps/complexe/parties/99-chien';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
+import { DOG_TEST } from './fixtures/maps/complexe-valides-accueil/99-chien';
 import { createPiece } from '../src/content/pieces';
 import { PUPPETS } from '../src/content/puppets';
 import { copyEntities } from '../src/content/room-edit';
@@ -18,7 +18,7 @@ import { World } from '../src/runtime/world';
 
 const clip = (id: string, duration: number, more = {}) => ({ id, label: id, duration, tracks: [{ type: 'keys', id: 'k', targets: ['chien'], property: 'transform.scale', keys: [{ t: 0, v: [1, 1, 1] }, { t: duration, v: [1, 1.2, 1] }] }], ...more });
 const kennel = (): Room => roomSchema.parse({
-  schemaVersion: complexeRoom().schemaVersion, id: 'niche', title: 'Niche', spawn: [0, 0, 2.5], links: [],
+  schemaVersion: complexeAccueilRoom().schemaVersion, id: 'niche', title: 'Niche', spawn: [0, 0, 2.5], links: [],
   entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [12, 0.2, 8] },
     { ...createPiece({ entities: [] }, 'kit:quadruped', 0, -2), id: 'chien', label: 'Chien', companion: { range: 1.5 } }],
   animations: { clips: [clip('rage', 0.5), clip('gronde', 0.4), clip('fait-le-beau', 0.5)] },
@@ -93,7 +93,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
   });
 
   it('Complexe : le robot chien, quitté par R-01, se vexe puis pardonne', () => {
-    const room = complexeRoom(), entity = room.entities.find(({ id }) => id === DOG_TEST.dog)!;
+    const room = complexeAccueilRoom(), entity = room.entities.find(({ id }) => id === DOG_TEST.dog)!;
     expect(modesOf(room, entity)?.names).toEqual(['Content', 'Vexé']);
     expect(modePlay(room, DOG_TEST.modes, DOG_TEST.cross)).toEqual({ stay: DOG_TEST.sulks });
     const { passages, others } = modePassages(room, DOG_TEST.modes);
@@ -103,7 +103,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
 
   it('un boss en trois phases, tout prêt : chaque coup le fait passer à la suivante, plus rapide, puis il s’arrête', () => {
     const base = roomSchema.parse({
-      schemaVersion: complexeRoom().schemaVersion, id: 'arene', title: 'Arène', spawn: [0, 0, 3], links: [],
+      schemaVersion: complexeAccueilRoom().schemaVersion, id: 'arene', title: 'Arène', spawn: [0, 0, 3], links: [],
       entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [16, 0.2, 16] },
         { id: 'boss', label: 'Boss', solid: true, color: '#aa3333', position: [0, 0.3, -4], size: [0.6, 0.6, 0.6], slime: { temper: 'curious', sight: 15, speed: 0.5, laser: 'stun' } }],
     });
@@ -140,7 +140,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
   });
 
   it('« Autres déclenchements » : une animation à n’importe quel instant du niveau, dans un mode ou dans tous', () => {
-    const room = complexeRoom(), porter = room.entities.find(item => item.id === 'porteur-hall')!, button = room.entities.find(item => objectTriggers(item, room).some(({ value }) => value === 'activated'))!;
+    const room = complexeAccueilRoom(), porter = room.entities.find(item => item.id === 'porteur-hall')!, button = room.entities.find(item => objectTriggers(item, room).some(({ value }) => value === 'activated'))!;
     const made = { ...newClip(room.animations, 'Clignote'), owner: porter.id };
     const base = { ...room, animations: addClip(room.animations, made) };
     const first = firstPlay(base, porter, () => true)!;
@@ -157,7 +157,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
   });
 
   it('supprimer une animation retire ce que les ateliers ont écrit pour la jouer, pas ce qui est fait à la main', () => {
-    const room = complexeRoom(), hall = room.entities.find(item => item.id === 'chien-hall')!;
+    const room = complexeAccueilRoom(), hall = room.entities.find(item => item.id === 'chien-hall')!;
     // The sulk of the demo: played as long as it stays cross.
     const sulk = modePlay(room, hall.modes!, 'Vexé').stay!, done = removeMove(room, hall, sulk);
     if (!('room' in done)) throw new Error(done.uses.join());
@@ -197,7 +197,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
 
   it('un slime fait la ronde de son mode', () => {
     const base = roomSchema.parse({
-      schemaVersion: complexeRoom().schemaVersion, id: 'ronde', title: 'Ronde', spawn: [0, 0, 7], links: [],
+      schemaVersion: complexeAccueilRoom().schemaVersion, id: 'ronde', title: 'Ronde', spawn: [0, 0, 7], links: [],
       entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [16, 0.2, 16] },
         { id: 's', label: 'S', solid: true, color: '#aa3333', position: [0, 0.3, -4], size: [0.6, 0.6, 0.6], slime: { temper: 'curious', sight: 2, speed: 1 } }],
     });
@@ -210,7 +210,7 @@ describe('les modes d’un personnage (docs/238 § 4)', () => {
 
   it('un boss fait de zéro : chaque humeur ajoutée part de la précédente, à un tir ; le boss tout prêt reçoit de quoi tirer', () => {
     const base = roomSchema.parse({
-      schemaVersion: complexeRoom().schemaVersion, id: 'zero', title: 'Zéro', spawn: [0, 0, 4], links: [], settings: { capabilities: { laser: 'start' } },
+      schemaVersion: complexeAccueilRoom().schemaVersion, id: 'zero', title: 'Zéro', spawn: [0, 0, 4], links: [], settings: { capabilities: { laser: 'start' } },
       entities: [{ id: 'sol', label: 'sol', solid: true, color: '#333333', position: [0, -0.1, 0], size: [16, 0.2, 16] },
         { id: 's', label: 'S', solid: true, color: '#aa3333', position: [0, 0.3, -4], size: [0.6, 0.6, 0.6], slime: { temper: 'curious', sight: 2, speed: 1 } }],
     });

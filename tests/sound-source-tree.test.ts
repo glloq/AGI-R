@@ -24,7 +24,9 @@ test('Sons : les sources de Complexe sont rangées par étage puis par pièce du
   expect(ground.at(-1)).toBe('Entre deux pièces');
   // Upstairs: ZIA's room, with her speaker (no door between two rooms since the lift left, docs/178).
   const upstairs = groups.filter(group => group.storey === 1);
-  expect(upstairs.map(group => group.label)).toEqual(['Étage de ZIA']);
+  expect(upstairs.map(group => group.label)).toEqual(['Étage de ZIA', 'Hors des pièces']);
+  // The landing gate of the platform stands on the edge of the balcony, outside every room.
+  expect(upstairs[1]!.sources.map(entity => entity.id)).toEqual(['porteur-barriere']);
   expect(upstairs[0]!.sources.some(entity => entity.mechanism?.type === 'speaker')).toBe(true);
   expect(new Set(groups.map(group => group.key)).size).toBe(groups.length);
 });
