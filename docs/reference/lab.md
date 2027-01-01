@@ -57,7 +57,7 @@ Dans la timeline détaillée :
 - **Son caractère** : partir d'un modèle (peureux, joueur, gardien, agressif), voir de dessus ce qu'il **voit et entend**. Humeurs toutes prêtes, dont « Se souvient de R-01 ».
 - Chaque mouvement dit où il est **utilisé**, se **copie** vers un personnage de mêmes pièces, et chaque étape peut avoir un **son**.
 - **Essayer ici** : R-01 approche, s'en va, touche ou tire, sans lancer le niveau. **Suivre pendant le test…** : ce que fait le personnage, ce qu'il voit et ce qui le retient, à côté du jeu.
-- R-01 : ses réactions et ses gestes, étape par étape ; ses réglages, dont sa **conduite** (vitesse, rotation, saut…), en commun ou par forme.
+- R-01 : ses réactions et ses gestes, étape par étape, et leur **côté** (au hasard, à l'endroit, en miroir) ; ses réglages, dont sa **conduite** (vitesse, rotation, saut…), en commun ou par forme.
 - Ce qui déclenche ses animations et le fait changer de mode se règle dans l'inspecteur de **Construire**, avec ses points de déplacement. **Orchestrer** montre tout.
 - Détail : [docs/238](../238-atelier-personnages.md).
 

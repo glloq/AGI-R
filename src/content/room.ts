@@ -35,7 +35,7 @@ import { capabilityIds, capabilitySourcesSchema, capabilityStartSchema, IDLE_DEL
 import { handGesture } from './hand-traits';
 import { carriable, HOLD_MAX, robotModesSchema } from './robot-modes';
 import { robotDriveSchema } from './robot-drive';
-import { robotMoodsSchema, standingMoodsSchema } from './robot-moods';
+import { moodSidesSchema, robotMoodsSchema, standingMoodsSchema, standingSidesSchema } from './robot-moods';
 import { engineSettingsSchema } from './engine-settings';
 import { neuralBootSettingsSchema } from './neural-boot-settings';
 import { robotBootSettingsSchema } from './robot-boot-settings';
@@ -1735,6 +1735,10 @@ export const roomDocumentSchema = z.strictObject({
     robotMoods: z.optional(robotMoodsSchema),
     /** The same for the humanoid alone (docs/245). Absent: those of all its shapes, else its own. */
     robotMoodsStanding: z.optional(standingMoodsSchema),
+    /** Which side they are played on (docs/245). Absent: at random for R-01's own, as written for a gesture of the level. */
+    robotMoodSides: z.optional(moodSidesSchema),
+    /** The same for the humanoid alone. Absent: that of all its shapes. */
+    robotMoodSidesStanding: z.optional(standingSidesSchema),
     /** MAINS-7: `busy`, a hand that holds something works no control (the head still presses the buttons). Absent: as before, the hands do both. */
     hands: z.optional(z.strictObject({ busy: z.optional(z.literal(true)) })),
     /**

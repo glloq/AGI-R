@@ -364,6 +364,19 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await expect(steps.locator('[data-anim-step]').last()).toContainText('3 s');
   await sheet.locator('[data-character-move-remove]').click();
   await expect(victory).not.toContainText('modifié');
+  // docs/245: the side it is played on, kept from one play to the next; nothing to choose where it does not show.
+  const side = sheet.locator('[data-character-move-side]');
+  await reach(page, '[data-character-built="yes"]');
+  await list.locator('[data-character-built="yes"]').click();
+  await expect(side).toHaveCount(0);
+  await reach(page, '[data-character-built="look-player"]');
+  await list.locator('[data-character-built="look-player"]').click();
+  await expect(side).toHaveValue('random');
+  for (const [value, turned] of [['mirror', /^-\d\d/], ['same', /^\d\d/]] as const) {
+    await side.selectOption(value);
+    await expect(page.locator('canvas[data-edit-robot-pose]')).toHaveAttribute('data-edit-robot-pose', turned);
+    await expect(side).toHaveValue(value);
+  }
   // A ready-made gesture, added, then played in place of a reaction.
   await reach(page, '[data-character-template="coucou"]');
   await list.locator('[data-character-template="coucou"]').click();

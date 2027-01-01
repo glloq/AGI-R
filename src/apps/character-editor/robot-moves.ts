@@ -1,11 +1,11 @@
 import { GESTURE_LIMITS, gestureChannels, gestureDuration, type GestureKey, type RobotGesture } from '../../content/animation/gesture';
-import { gestureIdOf, gestureTemplates, gestureUses } from '../../content/animation/gesture-edit';
+import { gestureIdOf, gestureTemplates, gestureUses, mirrorKey } from '../../content/animation/gesture-edit';
 import type { MoveGroup } from '../../content/built-moves';
 import { poseChannel } from '../../runtime/robot-gesture';
 import { MOOD_DURATIONS, moodPose } from '../../runtime/robot-mood';
 import { freshId, objectTriggers, reactionObjects, roomIds } from '../../content/reaction-words';
 import type { Reaction } from '../../content/reactions';
-import { moodGesture, type OwnMood, type StandingMoodId } from '../../content/robot-moods';
+import { moodGesture, moodSide, type MoodSide, type OwnMood, type StandingMoodId } from '../../content/robot-moods';
 import { standingMoods, standingPose, standingSeconds } from '../../runtime/standing-moods';
 import type { Room } from '../../content/room';
 
@@ -104,12 +104,12 @@ function add(room: Room, label: string, keys: readonly GestureKey[]): Made {
   const id = gestureIdOf(label, new Set(list.map(gesture => gesture.id)));
   return { room: withGestures(room, [...list, { id, label: label.slice(0, 40), keys: keys.map(key => ({ ...key })) }]), id };
 }
-/** `standing`: for the humanoid alone. */
-export const setMood = (room: Room, mood: StandingMoodId, gesture: string | undefined, standing = false): Room => {
-  const table = standing ? 'robotMoodsStanding' : 'robotMoods';
+type MoodTable = 'robotMoods' | 'robotMoodsStanding' | 'robotMoodSides' | 'robotMoodSidesStanding';
+/** One line of a table of its moods, written or taken away; an empty table goes with its last line. */
+const withLine = (room: Room, table: MoodTable, mood: StandingMoodId, value: string | undefined): Room => {
   const { [mood as OwnMood]: _old, ...others } = room.settings?.[table] ?? {};
   void _old;
-  const next = gesture === undefined ? others : { ...others, [mood]: gesture };
+  const next = value === undefined ? others : { ...others, [mood]: value };
   const { [table]: _moods, ...rest } = room.settings ?? {};
   void _moods;
   const settings = Object.keys(next).length ? { ...rest, [table]: next } : rest;
@@ -118,11 +118,32 @@ export const setMood = (room: Room, mood: StandingMoodId, gesture: string | unde
   void _none;
   return bare;
 };
-/** The author's version of one of its reactions, from what it does there now. */
+/** The side a movement is played on; what it would be anyway is not written. */
+export function setSide(room: Room, mood: StandingMoodId, side: MoodSide, standing = false): Room {
+  const table = standing ? 'robotMoodSidesStanding' : 'robotMoodSides', bare = withLine(room, table, mood, undefined);
+  return moodSide(bare.settings, mood, standing) === side ? bare : withLine(bare, table, mood, side);
+}
+/** `standing`: for the humanoid alone. Another movement starts as it is written, its original at random again. */
+export const setMood = (room: Room, mood: StandingMoodId, gesture: string | undefined, standing = false): Room =>
+  withLine(withLine(room, standing ? 'robotMoodsStanding' : 'robotMoods', mood, gesture), standing ? 'robotMoodSidesStanding' : 'robotMoodSides', mood, undefined);
+/** Whether the other side shows anything of a gesture. */
+const sidedKeys = (keys: readonly GestureKey[]) => keys.some(key => { const other = mirrorKey(key); return gestureChannels.some(({ id }) => (key[id] ?? 0) !== (other[id] ?? 0)); });
+/** Whether the side changes anything in a movement as the level plays it, in the tank or standing. */
+export function sided(room: Room, mood: StandingMoodId, standing: boolean): boolean {
+  const own = moodGesture(room.settings, mood, standing), gesture = room.animations?.gestures?.find(({ id }) => id === own);
+  if (gesture) return sidedKeys(gesture.keys);
+  const seconds = (standing && standingSeconds(mood)) || MOOD_DURATIONS[mood]!;
+  const at = (t: number, side: number) => { const tank = moodPose({ id: mood, start: 0, side }, t); return standing ? standingPose(tank, mood, t, side, undefined, 'out') : tank; };
+  return Array.from({ length: 24 }, (_, k) => (k + 0.5) / 24 * seconds).some(t => { const one = at(t, 1), other = at(t, -1); return gestureChannels.some(({ id }) => Math.abs(poseChannel(one, id) - poseChannel(other, id)) > 0.01); });
+}
+/** The author's version of one of its reactions, from what it does there now: on the side it is played on. */
 export function ownMood(room: Room, mood: StandingMoodId, standing = false): Made {
   const move = robotMoves.find(({ id }) => id === mood)!, now = moodGesture(room.settings, mood, standing);
-  const made = add(room, standing && !move.standing ? `${move.label} (humanoïde)` : move.label, room.animations?.gestures?.find(({ id }) => id === now)?.keys ?? moodKeys(mood, standing));
-  return typeof made === 'string' ? made : { ...made, room: setMood(made.room, mood, made.id, standing) };
+  const version = room.animations?.gestures?.find(({ id }) => id === now), keys = version?.keys ?? moodKeys(mood, standing), side = moodSide(room.settings, mood, standing);
+  const made = add(room, standing && !move.standing ? `${move.label} (humanoïde)` : move.label, side === 'mirror' ? keys.map(mirrorKey) : keys);
+  if (typeof made === 'string') return made;
+  const own = setMood(made.room, mood, made.id, standing);
+  return { ...made, room: version && side === 'random' ? setSide(own, mood, side, standing) : own };
 }
 /** One more gesture: a ready-made one, or a pose to start from. */
 export function newGesture(room: Room, template?: string): Made {

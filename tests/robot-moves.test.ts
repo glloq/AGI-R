@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import { GESTURE_LIMITS, gestureSchema } from '../src/content/animation/gesture';
 import { personnagesRoom } from '../src/content/maps/personnages';
-import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture } from '../src/apps/character-editor/robot-moves';
+import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, setSide, sided, widenGesture } from '../src/apps/character-editor/robot-moves';
 import { standingPose, standingSeconds } from '../src/runtime/standing-moods';
-import { ownMoods, standingOnly } from '../src/content/robot-moods';
+import { moodSide, ownMoods, standingOnly } from '../src/content/robot-moods';
 import { roomSchema } from '../src/content/room-migrations';
 import { gesturePose, poseChannel } from '../src/runtime/robot-gesture';
-import { MOOD_DURATIONS, moodPose, RobotMood } from '../src/runtime/robot-mood';
+import { mirrorGesture } from '../src/content/animation/gesture-edit';
+import { MOOD_DURATIONS, mirrored, moodPose, RobotMood } from '../src/runtime/robot-mood';
 
 const ok = (made: ReturnType<typeof ownMood>) => { if (typeof made === 'string') throw new Error(made); return made; };
 
@@ -59,6 +60,50 @@ describe('Mouvements propres à R-01 (docs/238 § 4)', () => {
     const gone = removeGesture(room, mine.id);
     expect('room' in gone && gone.room.settings?.robotMoodsStanding).toBeUndefined();
     expect('room' in gone && gone.room.settings?.robotMoods).toEqual({ yes: all.id });
+  });
+
+  it('le côté se règle là où il se voit, par forme, et la version de l’auteur part du côté réglé', () => {
+    const room = personnagesRoom(), tank = robotMoves.filter(({ id, standing }) => !standing && sided(room, id, false)).map(({ id }) => id);
+    expect(tank).toEqual(expect.arrayContaining(['glance', 'look-player', 'tap', 'curious', 'boot']));
+    for (const id of ['yes', 'answer', 'sigh', 'proud', 'surprise'] as const) expect(tank).not.toContain(id);
+    expect([sided(room, 'answer', true), sided(room, 'scratch', true), sided(room, 'squats', true), sided(room, 'yes', true)]).toEqual([true, true, false, false]);
+    const side = (of: typeof room, standing = false) => moodSide(of.settings, 'glance', standing);
+    expect([side(room), side(room, true)]).toEqual(['random', 'random']);
+    // Common to all its shapes, the humanoid's own first; back to what it was, nothing is written.
+    const common = roomSchema.parse(setSide(room, 'glance', 'mirror')), apart = setSide(common, 'glance', 'random', true);
+    expect([side(common), side(common, true), side(apart), side(apart, true)]).toEqual(['mirror', 'mirror', 'mirror', 'random']);
+    expect(setSide(common, 'glance', 'random').settings?.robotMoodSides).toBeUndefined();
+    // Modified: the steps are those seen, played as written until told otherwise.
+    const made = ok(ownMood(common, 'glance')), keys = made.room.animations!.gestures![0]!.keys;
+    expect(side(made.room)).toBe('same');
+    expect(mirrorGesture({ id: 'g', label: 'g', keys }).keys).toEqual(moodKeys('glance'));
+    const varied = setSide(made.room, 'glance', 'random');
+    expect([side(varied), side(ok(ownMood(varied, 'glance', true)).room, true)]).toEqual(['random', 'random']);
+    const back = removeGesture(varied, made.id);
+    expect('room' in back && back.room.settings?.robotMoodSides).toBeUndefined();
+  });
+
+  it('en jeu, le côté réglé est tenu, celui de l’auteur aussi ; sans réglage, l’un ou l’autre', () => {
+    const turns = (sideOf?: RobotMood['sideOf'], own?: RobotMood['own']) => {
+      const mood = new RobotMood({ idleDelay: null, reduced: false });
+      mood.sideOf = sideOf;
+      mood.own = own;
+      return new Set(Array.from({ length: 20 }, (_, k) => { mood.react('ghost', k * 10); return Math.sign(mood.pose(k * 10 + 0.4).headRoll); }));
+    };
+    const lean = { ...moodPose({ id: 'ghost', start: 0, side: 1 }, 0.3) }, own = () => ({ id: 'g', seconds: 2, pose: () => lean });
+    expect(turns()).toEqual(new Set([1, -1]));
+    expect([turns(() => 'same'), turns(() => 'mirror')]).toEqual([new Set([1]), new Set([-1])]);
+    expect([turns(undefined, own), turns(() => 'mirror', own), turns(() => 'random', own)]).toEqual([new Set([1]), new Set([-1]), new Set([1, -1])]);
+  });
+
+  it('le miroir d’une pose est celui des étapes, poignets compris', () => {
+    for (const { id } of robotMoves) {
+      const gesture = { id: 'g', label: 'g', keys: moodKeys(id, true) }, other = mirrorGesture(gesture);
+      for (const { t } of gesture.keys) {
+        const a = mirrored(gesturePose(gesture, t)), b = gesturePose(other, t);
+        for (const channel of ['yaw', 'headRoll', 'roll', 'leftLift', 'leftRaise', 'rightRaise', 'leftWrist', 'rightWrist', 'leftFoot'] as const) expect(poseChannel(a, channel), `${id} ${channel}`).toBeCloseTo(poseChannel(b, channel), 5);
+      }
+    }
   });
 
   it('un geste s’élargit dans ses limites, se joue par une réaction, et se retire avec ce qui l’appelle', () => {

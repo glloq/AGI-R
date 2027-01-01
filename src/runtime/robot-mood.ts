@@ -1,6 +1,7 @@
 import type { AnimationCue } from '../content/animation/cues';
 import type * as Standing from './standing-moods';
 import type { StandingArms } from './standing-moods';
+import type { MoodSide } from '../content/robot-moods';
 import type { ARM_CHANNELS, LEG_CHANNELS } from '../content/animation/gesture';
 
 /** A sound of a gesture's key and its loudness, 0 to 1 (docs/36 § 12.6, volume v53). */
@@ -189,7 +190,7 @@ export interface MoodFacts {
 interface Playing {
   readonly id: MoodId;
   readonly start: number;
-  /** -1 or 1: side of a glance, a tap or a look over the shoulder. */
+  /** -1 or 1: side of a glance, a tap or a look over the shoulder; -1 mirrors a gesture. */
   readonly side: number;
   /** Surprise: head turn towards the source (radians, relative to the body). */
   readonly towards?: number;
@@ -226,7 +227,10 @@ const blink = (t: number, at: number, width = 0.08) => bell(clamp01((t - at) / w
  * (radians, relative to the body): a surprise turns it towards the source from there.
  */
 export function moodPose(playing: Playing, seconds: number, headYaw = 0): MoodPose {
-  if (playing.gesture) return playing.gesture.pose(Math.min(seconds, playing.gesture.seconds));
+  if (playing.gesture) {
+    const own = playing.gesture.pose(Math.min(seconds, playing.gesture.seconds));
+    return playing.side < 0 ? mirrored(own) : own;
+  }
   const duration = MOOD_DURATIONS[playing.id];
   const t = duration ? clamp01(seconds / duration) : 1;
   const side = playing.side;
@@ -457,6 +461,16 @@ export function mix(a: MoodPose, b: MoodPose, k: number): MoodPose {
   };
 }
 
+/** The same pose seen in a mirror. The joints of both arms turn in mirror already, the wrists included. */
+export function mirrored(pose: MoodPose): MoodPose {
+  const limbs = <T extends Readonly<Record<string, number>>>(of: T) => Object.fromEntries(Object.keys(of).map(id => [id, of[id.startsWith('left') ? id.replace('left', 'right') : id.replace('right', 'left')]])) as unknown as T;
+  return {
+    ...pose, roll: -pose.roll, yaw: -pose.yaw, headRoll: -pose.headRoll, shift: -pose.shift, tracks: [pose.tracks[1], pose.tracks[0]],
+    ...(pose.standing && { standing: { pitch: pose.standing.pitch, roll: -pose.standing.roll } }),
+    ...(pose.arms && { arms: limbs(pose.arms) }), ...(pose.legs && { legs: limbs(pose.legs) }),
+  };
+}
+
 /** Same pose without the head and the neck (lamp or projector on: they follow the aim exactly). */
 export function bodyOnly(value: MoodPose): MoodPose {
   return { ...value, neck: 0, yaw: 0, headPitch: 0, headRoll: 0 };
@@ -493,6 +507,8 @@ export class RobotMood {
   private discouraging = false;
   /** The gesture of the level played in place of a reaction (docs/238 § 4); none: its own. */
   own?: (id: MoodId) => GesturePlay | undefined;
+  /** The side the level sets for it (docs/245); none: at random, a gesture of the level as written. */
+  sideOf?: ((id: MoodId) => MoodSide) | undefined;
   /** What it does on its two legs (docs/245), in a level where it may stand. */
   legs?: typeof Standing | undefined;
   private standing: StandingArms | undefined;
@@ -679,7 +695,8 @@ export class RobotMood {
 
   private play(id: MoodId, now: number, towards?: number) {
     this.from = { pose: this.at(now), start: now };
-    this.playing = { id, start: now, side: this.random() < 0.5 ? -1 : 1, towards, gesture: this.own?.(id), seconds: this.standing && this.legs?.standingSeconds(id) };
+    const gesture = this.own?.(id), drawn = this.random() < 0.5 ? -1 : 1, side = this.sideOf?.(id) ?? (gesture ? 'same' : 'random');
+    this.playing = { id, start: now, side: side === 'random' ? drawn : side === 'mirror' ? -1 : 1, towards, gesture, seconds: this.standing && this.legs?.standingSeconds(id) };
   }
 
   private stop(now: number) {
