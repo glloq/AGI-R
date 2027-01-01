@@ -31,12 +31,27 @@ function treeMark(name: 'robot' | 'sun' | 'sky', label: string) {
 function kind(entity: Entity) {
   const type = entity.mechanism?.type;
   if (type === 'decal') return 'Affichage';
-  if (type === 'light') return 'Lumière';
+  if (entity.mechanism?.type === 'light') return entity.mechanism.on === false ? 'Lampe éteinte' : 'Lampe';
   if (type) return 'Mécanisme';
   if (entity.model) return 'Objet';
   if (entity.shape === 'ramp') return 'Rampe';
   if (entity.shape === 'stairs') return 'Escalier';
   return Math.max(...entity.size) >= 2.4 ? 'Structure' : 'Bloc';
+}
+
+const isLamp = (entity: Entity) => entity.mechanism?.type === 'light';
+
+/** The lamps of a branch (each with what it carries), and the branch without them. */
+function splitLamps(nodes: readonly TreeNode[]): { lamps: TreeNode[]; rest: TreeNode[] } {
+  const lamps: TreeNode[] = [];
+  const rest: TreeNode[] = [];
+  for (const node of nodes) {
+    if (isLamp(node.entity)) { lamps.push(node); continue; }
+    const under = splitLamps(node.children);
+    lamps.push(...under.lamps);
+    rest.push(under.lamps.length ? { ...node, children: under.rest } : node);
+  }
+  return { lamps, rest };
 }
 
 /**
@@ -209,20 +224,34 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
       const list = document.createElement('ul');
       list.setAttribute('role', 'group');
       const subset = room.entities.filter(entity => inside.has(entity.id));
-      // First, the room's lights: one click selects them all (lot LUMIERE-1, note 15).
-      const lamps = room.entities.filter(entity => entity.mechanism?.type === 'light' && (inside.has(entity.id) || everything().includes(entity.id))).map(entity => entity.id);
-      // With a plan, its row sets the room's ambience in the inspector (LUMIERE-PIECE); else it chooses the lamps.
-      const planned = room.floorPlan?.rooms.find(item => item.id === id);
-      const count = lamps.length ? `${lamps.length} lampe${lamps.length > 1 ? 's' : ''}` : 'aucune lampe';
-      const lights = lightRow(`room-light:${id}`, planned && level?.showLight ? 'Lumière' : 'Lumières de la pièce', planned && level?.showLight ? (planned.light ? ROOM_LIGHT_MODES[planned.light].label : 'comme le niveau') : count,
-        () => { if (planned && level?.showLight) level.showLight(id); else if (lamps.length) editor.selectGroup(lamps); });
-      if (planned && level?.showLight) lights.title = `Lumière de la pièce (${count}) : couleur, force, lampes du plafond et lampes posées, dans l’inspecteur`;
-      markLight(lights, id);
-      list.append(lights);
+      // First, the room's light with its lamps under it (ARBRE-LUMIERE); then the rest, lamps left out.
+      const { lamps, rest } = splitLamps(sceneTree(subset));
+      const light = lightBranch(id, lamps, room, name, openByDefault);
+      if (light) list.append(light);
       // Roots of the group: members whose support is not in the same room.
-      for (const node of sceneTree(subset)) list.append(item(node, name));
+      for (const node of rest) list.append(item(node, name));
       li.append(list);
     }
+    return li;
+  }
+
+  /**
+   * « Lumière » of a room: a click opens its ambience in the inspector (LUMIERE-PIECE), its arrow
+   * lists the lamps of the room, here only. What is not a room of the plan has no ambience: a click
+   * chooses its lamps, and the line is there only with lamps (or `always`: the level of one room).
+   */
+  function lightBranch(id: string, lamps: readonly TreeNode[], room: Room, name: string, always: boolean) {
+    const planned = level?.showLight ? room.floorPlan?.rooms.find(item => item.id === id) : undefined;
+    if (!planned && !lamps.length && !always) return undefined;
+    const count = lamps.length ? `${lamps.length} lampe${lamps.length > 1 ? 's' : ''}` : 'aucune lampe';
+    const ambience = planned && (planned.light ? ROOM_LIGHT_MODES[planned.light].label : 'comme le niveau');
+    const li = branch(`room-light:${id}`, planned ? 'Lumière' : 'Lumières', ambience ? (lamps.length ? `${lamps.length} · ${ambience}` : ambience) : count, {
+      mark: treeMark('sun', 'Lumière'),
+      title: planned ? `Lumière de la pièce (${ambience}, ${count}) : couleur, force et lampes du plafond, dans l’inspecteur` : `Choisir ensemble ces lampes (${count})`,
+      onClick: () => { if (planned) level!.showLight!(id); else if (lamps.length) editor.selectGroup(lamps.map(node => node.entity.id)); },
+      ...(lamps.length ? { children: () => lamps.map(node => item(node, name)) } : {}),
+    });
+    markLight(li, id);
     return li;
   }
 
@@ -251,7 +280,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     } else toggle.disabled = true;
     const label = document.createElement('span');
     label.className = 'scene-tree-label';
-    label.textContent = inside && node.entity.structure && node.entity.label.endsWith(` · ${inside}`) ? node.entity.label.slice(0, -inside.length - 3) : node.entity.label;
+    label.textContent = inside && (node.entity.structure || isLamp(node.entity)) && node.entity.label.endsWith(` · ${inside}`) ? node.entity.label.slice(0, -inside.length - 3) : node.entity.label;
     // Mesh kind (Config Mesh): grey visual, green simple, blue geometric, yellow trigger.
     const mark = meshKindMark(meshKind(node.entity));
     const tag = document.createElement('span');
@@ -472,70 +501,17 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     showChoice(li, () => level?.lightShown?.() === target);
   }
 
-  /** A light line of the tree (a source, or the lights of a room). */
-  function lightRow(key: string, name: string, kindText: string, onClick: () => void) {
-    const child = document.createElement('li');
-    child.setAttribute('role', 'treeitem');
-    child.dataset.treeItem = key;
-    const line = document.createElement('div');
-    line.className = 'scene-tree-row';
-    const spacer = document.createElement('button');
-    spacer.type = 'button';
-    spacer.className = 'scene-tree-toggle';
-    spacer.disabled = true;
-    const text = document.createElement('span');
-    text.className = 'scene-tree-label';
-    text.textContent = name;
-    const state = document.createElement('span');
-    state.className = 'scene-tree-kind';
-    state.textContent = kindText;
-    line.append(spacer, treeMark('sun', 'Lumière'), text, state);
-    line.onclick = onClick;
-    child.append(line);
-    return child;
-  }
-
-  /** « Lumière du niveau » : the lights that belong to the room, not to an object (always first). */
+  /**
+   * « Lumière du niveau »: the base of every room (sky, suns, shadow sun), set in the inspector. The
+   * lamps are under the light of their room, never here (greg, 2027-01-01).
+   */
   function globalLight(room: Room) {
-    const li = document.createElement('li');
-    li.setAttribute('role', 'treeitem');
-    li.dataset.treeItem = 'global-light';
-    const open = !expanded.has('global-light:closed');
-    li.setAttribute('aria-expanded', String(open));
-    const row = document.createElement('div');
-    row.className = 'scene-tree-row';
-    const toggle = document.createElement('button');
-    toggle.type = 'button';
-    toggle.className = 'scene-tree-toggle';
-    toggle.textContent = open ? '▾' : '▸';
-    toggle.title = open ? 'Replier' : 'Déplier';
-    toggle.onclick = event => {
-      event.stopPropagation();
-      if (open) expanded.add('global-light:closed');
-      else expanded.delete('global-light:closed');
-      render(true);
-    };
-    const label = document.createElement('span');
-    label.className = 'scene-tree-label';
-    label.textContent = 'Lumière du niveau';
+    const li = branch('global-light', 'Lumière du niveau', room.lighting?.sun ? 'Soleil à ombre' : 'Ciel', {
+      mark: treeMark('sun', 'Lumière'),
+      title: 'La base de toutes les pièces (ciel, soleils, ombres), réglée dans l’inspecteur ; les lampes sont dans la partie « Lumière » de leur pièce',
+      onClick: () => { if (level?.showLight) level.showLight(''); else onLight('ambient'); },
+    });
     markLight(li, '');
-    // One row for the light of the level (ambience, suns, shadow sun: set in the inspector's place),
-    // then every light source of the level (lot LUMIERE-1, greg's notes 13 and 14).
-    const sources = room.entities.filter(entity => entity.mechanism?.type === 'light');
-    const tag = document.createElement('span');
-    tag.className = 'scene-tree-kind';
-    tag.textContent = `${room.lighting?.sun ? 'Soleil à ombre · ' : ''}${sources.length} source${sources.length > 1 ? 's' : ''}`;
-    row.append(toggle, treeMark('sun', 'Lumière'), label, tag);
-    row.title = 'La base de toutes les pièces (ciel, soleils, ombres), réglée dans l’inspecteur ; dessous, toutes les lampes du niveau';
-    row.onclick = () => { if (level?.showLight) level.showLight(''); else onLight('ambient'); };
-    li.append(row);
-    if (open) {
-      const group = document.createElement('ul');
-      group.setAttribute('role', 'group');
-      for (const source of sources) group.append(lightRow(`light-source:${source.id}`, source.label, source.mechanism?.type === 'light' && source.mechanism.on === false ? 'Lampe · éteinte' : 'Lampe', () => editor.select(source.id)));
-      if (!sources.length) group.append(lightRow('light-source:none', 'Aucune lampe', 'Outils › Architecture › Lampes', () => undefined));
-      li.append(group);
-    }
     return li;
   }
 
@@ -554,7 +530,13 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     chosen = { selected: new Set(editor.selectedIds), active };
     // The branch holding the active object opens (its ancestors), the rest keeps its state.
     const byId = new Map(room.entities.map(entity => [entity.id, entity]));
-    for (let parent = active ? byId.get(active)?.parent : undefined, depth = 0; parent && depth < 16; parent = byId.get(parent)?.parent, depth++) expanded.add(parent);
+    // A lamp stands under the light of its room, not under what holds it: the climb stops there.
+    let holder = active ? byId.get(active) : undefined;
+    for (let depth = 0; holder && !isLamp(holder) && holder.parent && depth < 16; depth++) {
+      expanded.add(holder.parent);
+      holder = byId.get(holder.parent);
+    }
+    const inLight = Boolean(holder && isLamp(holder));
     const query = filter.value.trim().toLowerCase();
     const rooms = query ? undefined : planRoomGroups(room);
     // What stands outside every room: its own group, so that nothing is left at the root.
@@ -568,9 +550,16 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
         // The room of the active object opens so it can be seen.
         const open = rooms.groups.find(item => item.members.includes(reveal));
         if (open) expanded.add(`room:${open.id}`);
+        if (open && inLight) expanded.add(`room-light:${open.id}`);
         if (rooms.shared.includes(reveal)) expanded.add('room:shared');
-        if (outside.includes(reveal)) expanded.add('room:outside');
-      } else if (reveal) expanded.delete('room:salle:closed');
+        if (outside.includes(reveal)) {
+          expanded.add('room:outside');
+          if (inLight) expanded.add('room-light:outside');
+        }
+      } else if (reveal) {
+        expanded.delete('room:salle:closed');
+        if (inLight) expanded.add('room-light:salle');
+      }
     }
     // What the rows say. An object moved within its room changes none of them: the tree stays.
     const key = JSON.stringify([
@@ -615,7 +604,8 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
     for (const entity of editor.document?.entities ?? []) if (editor.document!.entities.some(child => child.parent === entity.id)) expanded.add(entity.id);
     // Rooms of the floor plan too.
     const rooms = editor.document ? planRoomGroups(editor.document) : undefined;
-    for (const item of rooms?.groups ?? []) expanded.add(`room:${item.id}`);
+    for (const item of rooms?.groups ?? []) expanded.add(`room:${item.id}`).add(`room-light:${item.id}`);
+    expanded.add('room-light:outside').add('room-light:salle');
     if (rooms?.shared.length) expanded.add('room:shared');
     expanded.add('room:outside');
     expanded.delete('room:salle:closed');
