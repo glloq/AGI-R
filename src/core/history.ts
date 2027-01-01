@@ -14,6 +14,8 @@ export interface HistoryOptions<T> {
   readonly budget?: number;
   readonly window?: number;
   readonly now?: () => number;
+  /** Keys that name one gesture (a drag has its own): one step however long the pointer rests in it. */
+  readonly gesture?: (key: string) => boolean;
 }
 
 interface Entry<T> {
@@ -30,7 +32,7 @@ export class History<T> {
   private readonly options: Required<Omit<HistoryOptions<T>, 'sizeOf'>> & Pick<HistoryOptions<T>, 'sizeOf'>;
 
   constructor(initial: T, options: HistoryOptions<T> = {}) {
-    this.options = { limit: options.limit ?? 100, budget: options.budget ?? Infinity, window: options.window ?? 800, now: options.now ?? (() => Date.now()), sizeOf: options.sizeOf };
+    this.options = { limit: options.limit ?? 100, budget: options.budget ?? Infinity, window: options.window ?? 800, now: options.now ?? (() => Date.now()), gesture: options.gesture ?? (() => false), sizeOf: options.sizeOf };
     this.current = { document: initial, label: 'Ouverture', at: this.options.now() };
   }
 
@@ -46,7 +48,7 @@ export class History<T> {
     if (document === this.current.document) return false;
     const at = this.options.now();
     this.future = [];
-    if (key !== undefined && key === this.current.key && at - this.current.at <= this.options.window && this.past.length) {
+    if (key !== undefined && key === this.current.key && (at - this.current.at <= this.options.window || this.options.gesture(key)) && this.past.length) {
       // Same gesture: the step keeps its start, only its end changes.
       this.current = { document, label, key, at };
       return true;

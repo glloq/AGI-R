@@ -77,6 +77,8 @@ const dot3 = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
  * for 10.5 Mio of heap measured after 120 edits of a 512-face mesh).
  */
 const HISTORY_BUDGET = 32 * 1024 * 1024;
+/** The keys of one pointer gesture (numbered by each): a handle held still a second, or a slow PC, does not cut its undo step. */
+const POINTER_GESTURE = /^(drag|gizmo|uv-map|duplicate|paste)-\d+$/;
 const sizeOf = (asset: MeshAsset) => asset.nodes.reduce((total, node) => total + (node.mesh ? node.mesh.positions.length * 8 + node.mesh.faces.length * 150 : 96), 512);
 
 /** Undo steps and estimated bytes an inactive tab keeps (docs/59 § 3). */
@@ -131,7 +133,7 @@ export class MeshEditorModel {
 
   constructor(private readonly options: MeshEditorOptions, asset?: MeshAsset) {
     const initial = asset ?? newMeshAsset(options.newId(), 'Nouvel asset', options.now());
-    this.history = new History(initial, { limit: 120, budget: HISTORY_BUDGET, sizeOf, ...(options.clock ? { now: options.clock } : {}) });
+    this.history = new History(initial, { limit: 120, budget: HISTORY_BUDGET, sizeOf, gesture: key => POINTER_GESTURE.test(key), ...(options.clock ? { now: options.clock } : {}) });
     this.savedDocument = asset;
   }
 
@@ -200,7 +202,7 @@ export class MeshEditorModel {
    * belongs to its tab (`park` first).
    */
   detach() {
-    this.history = new History(this.history.document, { limit: 120, budget: HISTORY_BUDGET, sizeOf, ...(this.options.clock ? { now: this.options.clock } : {}) });
+    this.history = new History(this.history.document, { limit: 120, budget: HISTORY_BUDGET, sizeOf, gesture: key => POINTER_GESTURE.test(key), ...(this.options.clock ? { now: this.options.clock } : {}) });
     this.hidden = new Map();
   }
 

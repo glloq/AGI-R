@@ -6,3 +6,4 @@
 - **Limites** : la vue d'édition n'attend pas ; un objet y garde son remplaçant le temps que son modèle arrive. Au-delà de 20 s, la partie s'ouvre avec ce qui est là.
 - **Tests** : `tests/model-file.test.ts`, `tests/e2e/chargement-modeles.spec.ts` (chaque fichier perdu une fois puis lent ; R-01 introuvable).
 - **À tester en direct** : `/AGI-R/Lab/camisole`, « Tester » : dès la première image, vrai R-01 en camisole, bras articulé, plateau rond.
+- **Trouvé par la CI** : dans Meshs, un objet tiré à la poignée avec une pause de plus de 0,8 s (ou sur une machine lente) demandait deux « Annuler ». Un geste du pointeur est maintenant toujours un seul pas (`src/core/history.ts`, `tests/history-gesture.test.ts`).
