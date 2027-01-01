@@ -590,7 +590,7 @@ export const FIRST_VISIT = { cookies: [], origins: [] };
  * « Charger » → « Ouvrir un fichier de niveau » as an author would. A room file opens in the
  * editor; unless `edit`, « Tester » then plays it, as `?scene=` used to.
  */
-export async function openTestRoom(page: Page, room: { readonly title: string } & Record<string, unknown>, { edit = false, atelier, start = 'studio' }: { edit?: boolean; atelier?: 'construire' | 'animer' | 'automatiser' | 'terminaux' | 'meshs' | 'sons'; start?: 'studio' | 'sandbox' } = {}) {
+export async function openTestRoom(page: Page, room: { readonly title: string } & Record<string, unknown>, { edit = false, atelier, start = 'studio' }: { edit?: boolean; atelier?: 'construire' | 'animer' | 'automatiser' | 'terminaux' | 'meshs' | 'sons' | 'personnages'; start?: 'studio' | 'sandbox' } = {}) {
   // A test may have installed (and paused) the page clock: each wait runs it a little.
   const until = async (ready: () => Promise<boolean>) => expect.poll(async () => {
     if (await ready()) return true;
@@ -610,7 +610,7 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   await until(() => page.evaluate(() => (document.querySelector('[data-edit-status]')?.textContent ?? '').includes('ouvert en édition')));
   if (await dialog.isVisible()) await dialog.getByRole('button', { name: 'Fermer' }).click();
   if (atelier) {
-    const key = ({ construire: 'construire', animer: 'animer', automatiser: 'orchestrer', terminaux: 'zia', meshs: 'meshs', sons: 'sons' } as const)[atelier];
+    const key = ({ construire: 'construire', animer: 'animer', automatiser: 'orchestrer', terminaux: 'zia', meshs: 'meshs', sons: 'sons', personnages: 'personnages' } as const)[atelier];
     const button = page.locator(hooks.atelier[key]);
     // The bar is rebuilt with the loaded room: click again until the atelier is the pressed one.
     await expect(async () => {

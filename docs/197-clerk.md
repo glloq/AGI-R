@@ -35,6 +35,8 @@ Il se redessine à chaque image de près, 10 fois par seconde de loin, jamais ho
 
 ## 4. Dans Complexe
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 CLERK attend E et dit ce qui manque quand il refuse. Quand R-01 s'en va, l'animation « CLERK : au suivant » (Animer) est lancée par une réaction (Orchestrer). Il est au mur sud de l'accueil et tient la trappe du conduit vers la pièce sombre, qui s'ouvrait seule avant. Son dossier est le bouton « Formulaire de transit », au mur ouest. Le Niveau 1 et le Niveau 2 ne changent pas (`docs/CLERK.md` demande une validation d'abord).
 
 ## 5. Limites

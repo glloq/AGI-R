@@ -3,14 +3,14 @@ import { afterEach, expect, test, vi } from 'vitest';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ARM_CHANNELS, gestureKeySchema, type GestureKey } from '../src/content/animation/gesture';
 import { copyArm, dragPose, gestureForm, gestureTemplates, mirrorKey } from '../src/content/animation/gesture-edit';
-import { GESTURE_TEST } from '../src/content/maps/complexe/parties/99-geste-bras';
-import { CLERK_AT, CLERK_TEST } from '../src/content/maps/complexe/parties/99-clerk';
+import { GESTURE_TEST } from './fixtures/maps/complexe-valides-accueil/99-geste-bras';
+import { CLERK_AT, CLERK_TEST } from './fixtures/maps/complexe-valides-accueil/99-clerk';
 import type { RobotModeId } from '../src/content/robot-modes';
 import { BETA_ROBOT_FILE, BetaRobot } from '../src/rendering/robot-beta';
 import { gesturePose } from '../src/runtime/robot-gesture';
 import { bodyOnly, NEUTRAL_MOOD, RobotMood } from '../src/runtime/robot-mood';
 import { World } from '../src/runtime/world';
-import { direct, drive, settle } from './complexe-kit';
+import { directAccueil, drive, settle } from './complexe-kit';
 
 /** docs/202: the arms, the hands and the legs of R-01 in its gestures. */
 const pose = (key: Omit<GestureKey, 't'>) => gesturePose({ keys: [{ t: 0, ...key }] }, 0);
@@ -152,7 +152,7 @@ test('jambes : les genoux baissent la caisse, un pied se lève seul, sans saut q
 });
 
 test('joué dans Complexe : CLERK tamponne, R-01 lève les bras', () => {
-  const world = new World(direct());
+  const world = new World(directAccueil());
   const made = world.room.animations!.gestures!.find(item => item.id === GESTURE_TEST.gesture)!;
   expect(made.keys.some(key => ARM_CHANNELS.some(id => key[id]))).toBe(true);
   const cues: string[] = [];

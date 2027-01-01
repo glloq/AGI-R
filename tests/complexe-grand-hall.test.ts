@@ -5,7 +5,7 @@ import { storeyElevation } from '../src/content/floor-plan-storeys';
 import { roomsOutOfReach } from '../src/content/level-play-checks';
 import { roomTopStorey } from '../src/content/room-levels';
 import { World } from '../src/runtime/world';
-import { at, direct, drive } from './complexe-kit';
+import { at, direct, directAccueil, drive } from './complexe-kit';
 
 describe('Complexe, le grand hall', () => {
   it('monte d’un volume jusqu’au plafond de ZIA ; toutes ses pièces sont reliées', () => {
@@ -38,7 +38,7 @@ describe('Complexe, le grand hall', () => {
   });
 
   it('joué : R-01 replié monte par le conduit du sol du grand hall à l’étage de ZIA (CONDUITS-15)', () => {
-    const room = direct();
+    const room = directAccueil();
     const up = storeyElevation(room.floorPlan!, 1);
     const world = new World(room);
     at(world, 0.9, 7.7);

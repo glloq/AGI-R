@@ -1,9 +1,9 @@
 // Complexe, a Grafcet table that starts a real machine (lot TABLES-2, docs/194): on the empty west of
 // ZIA's storey, a drill astride a short belt waits, its cubes behind it. The table in front of it asks
 // for its own cycle (jaws, drill bit); right, the machine starts and drills one cube after the other.
-import type { Entity } from '../../../room';
-import { withCycleTable } from '../../../line-table';
-import { up, type ComplexePart } from '../commun';
+import type { Entity } from '../../../../src/content/room';
+import { withCycleTable } from '../../../../src/content/line-table';
+import { up, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const DRILL = 'perceuse-grafcet', DRILL_TABLE = `grafcet-${DRILL}`;
 /** All that the line is made of. */

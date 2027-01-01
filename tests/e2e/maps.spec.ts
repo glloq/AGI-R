@@ -69,26 +69,14 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
   await canvas.focus();
   await page.clock.runFor(500);
   await goTo(page, 2.2, 4);
-  // CLERK holds the hatch (CLERK-1): the form of the west wall first, then its stamp at the counter.
-  await goTo(page, 0.5, 4.68);
-  await faceTowards(page, 0.095, 4.72, 'Formulaire de transit');
-  await page.keyboard.press('e');
-  await page.clock.runFor(300);
-  await goTo(page, 1.43, 4.7);
-  // CLERK waits for R-01 to present itself (CLERK-2).
-  await page.clock.runFor(300);
-  await page.keyboard.press('e');
-  if (process.env.AGI_R_SAVE_PHOTOS) await face(page, Math.PI, true);
-  await page.clock.runFor(5000);
-  if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-clerk.png` });
-  // CLERK opens its hatch while R-01 drives there. Past the counter, south of the low table, then to the mouth of the duct (from x 7.2 east through the wall).
+  // South of the low table, then to the mouth of the duct (from x 7.2 east through the wall): its hatch opens as R-01 comes.
   await goTo(page, 2.6, 4.3);
   await goTo(page, 3.05, 5.75);
   await goTo(page, 5.8, 5.83);
   await goTo(page, 6.5, 6.3);
   await page.keyboard.press('Digit1');
-  await page.clock.runFor(800);
-  // CLERK has opened its hatch; along the duct, out in the dark room.
+  await page.clock.runFor(1500);
+  // Along the duct, out in the dark room.
   await goTo(page, 12.4, 6.3, 12000);
   expect((await robotPosition(page)).x).toBeGreaterThan(12);
   if (process.env.AGI_R_SAVE_PHOTOS) await canvas.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/complexe-piece-sombre.png` });

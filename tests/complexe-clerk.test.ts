@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { CLERK_AT, CLERK_TEST } from '../src/content/maps/complexe/parties/99-clerk';
+import { CLERK_AT, CLERK_TEST } from './fixtures/maps/complexe-valides-accueil/99-clerk';
 import { World } from '../src/runtime/world';
-import { direct, drive, settle } from './complexe-kit';
+import { directAccueil, drive, settle } from './complexe-kit';
 
 // Complexe, lot CLERK-1 (docs/197): the counter of the hall holds the duct to the dark room.
 it('joué : CLERK refuse R-01, puis tamponne son formulaire et lui ouvre le conduit', () => {
-  const world = new World(direct());
+  const world = new World(directAccueil());
   world.placeRobot(2.2, 4, 0);
   // Out of the capsule, CLERK already sees it over its counter, and waits.
   settle(world, 2);

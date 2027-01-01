@@ -43,5 +43,7 @@ faible, hors réseau (via HP), notification sinon ».
 
 ## Où le voir
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Complexe, `parties/99-zia-logique.ts` : dialogue « Devine ma couleur ». En jeu, téléphone (C), écrire
 « jeu ».

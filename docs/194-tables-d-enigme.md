@@ -116,6 +116,8 @@ Cinq jeux des bornes d'arcade portent sur des thèmes proches : Faisceaux (miroi
 
 ## 9. Où les essayer
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Dans Complexe, toutes en « Facile », graine 4127 (`parties/62-tables-enigme.ts`) :
 
 - **salle rouge**, en tournant depuis la porte : optique, boîte à miroirs, couleurs (mur nord) ; lumineuse, électrique (mur est) ; engrenages, Grafcet, programmation (mur sud) ;
@@ -140,7 +142,7 @@ La table demande le **cycle de la machine elle-même**, et la met en marche quan
 - **Rien de caché** : un lien ordinaire de la table vers « marche » de la machine, lu et changé dans « Orchestrer ». Si autre chose commande déjà la machine (arrêt de la ligne, tapis de sécurité), les deux sont demandés par une porte ET.
 - **Ce qu’elle commande** : dans « Liens », « Commander… » propose aussi une machine, une arrivée ou un bras de la ligne (docs/246).
 - Dans le code : champ facultatif `terminal.table.cycle`, `content/tables/machine-cycles.ts` (les cycles), `content/line-table.ts` (la pose). `tests/table-machine.test.ts` compare chaque cycle aux mouvements du modèle 3D : une animation changée sans son cycle fait échouer le test.
-- Dans Complexe : étage de ZIA, côté ouest (`parties/63-table-machine.ts`).
+- Dans Complexe : étage de ZIA, côté ouest (`parties/63-table-machine.ts`). *(Sorti de Complexe, validé : [docs/178](178-complexe-a-juger.md).)*
 
 ## 11. Une silhouette par table (TABLES-3)
 

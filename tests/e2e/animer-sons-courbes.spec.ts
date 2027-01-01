@@ -1,10 +1,11 @@
 // Animer : une courbe dessinée à la main, et les sons de « Voir tourner » (docs/227).
 import { expect, test, type Page } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
-/** The animation of the orange arm in Complexe, on the key it reaches with a drawn curve. */
+/** The animation of the orange arm of Complexe, validated (docs/178), on the key it reaches with a drawn curve. */
 async function openSwing(page: Page) {
   await page.setViewportSize({ width: 1440, height: 900 });
-  await page.goto('./?page=studio&scene=complexe&edit=1&atelier=animer');
+  await openTestRoom(page, fixtureRoom('salles/bras-orange'), { atelier: 'animer' });
   await expect(page.locator('[data-animate-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   await page.locator('[data-anim-tab="timeline"]').click();
   await page.locator('[data-anim-clip]').selectOption('bras-orange-prend');

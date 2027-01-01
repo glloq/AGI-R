@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Stage, trialsOf, type TrialId } from '../src/apps/character-editor/stage';
 import { CharacterWatch } from '../src/apps/character-watch';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
 import { CAST, personnagesRoom } from '../src/content/maps/personnages';
 import type { Room } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
@@ -63,7 +63,7 @@ describe('Essayer un personnage sans lancer le niveau (docs/238 § 2)', () => {
     expect(roomSchema.safeParse({ ...room, entities: room.entities.map(entity => (entity.id === CAST.vacuum ? { ...entity, companion: { range: 2, knock: { falls: 1, down: 2 } } } : entity)) }).success).toBe(false);
   });
   it('l’humeur montrée est celle de l’essai, et ce qui est refusé dit pourquoi', () => {
-    const complexe = complexeRoom();
+    const complexe = complexeAccueilRoom();
     expect(run(complexe, 'chien-hall', 'near', undefined, 4).texts).toContain('Donner la patte');
     expect(run(complexe, 'chien-hall', 'near', 'Vexé', 4).texts).toContain('Refuser de la tête');
     expect(run(complexe, 'chien-hall', 'away', 'Vexé', 5).texts).toContain('« Robot chien : devient Vexé » ne se fait pas : seulement en « Content »');

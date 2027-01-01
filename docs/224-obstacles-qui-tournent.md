@@ -54,6 +54,8 @@ Poids : +0,6 ko au démarrage du jeu, et 2 à 3 ko de plus seulement dans un niv
 
 ## Dans Complexe
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Le local perché du grand hall (les marches à l'est) : une barrière qui se lève à chaque tour, une pale qui balaie le sol et la caisse qu'elle pousse. À l'étage de ZIA, près du mur est, une dalle se lève de 25° avec R-01 dessus et le repose.
 
 ## Limites

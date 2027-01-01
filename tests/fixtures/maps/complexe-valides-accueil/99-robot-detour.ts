@@ -2,10 +2,10 @@
 // actuators (validated in docs/178), and now goes round what bars its way.
 // To try it: stand R-01 on its round, watch it stop, look, go round and take its round again.
 // Docs/238: at the far corner it shakes itself.
-import { travelling } from '../../../mobile-robots';
-import { createPiece } from '../../../pieces';
-import type { Entity } from '../../../room';
-import type { ComplexePart } from '../commun';
+import { travelling } from '../../../../src/content/mobile-robots';
+import { createPiece } from '../../../../src/content/pieces';
+import type { Entity } from '../../../../src/content/room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const DETOUR_TEST = { vacuum: 'robot-aspirateur-detour', from: [1.6, 1.85], to: [4.15, 3.05], shake: 'aspirateur-secoue' } as const;
 

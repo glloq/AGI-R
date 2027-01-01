@@ -2,12 +2,12 @@
 import { describe, expect, it } from 'vitest';
 import { handlingOf, leftBehind, pushes } from '../src/content/handling';
 import { levelIssues } from '../src/content/level-checks';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { DRAGGED_LAMP, DRAGGED_SWITCH, DRAGGED_TABLE } from '../src/content/maps/complexe/parties/99-porter-table';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
+import { DRAGGED_LAMP, DRAGGED_SWITCH, DRAGGED_TABLE } from './fixtures/maps/complexe-valides-accueil/99-porter-table';
 import { ridersOf } from '../src/content/riders';
 import { roomSchema } from '../src/content/room-migrations';
 
-const room = complexeRoom();
+const room = complexeAccueilRoom();
 const table = room.entities.find(entity => entity.id === DRAGGED_TABLE)!;
 
 describe('la table à traîner de Complexe', () => {
