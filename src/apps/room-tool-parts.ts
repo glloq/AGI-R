@@ -100,12 +100,12 @@ export function mountRoomParts(host: PartsHost) {
       const value = Number(line.value.replace(',', '.'));
       if (Number.isFinite(value)) host.placeWall(value);
     };
-    const remove = el('button', { type: 'button', title: between.length === 2 ? 'Supprimer le mur : ses deux pièces n’en font plus qu’une (Suppr)' : 'Un mur extérieur reste : glissez-le pour changer la pièce' }, 'Supprimer le mur');
+    const remove = el('button', { type: 'button', title: between.length === 2 ? 'Supprimer le mur : ses deux pièces n’en font plus qu’une (Suppr)' : between.length > 2 ? 'Ce mur longe plusieurs pièces : il reste. Glissez-le pour les changer ensemble' : 'Un mur extérieur reste : glissez-le pour changer la pièce' }, 'Supprimer le mur');
     remove.dataset.roomWallRemove = '';
     remove.disabled = between.length !== 2;
     remove.onclick = () => host.removeWall();
     wallBox.append(el('h4', {}, 'Mur choisi'),
-      el('p', { className: 'room-size' }, `${metres(run.to - run.from)} m${between.length === 2 ? `, entre « ${between[0]} » et « ${between[1]} »` : between.length ? `, mur extérieur de « ${between[0]} »` : ''} ; glissez-le dans la vue pour le déplacer.`),
+      el('p', { className: 'room-size' }, `${metres(run.to - run.from)} m${between.length === 2 ? `, entre « ${between[0]} » et « ${between[1]} »` : between.length > 2 ? `, le long de ${between.length} pièces (${between.map(name => `« ${name} »`).join(', ')}), qui bougent ensemble` : between.length ? `, mur extérieur de « ${between[0]} »` : ''} ; glissez-le dans la vue pour le déplacer.`),
       el('label', {}, `${run.axis === 'x' ? 'Ligne z' : 'Ligne x'} (m) `, line), el('div', { className: 'room-free' }, remove));
   }
 

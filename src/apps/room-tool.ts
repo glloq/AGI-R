@@ -27,7 +27,7 @@ import { planFromShell, withFloorPlan } from '../content/plan-from-shell';
 import { stackRoom } from '../content/room-stack';
 import { movedPart, roomLevelsNote, roomTopStorey, setRoomCeiling, setRoomElevation, setStoreyHeight, storeyAtHeight } from '../content/room-levels';
 import { roomFloorY } from '../content/room-rects';
-import { storeyOfEntity } from '../content/storey-view';
+import { storeyOfEntity, storeyOfView } from '../content/storey-view';
 import { editStairs, movePartition, moveStairs, partitionOfEntity, removePartition, removeStairs, setStairsType, stairsOfEntity, turnStairs, type PlanStairs } from '../content/stairs-in-view';
 import { interpretPartition, interpretPolygon, interpretStroke, nextId } from '../content/floor-plan-ops';
 import { OPENING_NEEDS_LEAF, openingCommanded, openingPart, openingThrough, planDoorOf, withoutOpening } from '../content/plan-openings';
@@ -61,10 +61,18 @@ export interface RoomHost {
   project(point: Vec3): readonly [number, number];
   /** The handles drawn as balls over everything (the Lab's 3D points, lot POINTS-1). */
   handles?(list: readonly { readonly at: Vec3; readonly color: readonly [number, number, number]; readonly size: number }[]): void;
-  /** Hides these objects in the editor while the tool works (PIECES-4: the storeys above the one shaped); [] shows them again. */
+  /** Hides these objects in the editor while the tool works (the storeys above the one drawn on, the objects); [] shows them again. */
   hide?(ids: readonly string[]): void;
   /** Brings the camera's pivot to this height (PIECES-4: the storey chosen), where it was in X and Z. */
   viewHeight?(y: number): void;
+  /** The height of the camera's pivot: the storey the author looks at (PIECES-26). */
+  pivotHeight?(): number | undefined;
+  /** Keeps the floors of the storey at this height in sight, the camera where it is (PIECES-26). */
+  showFloors?(y: number): void;
+  /** Whether the view draws this object: what its own controls hide or cut away lets the click through (PIECES-26). */
+  shown?(id: string): boolean;
+  /** Whether the storey at that height is shown (« Étage seul »). */
+  inSight?(y: number): boolean;
   /** Brings this place into the view, from as far as it takes to see it whole, never nearer (PIECES-25). */
   viewWhole?(centre: Vec3, radius: number): void;
   /** Chooses an object in the view and the inspector (PIECES-21: every setting of an opening). */
@@ -307,9 +315,12 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
   let lastHover: Point | undefined;
   /** The objects hidden for the storey shaped (PIECES-4), by a key of the room's entities and the storey. */
   let hiddenKey = '';
-  /** What the author hides while drawing (the plan's layers): the objects, the ceilings. */
-  const layers = { objects: false, ceilings: false };
+  /** What the tool hides: the objects, and the storeys above while something is drawn or laid. The rest is the view bar's (PIECES-26). */
+  const layers = { objects: false, above: true };
   let hiddenIds = new Set<string>();
+  /** The storey the view was last seen on, and the one whose floors the view was asked to keep (PIECES-26). */
+  let viewed: number | undefined;
+  let floorsAt: number | undefined;
 
   const element = document.createElement('div');
   element.className = 'room-side';
@@ -334,7 +345,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     </div>
     <p class="route-message" data-room-message hidden></p>
     <div class="room-storeys" role="group" aria-label="Étages" data-room-storeys></div>
-    <span class="room-layers" role="group" aria-label="Calques" title="Cacher dans la vue, le temps de tracer (rien n’est retiré du niveau)">Cacher <label><input type="checkbox" data-room-layer="objects"> les objets</label> <label><input type="checkbox" data-room-layer="ceilings"> les plafonds</label></span>
+    <span class="room-layers" role="group" aria-label="Calques" title="Cacher dans la vue (rien n’est retiré du niveau). Plafonds, murs et étage seul : les boutons au-dessus de la vue, comme partout dans Construire">Cacher <label><input type="checkbox" data-room-layer="objects"> les objets</label> <label title="Seulement pendant qu’on trace ou qu’on pose, pour voir le sol de l’étage. Avec « Choisir », tout le niveau reste montré et se modifie"><input type="checkbox" data-room-layer="above" checked> les étages du dessus en traçant</label></span>
     <label class="room-link" title="Pas des angles, murs et cloisons tracés. « Celle de la vue » suit le pas réglé au-dessus de la vue.">Grille du tracé <select data-room-grid>${ROOM_GRIDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
     <label class="room-link" data-room-storey-height-box title="Où se pose l’étage du dessus. Vide : la hauteur de la pièce la plus haute (automatique). Fixée : une pièce plus basse garde son plafond bas, une pièce plus haute traverse l’étage du dessus (rien au-dessus d’elle).">Hauteur de l’étage (m) <input type="number" min="2" max="8" step="0.1" inputmode="decimal" data-room-storey-height></label>
     <label class="room-link" data-room-stairs-new-box hidden>Escalier à poser : <select data-room-stairs-new>${STAIR_KINDS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select></label>
@@ -665,8 +676,8 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const whole = plan();
     if (!room || !whole) return undefined;
     const { origin, direction } = ray(x, y);
-    // What the tool hid (the storeys above the one shaped) lets the click through.
-    const parts = room.entities.filter(entity => !hiddenIds.has(entity.id) && (entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel' || entity.structure === 'pillar' || entity.structure === 'floor'));
+    // What is not drawn (hidden by the tool or by the view's own controls) lets the click through.
+    const parts = room.entities.filter(entity => !hiddenIds.has(entity.id) && host.shown?.(entity.id) !== false && (entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel' || entity.structure === 'pillar' || entity.structure === 'floor'));
     const hit = pickHit({ entities: parts }, origin as [number, number, number], direction as [number, number, number]);
     if (!hit) return undefined;
     let found = 0;
@@ -761,6 +772,13 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       for (const { y } of floors) out.push(...rectOutline(roomRects(room).map(item => ({ ...item, x: item.x + dx, z: item.z + dz })), y, DRAFT));
     }
     if (room) for (const { y } of floors) out.push(...rectOutline(roomRects(room), y + (room.elevation ?? 0), CHOSEN));
+    // The wall chosen (PIECES-26): its whole run framed, so that the author sees which wall the card sets.
+    if (chosenWall && !(drag?.what === 'wall' && drag.moved)) {
+      const { axis, line, from, to } = chosenWall;
+      const top = base + roomHeight(sp) - LIFT;
+      const at = (along: number, y: number) => (axis === 'x' ? [along, y, line] : [line, y, along]);
+      out.push({ color: CHOSEN, points: [...at(from, base), ...at(to, base), ...at(from, top), ...at(to, top), ...at(from, base), ...at(from, top), ...at(to, base), ...at(to, top)] });
+    }
     if (path?.length) {
       const corners = pathHover ? [...path, pathHover] : path;
       const points: number[] = [];
@@ -916,31 +934,51 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     return fixed(snapTo(run.line + moved, step()));
   }
 
-  /** Hides, in the editor, the storeys above the one shaped (PIECES-4): the author sees the floor he draws on. */
-  function hideAbove(whole: FloorPlan | undefined) {
+  /** The highest storey in sight while drawing: the one drawn on, or the top of the room chosen (PIECES-25). */
+  function topShown(whole: FloorPlan): number {
+    if (mode === 'pick' || !layers.above) return storeyCount(whole) - 1;
+    const chosen = alone() ? undefined : whole.rooms.find(item => item.id === selected);
+    return chosen ? Math.max(storey, roomTopStorey(whole, chosen), ...pileOf(whole, chosen.id).map(id => whole.rooms.find(item => item.id === id)?.storey ?? 0)) : storey;
+  }
+  /**
+   * What the tool hides in the editor. Opening it hides nothing (PIECES-26, greg 2027-01-01): every storey
+   * is chosen and changed from the view as it was. Only drawing takes the storeys above away, over the floor drawn on.
+   */
+  function hideWhileDrawing(whole: FloorPlan | undefined) {
     const room = host.room();
-    const count = whole ? storeyCount(whole) : 1;
-    const masked = layers.objects || layers.ceilings;
-    // The chosen room is seen up to its top (PIECES-25): its storeys and their openings are set together.
-    const chosen = whole && !alone() ? whole.rooms.find(item => item.id === selected) : undefined;
-    const shown = whole && chosen ? Math.max(storey, roomTopStorey(whole, chosen), ...pileOf(whole, chosen.id).map(id => whole.rooms.find(item => item.id === id)?.storey ?? 0)) : storey;
-    const key = open && whole && room && (shown < count - 1 || masked)
-      ? `${shown}|${layers.objects}|${layers.ceilings}|${room.entities.length}|${room.entities[0]?.id ?? ''}|${room.entities.at(-1)?.id ?? ''}` : '';
+    const shown = whole ? topShown(whole) : 0;
+    const key = open && whole && room && (shown < storeyCount(whole) - 1 || layers.objects)
+      ? `${shown}|${layers.objects}|${room.entities.length}|${room.entities[0]?.id ?? ''}|${room.entities.at(-1)?.id ?? ''}` : '';
     if (key === hiddenKey) return;
     hiddenKey = key;
-    if (!key || !whole || !room) {
-      hiddenIds = new Set();
-      host.hide?.([]);
-      element.dataset.roomHidden = '0';
-      return;
+    if (!key || !whole || !room) hiddenIds = new Set();
+    else {
+      const elevations = Array.from({ length: storeyCount(whole) }, (_, index) => storeyElevation(whole, index));
+      hiddenIds = new Set(room.entities.filter(entity => storeyOfEntity(elevations, entity) > shown || (layers.objects && !entity.structure)).map(entity => entity.id));
     }
-    const elevations = Array.from({ length: count }, (_, index) => storeyElevation(whole, index));
-    // The layers (plan 2D's « calques », now here): the objects, the ceilings, hidden while drawing.
-    hiddenIds = new Set(room.entities.filter(entity => storeyOfEntity(elevations, entity) > shown ||
-      (layers.objects && !entity.structure) || (layers.ceilings && entity.structure === 'ceiling')).map(entity => entity.id));
     host.hide?.([...hiddenIds]);
     element.dataset.roomHidden = String(hiddenIds.size);
   }
+  /** The storey the camera turns in (« Hauteur de la caméra », « Étage seul »). */
+  function storeyInView(whole: FloorPlan): number | undefined {
+    const y = host.pivotHeight?.();
+    return y === undefined ? undefined : storeyOfView(Array.from({ length: storeyCount(whole) }, (_, index) => storeyElevation(whole, index)), y, viewed);
+  }
+  /** The view went to another storey: the tool works on it, unless something is chosen or being drawn. */
+  let following: number | undefined;
+  stage.addEventListener('edit-pivot', () => {
+    if (!open) return;
+    following ??= requestAnimationFrame(() => {
+      following = undefined;
+      const whole = open ? plan() : undefined;
+      const now = whole && storeyInView(whole);
+      if (now === undefined || now === viewed) return;
+      viewed = now;
+      if (now === storey || drag || path || inspected) return;
+      storey = now;
+      refresh();
+    });
+  });
 
   /** Hands what is chosen to the inspector, once per choice: an object chosen since then keeps it. */
   function inspect() {
@@ -996,7 +1034,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     bar.hidden = !whole;
     if (whole) {
       const names = Array.from({ length: count }, (_, index) => storeyLabel(whole, index));
-      bar.innerHTML = `<span class="room-storeys-title">Étage</span>${names.map((name, index) => `<button type="button" data-room-storey-pick="${index}" aria-pressed="${index === storey}" title="Travailler sur « ${escape(name)} » (les étages du dessus sont cachés dans l’éditeur)">${escape(index ? name : 'RDC')}</button>`).join('')}`
+      bar.innerHTML = `<span class="room-storeys-title">Étage</span>${names.map((name, index) => `<button type="button" data-room-storey-pick="${index}" aria-pressed="${index === storey}" title="Travailler sur « ${escape(name)} » (la vue y va ; « Étage seul », au-dessus de la vue, cache les autres)">${escape(index ? name : 'RDC')}</button>`).join('')}`
         + (count < MAX_STOREYS ? '<button type="button" data-room-storey-add title="Ajouter un étage au-dessus : sa première pièce reprend la pièce choisie (ou la plus grande) de l’étage du dessous">＋ Étage</button>' : '')
         + (count > 1 && storey === count - 1 ? `<button type="button" data-room-storey-remove title="Retirer « ${escape(names[count - 1]!)} » avec ses pièces (Ctrl+Z pour revenir)">Retirer l’étage</button>` : '');
       for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-room-storey-pick]')) button.onclick = () => {
@@ -1073,7 +1111,10 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         : `Cliquez près du mur d’une pièce de « ${storeyLabel(whole, storey)} » : une cage de ${metres(need.length)} × ${metres(need.across)} m se colle dehors (molette : choisir le mur). ${belt ? 'Ses tapis portent R-01 vers le haut ou vers le bas, selon d’où il vient. ' : ''}${core.kind === 'straight' ? 'Un escalier droit arrive au bout opposé à son départ : pour sortir toujours du même côté, prenez un escalier à paliers.' : 'On y entre et on en sort du même côté, au même endroit à chaque étage.'} Elle monte jusqu’à « ${core.to < count ? storeyLabel(whole, core.to) : `Étage ${core.to}`} » (étages ajoutés s’il le faut).`;
     }
     q<HTMLSelectElement>('[data-room-link]').value = mode === 'core' ? coreLink : link;
-    hideAbove(whole);
+    hideWhileDrawing(whole);
+    // The floors of the storey worked on stay in sight with the ceilings hidden, wherever it was chosen from.
+    const floors = whole && storeyElevation(whole, storey);
+    if (floors !== undefined && floors !== floorsAt) host.showFloors?.(floorsAt = floors);
     const note = q<HTMLElement>('[data-room-message]');
     note.hidden = !message;
     note.textContent = message ?? '';
@@ -1421,6 +1462,11 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     path = undefined;
     pathHover = undefined;
     hoverShape = undefined;
+    // Something else is about to be drawn: the wall, door or pillar chosen before no longer fills the inspector (PIECES-26).
+    if (mode !== 'pick') {
+      chosenStairs = chosenPartition = chosenPillar = chosenDoor = chosenPart = undefined;
+      chosenWall = undefined;
+    }
     say(mode === 'core' && core.kind === 'lift' ? 'Cliquez sur le sol, près du mur d’une pièce : l’ascenseur (sa gaine vue avant le clic) dessert cet étage jusqu’à celui choisi ci-dessous, un bouton d’appel à chaque étage, un panneau d’étages dans la cabine. Molette : tourner la porte.'
       : mode === 'core' ? 'Cliquez près du mur d’une pièce : la cage se colle dehors, son entrée (en jaune) vers la pièce, et monte jusqu’à l’étage choisi ci-dessous. Molette : choisir un autre mur.' : mode === 'shape' ? 'Cliquez chaque angle de la pièce sur le sol, hors des pièces ; le premier angle ou Entrée la ferme.' : mode === 'room' ? 'Glissez sur le sol de la vue : le rectangle devient une pièce (au moins 1 m de côté).' : mode === 'pillar' ? 'Cliquez dans une pièce : un pilier s’y pose.'
       : mode === 'hatch' ? 'Cliquez dans une pièce d’un étage : une trappe s’y pose, elle s’ouvre quand R-01 reste dessus et le laisse tomber dans la pièce du dessous.'
@@ -1566,7 +1612,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
     const { origin, direction } = ray(x, y);
     const hit = hitAt(x, y);
     const solid = hit ? Math.hypot(...hit.point.map((value, axis) => value - origin[axis]!)) : Infinity;
-    const hole = openingThrough(whole, origin, direction, storey);
+    const hole = openingThrough(whole, origin, direction, level => level <= topShown(whole) && host.inSight?.(storeyElevation(whole, level)) !== false);
     if (hole && hole.distance * Math.hypot(...direction) < solid) return { id: hole.door, storey: hole.storey };
     const door = hit && planDoorOf(whole, hit.entity.id);
     return door ? { id: door.id, storey: door.storey ?? 0 } : undefined;
@@ -1867,13 +1913,18 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
         if (view) view.dataset.roomTool = '';
         hiddenKey = '';
         hiddenIds = new Set();
+        element.dataset.roomHidden = '0';
         host.hide?.([]);
+        viewed = floorsAt = undefined;
         volume.show(undefined, undefined, false, false);
         inspect();
       }
       // An old level, or a model: the walls it has become a room as soon as the tool is taken.
       const room = value ? host.room() : undefined;
       if (room && !plan() && planFromShell(room)) giveRooms();
+      // It starts on the storey the author is looking at (PIECES-26), not always the ground floor.
+      const whole = value ? plan() : undefined;
+      if (whole) storey = viewed = storeyInView(whole) ?? Math.min(storey, storeyCount(whole) - 1);
       refresh();
     },
     /** An object was chosen elsewhere: the inspector is its own, nothing of the plan stays chosen. */
