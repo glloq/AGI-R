@@ -31,7 +31,7 @@ Partir du **besoin**, trouver l'outil. Avant de proposer une nouveauté, vérifi
 |---|---|---|
 | une plateforme qui se déplace, un tapis (virages droits, courbes ou relevés), un robot mobile | Interactions › **Plateformes** (trois onglets) | [168](../168-plateformes-tapis-robots.md), [132](../132-convoyeurs-par-points.md), [223](../223-tapis-courbes-et-releves.md), [133](../133-robots-mobiles.md) |
 | une plateforme à vérins | même outil | [195](../195-plateforme-a-verins.md) |
-| animer un objet, une machine, une articulation | **Animer** | [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
+| animer un objet, une machine, une articulation | **Animer** | [248](../248-animer-par-etapes.md), [127](../127-animer-ux.md), [105](../105-liaisons-des-assemblages.md) |
 | donner du poids ou du rebond à un mouvement | Animer › Timeline, une clé, « Arrivée à cette clé » › Dessinée | [227](../227-sons-et-courbes-dans-animer.md) |
 | entendre une ligne qui tourne sans lancer un test | Animer › Cycles › Voir tourner | [227](../227-sons-et-courbes-dans-animer.md) |
 | une barrière qui se lève, un tourniquet, une pale, un pont-levis, une bascule : l'obstacle tourne avec l'objet, porte R-01 en penchant et pousse les caisses | Animer › « Rotation » d'un objet solide | [224](../224-obstacles-qui-tournent.md) |

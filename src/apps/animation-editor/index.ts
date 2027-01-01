@@ -1,8 +1,10 @@
 import type { LogicOpen } from '../../content/level-logic';
 import type { ZPetGesture } from '../../content/z-pet';
 import type { AnimationCue } from '../../content/animation/cues';
-import { modelOf, stepPictures } from './step-pictures';
+import { modelOf, stepPictures, type Model } from './step-pictures';
 import { gestureBar, stepsBar } from './steps';
+import { stepsRefusal, stepTarget } from './step-edit';
+import { mountStepsPane, type StepsPanel } from './steps-pane';
 import { roomObstacles, type SolidLike } from '../../content/animation/robot-route-check';
 import { robotStartOf } from '../../content/animation/robot-start';
 import { MAX_SAMPLES, recordInto, type DriveSample, type HandSample } from '../../content/animation/robot-recording';
@@ -90,12 +92,13 @@ const tabs = [['behaviours', 'Comportements', 'Mode simple : des comportements p
   ['timeline', 'Timeline', 'Mode avancé : pistes, clés, événements et séquences.'],
   ['robot', 'Robot', 'Ce que fait R-01 dans l’animation ouverte : ses actions, dans l’ordre, avec leurs réglages.'],
   ['logic', 'Logique', 'Ce qui déclenche l’animation et ce qu’elle envoie aux autres objets : ses règles en phrases, comme dans « Orchestrer », et ses blocs.'], ['diagnostic', 'Diagnostic', 'État des animations, conflits, signaux forcés et journal.']] as const;
-type Tab = typeof tabs[number][0];
+/** `steps`: the pane by steps (docs/248), in place of the bars and of the others. */
+type Tab = typeof tabs[number][0] | 'steps';
 const SNAPS = [['0', 'Libre'], [String(TICK_SECONDS), '1 tick (1/30 s)'], ['0.05', '0,05 s'], ['0.1', '0,1 s'], ['0.25', '0,25 s'], ['0.5', '0,5 s'], ['1', '1 s']] as const;
 const SPEEDS = ['0.1', '0.25', '0.5', '1', '2', '4'] as const;
 
 /** `share`: part of the height below the Studio's top bar that the dock takes when the view is over it; `place`: where the view stands. */
-interface Prefs { share: number; place: ViewPlace; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean>; /** « Voir tourner » is heard. */ sounds: boolean }
+interface Prefs { share: number; place: ViewPlace; wide: boolean; tab: Tab; snap: number; mode: PreviewMode; view: PreviewView; aids: Record<Aid, boolean>; /** « Voir tourner » is heard. */ sounds: boolean; /** The author works in the detailed timeline: the mode opens on it, not on the steps. */ detail: boolean }
 // v2: the dock's height became a share of the window (v1 stored pixels, for a view that came first).
 const PREFS_KEY = 'agi-r.animation-editor.v2';
 /** Narrower than this, the dock takes the width under the settings whatever the choice (q. 580). */
@@ -106,7 +109,7 @@ const VIEW_MIN = 200;
 const DOCK_MIN = 180;
 /** Up to this width the Studio stacks its panels in one column (style.css). */
 const ONE_COLUMN = 900;
-const defaults = (): Prefs => ({ share: SHARE.initial, place: 'side', wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'selection', aids: { paths: true, pivots: true, ghosts: false, cameras: true }, sounds: true });
+const defaults = (): Prefs => ({ share: SHARE.initial, place: 'side', wide: false, tab: 'timeline', snap: 0.05, mode: 'isolated', view: 'selection', aids: { paths: true, pivots: true, ghosts: false, cameras: true }, sounds: true, detail: false });
 function loadPrefs(): Prefs {
   const base = defaults();
   try {
@@ -118,7 +121,7 @@ function loadPrefs(): Prefs {
       // Looking through a camera is a moment, not a habit: the mode never opens on it.
       // Layouts saved before the view went to the inspector follow the chosen object, like a first visit.
       view: stored.view === 'top' || stored.view === 'free' || stored.view === 'robot' || (stored.view === 'subject' && stored.place) ? stored.view : base.view,
-      aids: { ...base.aids, ...(typeof stored.aids === 'object' ? stored.aids : {}) }, sounds: stored.sounds !== false,
+      aids: { ...base.aids, ...(typeof stored.aids === 'object' ? stored.aids : {}) }, sounds: stored.sounds !== false, detail: stored.detail === true,
     };
   } catch {
     return base;
@@ -150,6 +153,7 @@ const markup = `
     <button type="button" class="has-icon" data-anim-collapse hidden aria-pressed="false" aria-label="Replier le panneau" title="Replier ou déplier les outils de test">${icon('down')}</button>
   </header>
   <div class="anim-bar anim-bar-pose">
+    <button type="button" data-anim-to-steps title="Retour aux étapes : les poses en images, sans les pistes">‹ Étapes</button>
     <span class="anim-tabs" role="tablist" aria-label="Volets du panneau d’animation">${tabs.map(([id, label, title]) => `<button type="button" role="tab" data-anim-tab="${id}" aria-selected="false" title="${title}">${label}</button>`).join('')}</span>
     <span class="anim-gap"></span>
     <span class="anim-record" role="group" aria-label="Capture de pose">
@@ -160,6 +164,7 @@ const markup = `
     <button type="button" class="has-icon" data-anim-preview-mode aria-pressed="false" aria-label="Aperçu synchronisé" title="Aperçu synchronisé : les animations qui démarrent avec le niveau jouent avec l’animation ouverte. Relâché : elle joue seule.">${icon('chain')}</button>
   </div>
   <div class="anim-body" data-anim-body>
+    <div class="anim-pane" data-anim-pane="steps" hidden></div>
     <div class="anim-pane" data-anim-pane="behaviours" role="tabpanel" hidden></div>
     <div class="anim-pane" data-anim-pane="cycle" role="tabpanel" hidden></div>
     <div class="anim-pane" data-anim-pane="timeline" role="tabpanel" hidden>
@@ -747,6 +752,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (prefs.tab === 'diagnostic') diagnostics.tick();
     }
     if (!running) renderBar();
+    // Played to its end: the step reached is the one chosen.
+    if (!running && stepping()) stepsPane.settle(time);
     wasRunning = running;
     if (!running && demoing) { rebuildPreview(); renderBar(); }
   }
@@ -790,6 +797,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   function play() {
     if (robotVisit() && !clip()) return gesturePlay();
+    if (inSteps()) {
+      // Its button and the space bar: the whole animation, then the step where it stops.
+      if (!preview?.running) seek(0);
+      else { preview.pause(); renderBar(); return stepping() ? stepsPane.settle(time) : seek(0); }
+    }
     setLive(false);
     if (demoing) rebuildPreview();
     const current = clip();
@@ -826,6 +838,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const source = current ? poseTrack(current, entity, property) : undefined;
     return source ? trackValueAt(source, time) : properties[property].neutral;
   }
+  /** « Animer » by steps: what is set goes to the step chosen, its pause included; else to a key at the play head. */
+  const stepText = () => `Pose de l’étape ${stepsPane.index + 1} changée. Ctrl+Z pour revenir.`;
+  const atStep = (open: AnimationClip, write: (clip: AnimationClip, t: number) => AnimationClip | undefined) => (stepping() ? stepsPane.posed(open, write) : write(open, time));
+  const written = (open: AnimationClip, pose: ReadonlyMap<string, ReadonlyMap<PropertyId, AnimationValue>>) => atStep(open, (one, t) => keyPose(one, pose, t));
   function hold(entity: string, property: PropertyId, value: AnimationValue) {
     const values = pending.get(entity) ?? new Map<PropertyId, AnimationValue>();
     values.set(property, value);
@@ -898,13 +914,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     },
     record(candidate, current) {
       const open = clip();
-      if (own || !open) return candidate;
+      // By steps with no animation open for the object: nothing to pose, and « Construire » alone moves the level.
+      const idle = inSteps() && !stepping();
+      if (own || (!open && !idle)) return candidate;
       const before = new Map(current.entities.map(entity => [entity.id, entity]));
       const picked = new Set(editor.selectedIds);
       const linked = new Set(current.links.map(link => link.to));
       const refused: string[] = [];
       let captured = 0;
       const capture = (entity: Entity, property: PropertyId, value: AnimationValue) => {
+        if (idle || (stepping() && open && stepTarget(open) !== entity.id)) { captured++; return; }
         const reason = properties[property].unavailable(entity, linked.has(entity.id));
         if (reason) { refused.push(`« ${entity.label} » : ${reason}`); return; }
         hold(entity.id, property, value);
@@ -942,11 +961,16 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       const nothingElse = JSON.stringify(kept) === JSON.stringify(current);
       if (refused.length) queueMicrotask(() => report(refused[0]!));
       if (!captured) return nothingElse ? 'held' : kept;
-      if (autoKey) {
-        const posed = keyPose(open, pending, time);
+      if (idle || !open) {
+        queueMicrotask(() => report('Ouvrez une de ses animations, ou créez-en une, pour le bouger par étapes. Pour le déplacer dans le niveau : atelier « Construire ».'));
+        return nothingElse ? 'held' : kept;
+      }
+      if (autoKey || stepping()) {
+        const posed = written(open, pending);
+        const text = stepping() ? stepText() : `Clé posée à ${tidy(time)} s (clé auto).`;
         pending.clear();
         if (posed && kept.animations) {
-          queueMicrotask(() => { report(`Clé posée à ${tidy(time)} s (clé auto).`); sync(); });
+          queueMicrotask(() => { report(text); sync(); });
           return { ...kept, animations: updateClip(kept.animations, open.id, () => posed) };
         }
       }
@@ -959,6 +983,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     turn(axis, degrees, ids) {
       const open = clip();
       const current = room();
+      if (inSteps() && !stepping()) { report('Ouvrez une de ses animations, ou créez-en une, pour le tourner par étapes.'); return true; }
       if (!open || !current) return false;
       const linked = new Set(current.links.map(link => link.to));
       const index = axis === 'x' ? 0 : axis === 'y' ? 1 : 2;
@@ -976,10 +1001,10 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       }
       // The room is left as it is either way: with an animation open, a ring never turns the document.
       if (!captured) { report(refused ?? 'Rien à tourner.'); return true; }
-      if (autoKey) {
-        const posed = keyPose(open, pending, time);
+      if (autoKey || stepping()) {
+        const posed = written(open, pending);
         pending.clear();
-        if (posed) changeClip(() => posed, `Clé posée à ${tidy(time)} s (clé auto).`);
+        if (posed) changeClip(() => posed, stepping() ? stepText() : `Clé posée à ${tidy(time)} s (clé auto).`);
         return true;
       }
       rebuildPreview();
@@ -1269,10 +1294,20 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   const gestureOpen = () => (robotVisit() && !clip() ? animations().gestures?.find(item => item.id === robotPane.gestures.at.id) : undefined);
   function gesturePlay() { const open = gestureOpen(); if (open) robotPane.gestures.demo(open); }
 
+  /** « Animer » by steps (docs/248): its pane is shown; a step of the open animation is being set. */
+  const inSteps = () => visit === undefined && editor.editing && prefs.tab === 'steps';
+  const stepping = () => inSteps() && stepsPane.mode === 'edit' && clip() !== undefined;
+  const later = (text: string) => queueMicrotask(() => { if (on) report(text); });
   /** The mode opened on the behaviours for an object to choose (CHOIX-30): an animation chosen instead shows its timeline. */
   let awaiting = false;
   function openClip(id: string | undefined, stay = false) {
     if (awaiting && !stay && id !== undefined) { awaiting = false; prefs.tab = 'timeline'; }
+    const wanted = findClip(room()?.animations, id);
+    if (!visit && !stay && wanted && !prefs.detail) {
+      // Its steps; what they cannot show, on the timeline (docs/248).
+      const refusal = stepsRefusal(wanted);
+      if (!refusal) { prefs.tab = 'steps'; stepsPane.show('edit'); } else if (prefs.tab === 'steps') { prefs.tab = 'timeline'; later(`« ${wanted.label} » s’ouvre sur la timeline : ${refusal}.`); }
+    }
     if (findClip(room()?.animations, id)) robotPane.gestures.open(undefined);
     setLive(false);
     if (preview?.running) preview.pause();
@@ -1329,7 +1364,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     if (!changeAnimations(addClip(base, made), `« ${made.label} » créée : ${next[usage][1]}`)) return;
     const text = message.textContent ?? '';
     openClip(made.id);
-    showTab(next[usage][0]);
+    // An ambience or a mechanism is filled from the steps; the others have their own pane.
+    if (prefs.detail || next[usage][0] !== 'behaviours') showTab(next[usage][0]);
     if (usage === 'cinematic') cameraTool.hold('camera');
     report(text);
   }
@@ -1376,11 +1412,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     keyValue(entities, property, value) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-      const posed = keyPose(current, new Map(entities.map(id => [id, new Map([[property, value]])])), time);
+      const posed = written(current, new Map(entities.map(id => [id, new Map([[property, value]])])));
       if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
       for (const id of entities) pending.get(id)?.delete(property);
       for (const [id, values] of pending) if (!values.size) pending.delete(id);
-      return changeClip(() => posed, `Clé « ${properties[property].label} » posée à ${tidy(time)} s.`);
+      return changeClip(() => posed, stepping() ? stepText() : `Clé « ${properties[property].label} » posée à ${tidy(time)} s.`);
     },
     partShare(entity, part) {
       const held = pendingParts.get(entity)?.get(part);
@@ -1393,11 +1429,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     keyParts(entity, shares) {
       const current = clip();
       if (!current) { report('Ouvrez ou créez une animation avant de poser une clé.'); return false; }
-      const posed = keyModelParts(current, entity, shares, time, entityOf(entity)?.label, jointsOf(entity));
+      const posed = atStep(current, (one, t) => keyModelParts(one, entity, shares, t, entityOf(entity)?.label, jointsOf(entity)));
       if (!posed) { report(`Une animation a au plus ${ANIMATION_LIMITS.tracks} pistes.`); return false; }
       for (const part of shares.keys()) pendingParts.get(entity)?.delete(part);
       if (!pendingParts.get(entity)?.size) pendingParts.delete(entity);
-      return changeClip(() => posed, `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
+      return changeClip(() => posed, stepping() ? stepText() : `${shares.size === 1 ? `Clé « ${[...shares.keys()][0]} »` : `${shares.size} clés d’articulations`} posée(s) à ${tidy(time)} s.`);
     },
     async layGesture(entity, gesture) {
       const puppet = puppetOf(entity);
@@ -1418,7 +1454,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (made && changeAnimations(made.room.animations!, `« ${label} » créée : lancez-la depuis Orchestrer ou la fiche de ${puppet.id === 'clerk' ? 'CLERK' : 'l’objet'}, « Gestes ».`)) {
         const text = message.textContent ?? '';
         openClip(made.clip);
-        showTab('timeline');
+        if (!inSteps()) showTab('timeline');
         report(text);
       }
     },
@@ -1462,6 +1498,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       render();
     },
     looking: () => looking,
+    get step() { return inSteps() ? stepsPane : undefined; },
     get listed() { return shownTab() === 'behaviours'; },
     filming: {
       get held() { return cameraTool.held; },
@@ -1513,6 +1550,39 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   });
   const inspector = mountInspector(inspectorRoot, bench);
   const library = mountLibrary(libraryRoot, bench);
+  /** The object with the way it goes, and with room for an arm that unfolds past its own size. */
+  const framed = (entity: Entity, shown: AnimationClip): Model => {
+    const model = modelOf(entity), bounds = clipBounds(shown, entityOf), reach = jointsOf(entity.id) ? 1.6 : 1;
+    if (!bounds) return model;
+    const size = bounds.max.map((value, axis) => (value - bounds.min[axis]!) * (axis === 1 ? reach : 1)) as [number, number, number];
+    return { ...model, key: `${model.key}|${size.join()}`, size, at: [(bounds.min[0] + bounds.max[0]) / 2, bounds.min[1] + size[1] / 2, (bounds.min[2] + bounds.max[2]) / 2] };
+  };
+  const stepsPane: StepsPanel = mountStepsPane(q('[data-anim-pane="steps"]'), bench, {
+    picture: (entity, shown, at) => pictures(framed(entity, shown), [shown.id, shown.tracks, at], () => preview?.seek(shown.id, at, prefs.mode)),
+    running: () => preview?.running === true,
+    play: () => play(),
+    undo: () => host.querySelector<HTMLButtonElement>('[data-edit-undo]')?.click(),
+    detail(tab) {
+      prefs.detail = true;
+      if (!clip()) openClip(animations().clips[0]?.id, true);
+      if (window.innerWidth <= ONE_COLUMN && !shell.hasAttribute('data-hide-left')) { foldedLibrary = true; foldLibrary(true); }
+      showTab(tab ?? 'timeline');
+    },
+    place: () => (window.innerWidth <= ONE_COLUMN ? undefined : { centre: prefs.place === 'centre', toggle: () => { q<HTMLButtonElement>('[data-anim-place]').click(); render(); } }),
+    rests: id => { const entity = entityOf(id), motions = entity && entityMotions(entity, manifestOf(entity))?.filter(motion => motion.kind === 'part' && motion.range); return motions?.length ? new Map(motions.map(motion => [motion.id, { rest: motion.rest ?? 0, title: motion.title ?? motion.id }])) : undefined; },
+  });
+  q<HTMLButtonElement>('[data-anim-to-steps]').onclick = () => {
+    if (preview?.running) preview.pause();
+    prefs.detail = false;
+    prefs.tab = 'steps';
+    savePrefs();
+    const open = clip();
+    stepsPane.show(open && !stepsRefusal(open) ? 'edit' : 'choose');
+    const id = open && stepTarget(open);
+    if (stepsPane.mode === 'edit' && id !== undefined && !editor.selectedIds.includes(id)) editor.select(id);
+    seek(0);
+    render();
+  };
   const behavioursPane = mountBehaviours(q('[data-anim-pane="behaviours"]'), bench, () => { if (!preview?.running) play(); });
   const cyclePane = mountCycles(q('[data-anim-pane="cycle"]'), bench);
   const robotPane = mountRobot(q('[data-anim-pane="robot"]'), bench);
@@ -1565,6 +1635,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   function renderTime() {
     for (const field of [timeInput, goTo]) if (document.activeElement !== field) field.value = tidy(time);
     if (!steps.root.hidden) steps.mark();
+    if (inSteps()) stepsPane.mark();
   }
   /** An instant typed by the author: past the end, the play head stops there and says why. */
   function goToTime(seconds: number) {
@@ -1753,6 +1824,9 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     // at rest (once: a gesture the previewed clip plays meanwhile is not cut).
     if (tab !== 'robot' && lastTab === 'robot') robotPane.rest();
     lastTab = tab;
+    dock.toggleAttribute('data-anim-simple', tab === 'steps');
+    if (tab === 'steps') stepsPane.render();
+    if (tab === 'steps') shell.dataset.animSimple = stepsPane.mode; else delete shell.dataset.animSimple;
     if (tab === 'behaviours') behavioursPane.render();
     else if (tab === 'cycle') cyclePane.render();
     else if (tab === 'robot') robotPane.render();
@@ -1786,7 +1860,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       shownRoom = current;
       wasEditing = editing;
       if (editing && current) {
-        if (!findClip(current.animations, clipId)) { clipId = visit?.subject !== undefined ? undefined : (visit ? visitClips() : current.animations?.clips ?? [])[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
+        if (!findClip(current.animations, clipId)) { clipId = visit?.subject !== undefined || inSteps() ? undefined : (visit ? visitClips() : current.animations?.clips ?? [])[0]?.id; time = 0; pending.clear(); cameraDraft = undefined; }
         const open = clip();
         if (!findTrack(open, activeTrack)) activeTrack = undefined;
         time = Math.min(time, open?.duration ?? 0);
@@ -1800,6 +1874,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         editor.setPose(hooks);
         // A setting changed while the preview played: it goes on from the same instant, with the new value.
         const resume = preview?.running === true && !waiting();
+        // The step chosen may have moved, or come back with Ctrl+Z: the view shows it where it is now.
+        if (stepping() && !resume) time = stepsPane.time() ?? time;
         rebuildPreview();
         if (resume && preview && clip()) {
           preview.play(clipId!, prefs.mode);
@@ -1910,7 +1986,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     dock.querySelector(`[data-cycle-row="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' });
   }
   for (const control of tabButtons) {
-    control.onclick = () => showTab(control.dataset.animTab as Tab);
+    control.onclick = () => { prefs.detail = true; showTab(control.dataset.animTab as Tab); };
     control.addEventListener('keydown', event => {
       const index = tabButtons.indexOf(control);
       const next = event.key === 'ArrowRight' ? (index + 1) % tabButtons.length : event.key === 'ArrowLeft' ? (index + tabButtons.length - 1) % tabButtons.length : -1;
@@ -2074,7 +2150,8 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       }
       // … or on the cycles, when machines or vehicles already move by themselves (LOGIQUE-1).
       const chosen = selected().length > 0;
-      if (!as && !opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
+      if (!as && !prefs.detail) { prefs.tab = 'steps'; stepsPane.show('choose'); }
+      else if (!as && !opening?.animations?.clips.length) prefs.tab = opening && motionCycles(opening).length ? 'cycle' : 'behaviours';
       // CHOIX-30: opened for the first time with no object chosen: what is offered is for the object to choose.
       else if (!as && !chosen && clipId === undefined) { prefs.tab = 'behaviours'; awaiting = true; }
       shownRoom = undefined;
@@ -2083,13 +2160,15 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       if (!as) (chosen ? leftTab : host.querySelector<HTMLButtonElement>('[data-left-tab="tree"]') ?? leftTab).click();
       // Very narrow window: the library folds so the view keeps some width. Its edge button
       // brings it back; the user's own choice of panels is not rewritten.
-      foldedLibrary = !as && window.innerWidth < 1100 && !shell.hasAttribute('data-hide-left');
+      // By steps on a phone, the list of objects stands over the animations instead (docs/248).
+      foldedLibrary = !as && window.innerWidth < 1100 && !(prefs.tab === 'steps' && window.innerWidth <= ONE_COLUMN) && !shell.hasAttribute('data-hide-left');
       if (foldedLibrary) foldLibrary(true);
       sync();
       applyLayout();
       applyView();
       fitTimeline();
       if (as) return tell(clip() || as.subject === undefined ? '' : 'Créez un mouvement (+), ou partez d’un geste tout fait, à gauche.');
+      if (prefs.tab === 'steps') return tell('');
       tell(clip() ? '' : foldedLibrary ? 'Mode « Animer » : la bibliothèque est repliée (bouton du bord gauche). Créez une animation (+) ou choisissez un comportement.'
         : chosen ? 'Mode « Animer » : choisissez un comportement pour cet objet, ou créez une animation à gauche (+).'
           : 'Mode « Animer » : choisissez l’objet à animer, à gauche ou dans la vue. « Comportements » montre ce qu’il peut faire. R-01, une caméra : onglet « Animations ».');
@@ -2135,6 +2214,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     viewBar.hidden = true;
     viewPlace.set('centre');
     delete shell.dataset.animate;
+    delete shell.dataset.animSimple;
     delete dock.dataset.animVisit;
     if (visit) visitShare = prefs.share;
     visit = undefined;

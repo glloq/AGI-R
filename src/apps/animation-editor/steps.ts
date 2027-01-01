@@ -64,7 +64,7 @@ export function setSound(clip: AnimationClip, time: number, sound: { readonly cu
   return { ...clip, tracks: tracks.map(track => (track === own && track.type === 'events' ? { ...track, events: [...track.events, event].sort((a, b) => a.t - b.t) } : track)) };
 }
 /** « Son » of a step: silence, the sounds of the level, the voice of a character that has one. */
-function soundPick(value: string, voiced: boolean, change: (value: string) => void) {
+export function soundPick(value: string, voiced: boolean, change: (value: string) => void) {
   const pick = el('select', { title: 'Le son joué à cette étape' }, new Option('Sans son', ''), el('optgroup', { label: 'Sons' }, ...animationCues.map(cue => new Option(cueLabels[cue], `s:${cue}`))), ...(voiced ? [el('optgroup', { label: 'Sa voix' }, ...zPetVoices.map(([id, label]) => new Option(label, `v:${id}`)))] : []));
   pick.value = value;
   pick.dataset.animStepSound = '';

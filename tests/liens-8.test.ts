@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clipCues, withClipCue } from '../src/content/animation/clip-cue';
+import { clipCues, clipStart, withClipCue, withClipStart } from '../src/content/animation/clip-cue';
 import { newClip } from '../src/content/animation/edit';
 import { floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
 import { createPiece } from '../src/content/pieces';
@@ -40,5 +40,20 @@ describe('LIENS-8 : une animation lancée par un objet', () => {
     expect(made.reaction).toMatchObject({ when: [{ on: 'activated', entity: button.id }], do: [{ do: 'play', clip: clip.id }] });
     expect(made.room.animations!.clips[0]!.autoplay).toBe(false);
     expect(withClipCue(room, clip.id, 'absent')).toBeUndefined();
+  });
+  it('dit ce qui la lance, et en change sans laisser l’ancienne réaction (docs/248)', () => {
+    const plain = base();
+    const button = createPiece(plain, 'kit:wall-button', 0, 0);
+    const clip = { ...newClip({ clips: [] } as never, 'Salut'), autoplay: true };
+    const room = { ...plain, entities: [...plain.entities, button], animations: { clips: [clip], cameras: [] } } as unknown as Room;
+    expect(clipStart(room, clip.id)).toEqual({ kind: 'level' });
+    const pressed = withClipStart(room, clip.id, { entity: button.id })!;
+    expect(clipStart(pressed, clip.id)).toMatchObject({ kind: 'object', entity: button.id });
+    const none = withClipStart(pressed, clip.id, 'none')!;
+    expect([clipStart(none, clip.id), none.reactions]).toEqual([{ kind: 'none' }, undefined]);
+    // A reaction the author made richer is told, never taken away.
+    const richer = { ...pressed, reactions: [{ ...pressed.reactions![0]!, label: 'Accueil', do: [{ do: 'play', clip: clip.id }, { do: 'wait', seconds: 1 }] }] } as unknown as Room;
+    expect(clipStart(richer, clip.id)).toMatchObject({ kind: 'other', text: 'la réaction « Accueil » la lance' });
+    expect(withClipStart(richer, clip.id, 'level')!.reactions).toEqual(richer.reactions);
   });
 });

@@ -1,4 +1,6 @@
 import { stepAt, stepsOf } from './steps';
+import { stepHead, stepSettings } from './step-inspector';
+import { stepTarget } from './step-edit';
 import { robotBody } from './robot-body';
 import { behaviour as findBehaviour, behaviours } from '../../content/animation/behaviours';
 import { animationAdvice } from '../../content/animation/advice';
@@ -79,11 +81,12 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
   function selectionSection(clip: AnimationClip | undefined) {
     // In « Personnages », R-01 is himself, not the capsule he starts from (docs/238).
     if (bench.robotVisit) return section('Animer R-01', hint('Sa tête, ses bras et ses jambes s’animent sous la vue : « Actions » pour ce qu’il fait, « Gestes de R-01 » pour ses pièces une à une.'));
-    const entities = bench.selected();
+    const own = bench.step && clip ? bench.entity(stepTarget(clip) ?? '') : undefined;
+    const entities = own ? [own] : bench.selected();
     if (!entities.length) return section('Animer la sélection', hint('Sélectionnez un ou plusieurs objets dans la vue : leurs propriétés animables s’affichent ici.'));
     const room = bench.room()!;
     const linked = new Set(room.links.map(link => link.to));
-    const box = section(entities.length === 1 ? `Animer « ${entities[0]!.label} »` : `Animer ${entities.length} objets`);
+    const box = section(own ? 'Sa pose' : entities.length === 1 ? `Animer « ${entities[0]!.label} »` : `Animer ${entities.length} objets`);
     box.dataset.animSelection = '';
     if (!clip) box.append(hint('Ouvrez ou créez une animation (panneau du milieu) pour poser des clés.'));
     // What cannot be animated on this selection is not listed among the rest (ANIMER-1, docs/103):
@@ -94,7 +97,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     // FINITION-9: an articulated character shows its gestures and joints first; its place, colour
     // and visibility wait below, folded until the author opens them.
     const joints = entities.length === 1 ? articulations(entities[0]!, clip) : undefined;
-    const character = entities.length === 1 && !bench.characterVisit && characterOf(entities[0]!) ? entities[0]! : undefined;
+    const character = entities.length === 1 && !own && !bench.characterVisit && characterOf(entities[0]!) ? entities[0]! : undefined;
     if (character) {
       const go = button('Ses mouvements dans Personnages ›', () => bench.openLogic({ at: 'character', entity: character.id }), 'Son caractère, ses humeurs et tous ses mouvements, un par un');
       go.classList.add('link-button');
@@ -166,7 +169,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     box.append(alone ? el('div', { className: 'anim-sub', title: 'Chaque curseur relâché pose une clé à la tête de lecture de la timeline' }, poseTitle(clip)) : el('div', { className: 'anim-sub' }, `Articulations (${joints.length})`));
     if (!clip) box.append(hint('Ouvrez ou créez une animation : chaque curseur relâché pose une clé à la tête de lecture.'));
     const puppet = puppetOf(entity);
-    if (puppet && (!alone || clip)) {
+    if (puppet && !bench.step && (!alone || clip)) {
       const pick = selectInput('clerk.gesture', '', [['', 'Poser un geste tout fait…'], ...Object.entries(puppet.gestures).map(([gesture, { label, seconds }]) => [gesture, `${label} (${tidy(seconds)} s)`] as [string, string])],
         gesture => { if (gesture) void bench.layGesture(entity, gesture); });
       pick.title = clip ? 'Ses clés se posent à la tête de lecture ; elles se changent ensuite une à une' : 'En fait une nouvelle animation, dont les clés se changent une à une';
@@ -715,6 +718,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     render() {
       keepFocus(root, () => {
         root.replaceChildren();
+        root.toggleAttribute('data-anim-by-steps', false);
         if (!bench.room()) {
           root.append(section('Test des animations', hint('Le niveau joue : le panneau du milieu suit l’état des animations et permet de forcer des signaux. « Éditer » rouvre les réglages.')));
           return;
@@ -727,8 +731,15 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
           if (pose) root.append(pose);
           return;
         }
+        if (!clip && bench.step) { root.append(...stepHead(bench, bench.step, undefined)); return; }
         if (!clip) { root.append(selectionSection(clip)); return; }
         // What was just chosen in the timeline comes first, then the selected objects, then the animation.
+        const step = bench.step;
+        if (step) {
+          root.toggleAttribute('data-anim-by-steps', true);
+          root.append(...stepHead(bench, step, clip), ...(step.mode === 'edit' && step.time() !== undefined ? [selectionSection(clip)] : []), ...stepSettings(bench, step, clip));
+          return;
+        }
         const track = bench.track();
         const item = itemSection(clip);
         if (item) root.append(item);

@@ -35,8 +35,9 @@ export default defineConfig({
     // The keys are written for an AZERTY keyboard, whatever the browser's language;
     // tests/e2e/clavier.spec.ts starts without it.
     // « Animer » opens with the 3D view in the inspector; the suite, which drags objects in the view, starts
-    // with it in the centre (the author's other layout); tests/e2e/animer-vue-inspecteur.spec.ts checks the first launch.
-    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-studio-left-tab', value: 'catalog' }, { name: 'agi-r-lab-robot-boot', value: 'off' }, { name: 'agi-r-keyboard', value: 'azerty' }, { name: 'agi-r.animation-editor.v2', value: '{"place":"centre","view":"subject"}' }] }] },
+    // with it in the centre (the author's other layout) and the detailed timeline open; tests/e2e/animer-vue-inspecteur.spec.ts
+    // and tests/e2e/animer-etapes.spec.ts check the first launch, by steps.
+    storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-studio-left-tab', value: 'catalog' }, { name: 'agi-r-lab-robot-boot', value: 'off' }, { name: 'agi-r-keyboard', value: 'azerty' }, { name: 'agi-r.animation-editor.v2', value: '{"place":"centre","view":"subject","detail":true}' }] }] },
     launchOptions: {
       executablePath: process.env.AGI_R_CHROMIUM || undefined,
       args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'],

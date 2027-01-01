@@ -52,6 +52,16 @@ export const hooks = {
     reglagesLab: 'dialog[data-settings]',
     aide: 'dialog[data-help]',
   },
+  /** « Aide » of the open atelier: the visit's window, its card and its buttons (docs/247). */
+  guide: {
+    window: 'dialog[data-lab-guide]',
+    suivant: '[data-guide-next]',
+    precedent: '[data-guide-back]',
+    raccourcis: '[data-guide-keys]',
+    toutLeTuto: '[data-guide-all]',
+    commandes: '[data-guide-robot]',
+    fermer: '[data-guide-close]',
+  },
   /**
    * « Fermer » of a window (`data-close`; the plan 2D has only its corner button), the visible one:
    * scope it to the window (`dialog.locator(hooks.fermer)`). The red cross that the Lab adds to

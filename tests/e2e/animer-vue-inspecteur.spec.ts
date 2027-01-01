@@ -19,6 +19,8 @@ test('Animer : vue 3D dans l’inspecteur, au centre à la demande', async ({ pa
   const place = page.locator('[data-anim-place]');
   const box = async (selector: string) => (await page.locator(selector).first().boundingBox())!;
   await expect(side).toBeVisible();
+  // By steps at the first visit (docs/248): the timeline is behind its button.
+  await page.locator('[data-steps-detail]').click();
   await expect(place).toHaveAttribute('aria-pressed', 'false');
   await expect(page.locator('[data-anim-collapse]')).toBeHidden();
 
