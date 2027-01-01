@@ -45,7 +45,7 @@ import { copyEntities, freelyTurnable, tiltEntity, turnEntity } from '../content
 import { worldBox } from '../content/collision-bodies';
 import { attach, carryChildren, descendants, detach, withAssemblyTree } from '../content/hierarchy';
 import { describeError } from '../content/validation-messages';
-import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayBox, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
+import { arrowAt, GIZMO_SCALE, hitHorizontal, pickHit, rayAxis, rayEntity, RING_RADIUS, ringAt, scaleBoxes, scaleFactor, snap, type Axis } from '../runtime/editor-pick';
 import { defaultOrbit } from '../runtime/orbit-camera';
 import { isApproachLink } from '../content/approach-door';
 import { placeSource } from './source-place';
@@ -408,7 +408,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       // The floor, ramps and stairs carry the line; invisible volumes and hidden objects do not hide it.
       if (item.structure === 'floor' || item.structure === 'trigger' || isSlope(item) || item.mechanism?.type === 'zone') return false;
       if (off(item.id) || locked.has(item.id) || host.session().edit.cutaway.has(item.id)) return false;
-      const t = rayBox(origin, direction, item.position, item.size);
+      const t = rayEntity(origin, direction, item);
       return t !== undefined && t > 0 && t < distance;
     }),
     // A tube is laid on any shown box but invisible volumes; hidden and cut-away objects let the click through.

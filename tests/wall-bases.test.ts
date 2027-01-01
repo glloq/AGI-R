@@ -2,7 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { checkFloorPlan, floorPlanEntities } from '../src/content/floor-plan';
 import { planElementLabel, planElementOf } from '../src/content/floor-plan-element';
 import { collisionBodies } from '../src/content/collision-bodies';
-import { floorPlanSchema, type FloorPlan } from '../src/content/room';
+import { pickHit } from '../src/runtime/editor-pick';
+import { floorPlanSchema, type Entity, type FloorPlan } from '../src/content/room';
 import { wallBaseRuns, wallPieces, type WallBase } from '../src/content/wall-bases';
 
 const finish = { floor: { material: 'concrete' }, ceiling: { material: 'plaster' }, walls: { material: 'plaster' } };
@@ -66,4 +67,19 @@ describe('bas de mur d’une pièce (question 3191)', () => {
       { from: 0, to: 1, low: 0, high: 1 }, { from: 1, to: 2, low: 0, high: 0.4 }, { from: 1, to: 2, low: 0.6, high: 1 }, { from: 2, to: 4, low: 0, high: 1 }]);
     expect(wallPieces(0, 4, 0, 1, [])).toEqual([{ from: 0, to: 4, low: 0, high: 1 }]);
   });
+});
+
+// greg 2027-01-01: one wall base is one entity, whose box covers the whole room and took every click in it.
+it('lets the clicks inside the room through, and is chosen where it is drawn', () => {
+  const made = plan([{ ...wood, trim: '#222222' }], [], { skirting: 'painted' });
+  const chair = { id: 'chair', position: [2, 0.4, 1.5], size: [0.5, 0.8, 0.5] } as unknown as Entity;
+  // The ceiling and the near wall are cut away in the Lab; the camera looks down into the room.
+  const entities = [...floorPlanEntities(made).filter(entity => entity.structure !== 'ceiling'), chair];
+  const from = [2, 6, 2.5] as const;
+  const at = (x: number, y: number, z: number) => pickHit({ entities }, from, [x - from[0], y - from[1], z - from[2]])?.entity.id;
+  expect(at(2, 0.8, 1.5)).toBe('chair');
+  expect(at(1, 0, 1)).toBe('plan-floor-a');
+  expect(at(2, 0.5, 0.05)).toMatch(/^plan-wallbase-a-1-1$/);
+  expect(at(2, 1.8, 0.05)).toMatch(/^plan-wall/);
+  expect(at(2, 1.8, 0.05)).not.toMatch(/wallbase/);
 });

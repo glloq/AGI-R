@@ -1,3 +1,4 @@
+import { entityBoxes } from '../content/entity-boxes';
 import type { Entity, Room } from '../content/room';
 
 export type Vec3 = readonly [number, number, number];
@@ -25,7 +26,31 @@ export function rayBox(origin: Vec3, direction: Vec3, center: Vec3, size: Vec3) 
 }
 
 /**
- * The entity under a picking ray: the nearest collision box hit. Boxes the camera stands in
+ * Whether an object is drawn as its pieces (`surfacePatches`), not as the whole of its box: the skirting or
+ * the wall base of a room, a duct round it. A frame stays whole, so that a click in an opening chooses it;
+ * so does a model, whose boxes are simpler than its mesh.
+ */
+const inPieces = (entity: Entity) => Boolean(entity.colliders?.length) && !entity.angle && !entity.model && !entity.shape
+  && entity.structure !== 'lintel' && entity.mesh?.lod !== 'drawn';
+
+/**
+ * Distance along a ray to an object as it is drawn, or undefined when missed: to the nearest of its
+ * pieces ahead when it has some (greg 2027-01-01: the box of a wall base covers its whole room).
+ */
+export function rayEntity(origin: Vec3, direction: Vec3, entity: Entity): number | undefined {
+  if (entity.angle) return rayTurnedBox(origin, direction, entity);
+  const whole = rayBox(origin, direction, entity.position, entity.size);
+  if (whole === undefined || !inPieces(entity)) return whole;
+  let best: number | undefined;
+  for (const { position, size } of entityBoxes(entity)) {
+    const distance = rayBox(origin, direction, position, size);
+    if (distance !== undefined && distance > 0 && (best === undefined || distance < best)) best = distance;
+  }
+  return best;
+}
+
+/**
+ * The entity under a picking ray: the nearest object hit, by its box or its pieces. Boxes the camera stands in
  * (the room volume never counts, but a thick wall could) are skipped so the far side stays
  * selectable. Thin markings win over the wall they are painted on.
  */
@@ -33,11 +58,11 @@ export function pickEntity(room: Pick<Room, 'entities'>, origin: Vec3, direction
   return pickHit(room, origin, direction)?.entity;
 }
 
-/** The nearest collision box hit by a ray (the rule of `pickEntity`), with the point where it is hit. */
+/** The nearest object hit by a ray (the rule of `pickEntity`), with the point where it is hit. */
 export function pickHit(room: Pick<Room, 'entities'>, origin: Vec3, direction: Vec3): { entity: Entity; point: [number, number, number] } | undefined {
   let best: { entity: Entity; distance: number; hit: number } | undefined;
   for (const entity of room.entities) {
-    const distance = entity.angle ? rayTurnedBox(origin, direction, entity) : rayBox(origin, direction, entity.position, entity.size);
+    const distance = rayEntity(origin, direction, entity);
     if (distance === undefined || distance <= 0) continue;
     // A marking sits on its host face: prefer it on a near tie.
     const bias = entity.mechanism?.type === 'decal' ? 0.02 : 0;
