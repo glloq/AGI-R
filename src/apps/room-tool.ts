@@ -466,16 +466,19 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
       const id = selected;
       let made: ReturnType<typeof setVolume> | undefined;
       if (id && editWhole(whole => (made = setVolume(whole, id, kind, count))) && made && 'plan' in made) {
-        selected = made.id;
-        storey = made.plan.rooms.find(item => item.id === selected)?.storey ?? storey;
-        const { plan: after } = made;
-        const now = volumeOf(after, made.id);
+        const { plan: after, id: first } = made;
+        const now = volumeOf(after, first);
+        const from = after.rooms.find(item => item.id === first)?.storey ?? storey;
+        // A pile: on its last storey, the one just added and the only one not under another (ETAGES-VUS-1).
+        selected = now.kind === 'pile' ? pileOf(after, first).at(-1)! : first;
+        storey = after.rooms.find(item => item.id === selected)?.storey ?? storey;
         // Its storeys and the rooms they open onto, all in sight.
         const base = after.rooms.find(item => item.id === selected)!;
         const rects = [base, ...sharedOpenings(after, made.id).flatMap(side => after.rooms.filter(item => item.id === side.id))].flatMap(item => roomRects(item));
         const [x0, x1, z0, z1] = [Math.min(...rects.map(item => item.x)), Math.max(...rects.map(item => item.x + item.width)), Math.min(...rects.map(item => item.z)), Math.max(...rects.map(item => item.z + item.depth))];
-        const [y0, y1] = [storeyElevation(after, storey), storeyElevation(after, storey + now.count - 1) + 2.8];
-        host.viewWhole?.([(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2);
+        const [y0, y1] = [storeyElevation(after, from), storeyElevation(after, from + now.count - 1) + 2.8];
+        const at = now.kind === 'tall' ? (y0 + y1) / 2 : storeyElevation(after, storey);
+        host.viewWhole?.([(x0 + x1) / 2, at, (z0 + z1) / 2], Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2);
         const words = { one: 'Pièce sur un seul étage.', tall: `Pièce haute de ${now.count} étages, d’un seul volume.`, pile: `Pièce empilée sur ${now.count} étages.` }[now.kind];
         say(`${words}${stackWords({ ...made, low: [] })}${made.lowered.length ? ` ${made.lowered.map(name => `« ${name} »`).join(' et ')} redescend aussi.` : ''}${closedWords(made.closed)}`, 'info');
       }

@@ -89,3 +89,12 @@ Champs optionnels (pas de nouvelle version du schéma) : `rooms[].elevation` (0,
 ## Où essayer
 
 Complexe : passage au sud de l'accueil. Le grand hall (7,4 m), le balcon de l'étage de ZIA avec son garde-corps, le local posé à 1,5 m avec ses marches (`parties/42-grand-hall.ts`).
+
+## Un étage ajouté se voit tout de suite (ETAGES-VUS-1)
+
+Retour de greg (2027-01-01) : après avoir ajouté des étages, il fallait jouer avec les boutons de la vue pour les voir.
+
+- **Cause** : « Masquer les plafonds », allumé d'office, prenait le sol d'un étage pour un plafond, et « Étages + » laissait la vue au rez-de-chaussée. Il ne restait que des murs autour d'un puits.
+- **Maintenant** : la vue monte à l'étage ajouté. Son sol et ceux du dessous sont toujours montrés (`floorsUpTo`, `src/content/storey-view.ts`) ; ceux du dessus restent cachés, pour voir dans l'étage où l'on travaille.
+- L'étage de travail suit l'outil, la hauteur de la caméra, et tout étage ajouté (escalier, ascenseur, plan 2D).
+- Le bouton des plafonds ne change plus d'état quand on ajoute un étage, et « Étage seul » passe à l'étage ajouté.

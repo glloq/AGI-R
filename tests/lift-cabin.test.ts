@@ -38,9 +38,9 @@ it('pose des portes d’ascenseur, une cabine, un bouton et un voyant à chaque 
   expect(config?.doorTime).toBe(6);
   expect(deck.surface?.material).toBe('carpet');
   // Three walls in two parts (trim up to 1,2 m, metal above), a front round the doorway and its two
-  // leaves (ASC-3: the landing's lift doors, doubled), a mirror, the panel and its buttons, a roof and its light.
+  // leaves (ASC-3: the landing's lift doors, doubled), a sill (ASC-5), a mirror, the panel and its buttons, a roof and its light.
   const cabin = room.entities.filter(entity => entity.parent === deck.id);
-  expect(cabin).toHaveLength(18);
+  expect(cabin).toHaveLength(19);
   expect(cabin.filter(entity => entity.solid)).toHaveLength(11);
   const leaves = cabin.filter(entity => entity.mechanism?.type === 'door');
   expect(leaves).toHaveLength(2);
@@ -100,7 +100,7 @@ it('ouvre le palier où attend la cabine, ferme avant de partir et emporte ses p
   expect(Math.abs(Math.atan2(Math.sin(world.heading - facing()), Math.cos(world.heading - facing())))).toBeLessThan(0.05);
   expect(world.liftRide).toBeDefined();
   tick(30 * 13);
-  expect(surface()).toBeCloseTo(storeyElevation(plan, 2) + 0.06, 2);
+  expect(surface()).toBeCloseTo(storeyElevation(plan, 2), 2);
   expect(world.player[1]).toBeCloseTo(surface(), 2);
   expect(world.position(wall)[1] - wallStart).toBeCloseTo(storeyElevation(plan, 2), 2);
   expect(top!.every(id => world.active(id))).toBe(true);
@@ -172,7 +172,45 @@ it('une gaine qui part d’un étage plus haut que le plan monte jusqu’à l’
   expect(world.liftPanel?.floors).toHaveLength(2);
   expect(world.apply({ type: 'call-lift', entity: deck.id, stop: 1 })).toBe(true);
   tick(30 * 14);
-  expect(world.player[1]).toBeCloseTo(top + 0.06, 1);
+  expect(world.player[1]).toBeCloseTo(top, 2);
   const door = config!.landings![1]!.find(id => id.startsWith('plan-door-'))!;
   expect(world.active(door)).toBe(true);
+});
+
+// ASC-5 (greg 2027-01-01) : « un trou entre l'entrée et la cage d'ascenseur et le sol n'est pas au même niveau ».
+it('le sol de la cabine est celui de chaque étage, un seuil ferme l’entrée, même au-dessus d’une pièce', () => {
+  const added = addStoreyOnTop(floorPlanSchema.parse(complexePlan()));
+  if ('reason' in added) throw new Error(added.reason);
+  const need = coreNeeds('lift', 'robot');
+  // East of ZIA's storey: over the red room of the ground floor.
+  const made = addCore(added.plan, { kind: 'lift', climber: 'robot', from: 1, to: 2, rect: { x: 9, z: 0.5, width: need.length, depth: need.across }, link: 'passage' } as never);
+  if ('reason' in made) throw new Error(made.reason);
+  const { plan } = made;
+  const room = floorPlanRoom(plan, 'ascenseur-seuil', 'Test');
+  const world = new World(room);
+  const deck = world.room.entities.find(entity => entity.mechanism?.type === 'elevator')!;
+  const surface = () => world.position(deck)[1] + deck.size[1] / 2;
+  expect(surface()).toBeCloseTo(storeyElevation(plan, 1), 4);
+  // What is at floor level across each doorway, from the landing to the cabin: no gap over 1 cm.
+  const gap = (floor: number) => {
+    const z = 0.5 + need.across / 2;
+    const spans = world.room.entities.filter(entity => !['ceiling', 'wall'].includes(entity.structure ?? '') && !entity.model && Math.abs(world.position(entity)[1] + entity.size[1] / 2 - floor) < 0.002 && Math.abs(world.position(entity)[2] - z) < entity.size[2] / 2)
+      .map(entity => [world.position(entity)[0] - entity.size[0] / 2, world.position(entity)[0] + entity.size[0] / 2] as const).sort((a, b) => a[0] - b[0]);
+    let at = 8.9, most = 0;
+    for (const [from, to] of spans) { if (to <= at || from > 9.5) continue; most = Math.max(most, from - at); at = to; }
+    expect(at).toBeGreaterThan(9.5);
+    return most;
+  };
+  expect(gap(storeyElevation(plan, 1))).toBeLessThan(0.01);
+  const tick = (count: number) => { for (let i = 0; i < count; i++) world.drive(0, 0, 1 / 30); };
+  world.player.splice(0, 3, deck.position[0], surface(), deck.position[2]);
+  tick(5);
+  expect(world.apply({ type: 'call-lift', entity: deck.id, stop: 1 })).toBe(true);
+  tick(30 * 13);
+  expect(surface()).toBeCloseTo(storeyElevation(plan, 2), 4);
+  expect(gap(storeyElevation(plan, 2))).toBeLessThan(0.01);
+  // And back down into its pit.
+  expect(world.apply({ type: 'call-lift', entity: deck.id, stop: 0 })).toBe(true);
+  tick(30 * 13);
+  expect(surface()).toBeCloseTo(storeyElevation(plan, 1), 4);
 });

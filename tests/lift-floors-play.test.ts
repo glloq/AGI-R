@@ -21,7 +21,7 @@ it('monte au 2e étage par le panneau, puis revient au 1er par son bouton de pal
   expect(panel.floors.map(floor => floor.label)).toEqual(['Rez-de-chaussée', 'Étage 1', 'Étage 2']);
   expect(world.apply({ type: 'call-lift', entity: deck.id, stop: 2 })).toBe(true);
   tick(30 * 30);
-  expect(top()).toBeCloseTo(storeyElevation(made.plan, 2) + 0.06, 2);
+  expect(top()).toBeCloseTo(storeyElevation(made.plan, 2), 2);
   expect(world.player[1]).toBeCloseTo(top(), 2);
   expect(world.liftPanel!.floors[2]!.here).toBe(true);
   // Off the cabin, called back from the first floor's landing.
@@ -30,5 +30,5 @@ it('monte au 2e étage par le panneau, puis revient au 1er par son bouton de pal
   expect(world.liftPanel).toBeUndefined();
   expect(world.apply({ type: 'interact', entity: button.id })).toBe(true);
   tick(30 * 30);
-  expect(top()).toBeCloseTo(button.position[1] - 0.45 + 0.06, 2);
+  expect(top()).toBeCloseTo(button.position[1] - 0.45, 2);
 });
