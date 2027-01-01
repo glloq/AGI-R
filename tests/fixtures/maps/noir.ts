@@ -1,7 +1,7 @@
-import { ROOM_THEMES, type RoomTheme } from '../floor-plan-data';
-import type { Entity, FloorPlanInput, Room, RouteData } from '../room';
-import type { TubePoint } from '../route-schema';
-import { board, content, cue, demoRoom, say, turnOn } from '../demos/demo-kit';
+import { ROOM_THEMES, type RoomTheme } from '../../../src/content/floor-plan-data';
+import type { Entity, FloorPlanInput, Room, RouteData } from '../../../src/content/room';
+import type { TubePoint } from '../../../src/content/route-schema';
+import { board, content, cue, demoRoom, say, turnOn } from '../../../src/content/demos/demo-kit';
 
 const HEIGHT = 2.6;
 const WALL = 0.15;

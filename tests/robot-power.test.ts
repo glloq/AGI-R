@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { CAPSULE_BATTERY } from '../src/content/capsule';
 import { complexeRoom } from '../src/content/maps/complexe';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import { createClosedRoom } from '../src/content/room-builder';
 import { World } from '../src/runtime/world';
 import { POWER_LEVELS, powerLevel, type BatteryConfig } from '../src/runtime/robot-body';

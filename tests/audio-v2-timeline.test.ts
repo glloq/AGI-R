@@ -5,7 +5,7 @@ import { resetAudioContext } from '../src/audio/context';
 import { AUDIO_PROFILES } from '../src/content/audio-profiles';
 import { soundBankIssues } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
 import { alignClipStart, clipsOverlap, compactPart, partsFrom, partsSeconds, repeatToFit, soundSeconds } from '../src/apps/sound-editor/timeline-composer';
 import { fakeAudioContext } from './fake-audio';

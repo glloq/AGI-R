@@ -4,7 +4,7 @@ import { SoundPlayer } from '../src/audio/sound-player';
 import { resetAudioContext } from '../src/audio/context';
 import { AUDIO_PROFILES } from '../src/content/audio-profiles';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
 import { audioCost } from '../src/content/resources/audio-cost';
 import { defaultControls, INDUSTRIAL_FAMILIES, INDUSTRIAL_FAMILY_IDS, industrialPhases } from '../src/apps/sound-editor/industrial';

@@ -4,7 +4,7 @@ import { CAPSULE_BATTERY } from '../src/content/capsule';
 import { complexeRoom } from '../src/content/maps/complexe';
 import { niveau1Room } from '../src/content/maps/niveau-1';
 import { niveau2Room } from '../src/content/maps/niveau-2';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import type { RobotModeId } from '../src/content/robot-modes';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { BatteryConfig } from '../src/runtime/robot-body';

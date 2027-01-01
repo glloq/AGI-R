@@ -111,7 +111,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
 
 test('Personnages : deux ateliers demandés coup sur coup, le dernier s’ouvre seul ; le test rend l’écran au jeu', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=noir&edit=1');
+  await page.goto('./?page=studio&scene=vide&edit=1');
   await expect(page.locator(hooks.tester)).toBeVisible({ timeout: 40_000 });
   await page.evaluate(([first, last]) => {
     document.querySelector<HTMLElement>(first!)!.click();
@@ -368,6 +368,19 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await expect(steps.locator('[data-anim-step]').last()).toContainText('3 s');
   await sheet.locator('[data-character-move-remove]').click();
   await expect(victory).not.toContainText('modifié');
+  // docs/245: the side it is played on, kept from one play to the next; nothing to choose where it does not show.
+  const side = sheet.locator('[data-character-move-side]');
+  await reach(page, '[data-character-built="yes"]');
+  await list.locator('[data-character-built="yes"]').click();
+  await expect(side).toHaveCount(0);
+  await reach(page, '[data-character-built="look-player"]');
+  await list.locator('[data-character-built="look-player"]').click();
+  await expect(side).toHaveValue('random');
+  for (const [value, turned] of [['mirror', /^-\d\d/], ['same', /^\d\d/]] as const) {
+    await side.selectOption(value);
+    await expect(page.locator('canvas[data-edit-robot-pose]')).toHaveAttribute('data-edit-robot-pose', turned);
+    await expect(side).toHaveValue(value);
+  }
   // A ready-made gesture, added, then played in place of a reaction.
   await reach(page, '[data-character-template="coucou"]');
   await list.locator('[data-character-template="coucou"]').click();
@@ -595,4 +608,43 @@ test('Personnages : cliquer son corps ouvre ses curseurs, le dupliquer garde ses
     await page.locator('[data-character-behaviour="@fight"]').click();
     await expect(page.locator('[data-slime-laser="stun"]:visible')).toHaveCount(1);
   }
+});
+
+test('Ennemis : Construire n’a plus les onglets de Personnages, et les dégâts d’un slime au contact se règlent à côté de ceux de son tir', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="boss"]').click({ timeout: 60_000 });
+  const tabs = page.locator('.char-tabs'), fight = page.locator('[data-character-fight]');
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  // The boss hunts in its last phase only.
+  await expect(fight).toContainText('Seulement quand il est chasseur : « Phase 3 »');
+  await expect(fight.locator('[data-slime="grab"]')).toBeVisible();
+  await expect(fight.locator('[data-slime="damage"]')).toBeVisible();
+  // From a mood, straight to what holds in all.
+  await page.locator('[data-character-moves] [data-character-mode]', { hasText: 'Phase 3' }).click();
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  await page.locator('[data-character-fight-common]').click();
+  await expect(fight.locator('[data-slime="grab"]')).toBeVisible();
+  // Construire: no tab of Personnages over its sheet, and a way back to the fight.
+  await page.locator('[data-character-behaviour="@moments"]').click();
+  await page.locator('[data-character-build]').click();
+  await expect(page.locator('[data-slime-settings]:visible')).toHaveCount(1);
+  await expect(tabs).toBeHidden();
+  const open = page.locator('[data-open-fight="boss"]');
+  await open.click();
+  await expect(fight).toBeVisible();
+  await expect(page.locator('[data-character-behaviour="@fight"]')).toHaveAttribute('aria-pressed', 'true');
+});
+
+test('Ennemis : un slime curieux dit pourquoi il ne blesse pas au contact, et devient chasseur d’un clic', async ({ page }) => {
+  await page.goto('/?page=studio&scene=vide&edit=1&atelier=personnages');
+  await page.locator('[data-character-add]').click({ timeout: 60_000 });
+  await page.locator('[data-character-cast="slime"]').click();
+  await page.locator('[data-character-behaviour="@fight"]').click();
+  const fight = page.locator('[data-character-fight]');
+  await expect(fight).toContainText('sans le blesser');
+  await expect(fight.locator('[data-slime="grab"]')).toHaveCount(0);
+  await fight.locator('[data-slime-hunt]').click();
+  const grab = fight.locator('[data-slime="grab"]');
+  await grab.fill('12');
+  await expect(grab.locator('xpath=../output')).toHaveText('12 %');
 });

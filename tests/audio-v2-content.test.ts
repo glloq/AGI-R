@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest';
 import { audioCost } from '../src/content/resources/audio-cost';
 import { soundsForPlay } from '../src/content/sound-export';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { roomSchema } from '../src/content/room-migrations';
 
 it('A1 : le coût audio compte les bruits de fond et leurs réglages', () => {

@@ -17,7 +17,7 @@ import { exportLibrary } from '../../content/animation/edit';
 import { importAnimationFile } from './library-import';
 import { icon } from '../icons';
 import { iconButton, numberInput, selectInput, textField, tidy } from './fields';
-import { moodGesture, standingOnly } from '../../content/robot-moods';
+import { moodGesture, moodSide, standingOnly } from '../../content/robot-moods';
 import { standingPose, standingSeconds } from '../../runtime/standing-moods';
 import type { Workbench } from './workbench';
 
@@ -964,12 +964,13 @@ export function mountGestures(bench: Workbench): GesturePanel {
       const standing = bench.session().world.body.mode === 'humanoid';
       // Its author's version, when it has one: what the game plays then.
       const id = moodGesture(bench.room()?.settings, mood, standing), own = gestures().find(item => item.id === id);
-      if (own) return play(own, 'rest');
+      // The side its author chose, or one drawn each time (docs/245).
+      const set = moodSide(bench.room()?.settings, mood, standing), side = set === 'same' || (set === 'random' && Math.random() < 0.5) ? 1 : -1;
+      if (own) return play(side < 0 ? mirrorGesture(own) : own, 'rest');
       const length = MOOD_DURATIONS[mood] && ((standing && standingSeconds(mood)) || MOOD_DURATIONS[mood]);
       if (!length) return;
       // The game's own pose of the mood, by time only, at the view's rate; then rest.
       const start = performance.now();
-      const side = Math.random() < 0.5 ? -1 : 1;
       playing = setInterval(() => {
         const seconds = (performance.now() - start) / 1000;
         if (seconds >= length) {

@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 
 // CLAVIER-1 (greg, 2026-12-27): the letters of the player's keyboard, chosen in the gear.
 test('le clavier se choisit dans l’engrenage et change les lettres, pas les commandes', async ({ page }) => {
-  await page.goto('studio/?page=jouer&scene=noir');
+  await page.goto('studio/?page=jouer&scene=vide');
   const canvas = page.locator('.stage > canvas').first();
   await expect(page.locator('[data-game-settings-button]')).toBeVisible({ timeout: 60_000 });
   await page.locator('[data-game-settings-button]').click();

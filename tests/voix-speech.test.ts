@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { aiCastIds } from '../src/content/ai-cast';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { transcribe } from '../src/content/voix/transcribe';
 import { DEFAULT_VOICE_BASE, MAX_SPOKEN_PHONEMES, voiceOf } from '../src/content/voix/voices';
 import { PHONEMES_FR } from '../src/content/voix/phonemes-fr';

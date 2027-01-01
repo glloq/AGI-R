@@ -599,8 +599,8 @@ export async function openTestRoom(page: Page, room: { readonly title: string } 
   }, { timeout: 30_000, intervals: [50] }).toBe(true);
   const placed = () => page.evaluate(() => /,/.test(document.querySelector('canvas[data-robot-model]')?.getAttribute('data-robot-position') ?? ''));
   if (!/[?&]page=(studio|sandbox)/.test(page.url())) {
-    // The lighter example map first (the default one is the larger Complexe): the room to test replaces it.
-    await page.goto(`./?page=${start}&scene=noir`);
+    // The empty room the Lab opens on first: the room to test replaces it.
+    await page.goto(`./?page=${start}&scene=vide`);
     await until(placed);
   }
   const dialog = await openFiles(page, 'Charger');

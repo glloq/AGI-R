@@ -21,8 +21,6 @@ AGI-R (à lire « agir ») est un jeu d'énigmes en 3D dans le navigateur, livr�
 | Complexe | Les dernières nouveautés du moteur | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=complexe) · [Lab](https://glloq.github.io/AGI-R/Lab/complexe) |
 | Usine | Une ligne de production complète | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=usine) · [Lab](https://glloq.github.io/AGI-R/Lab/usine) |
 | Atelier des cubes | Deux lignes courtes à copier | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=cubes) · [Lab](https://glloq.github.io/AGI-R/Lab/cubes) |
-| Noir | Un sous-sol sans aucune lampe | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=noir) · [Lab](https://glloq.github.io/AGI-R/Lab/noir) |
-| Acoustic Lab | Le banc du moteur sonore | [Jouer](https://glloq.github.io/AGI-R/studio/?page=jouer&scene=acoustic-lab) · [Lab](https://glloq.github.io/AGI-R/Lab/acoustic-lab) |
 | Campagne R‑01 | Sept salles enchaînées, avec sauvegarde | [Jouer](https://glloq.github.io/AGI-R/studio/#/play) |
 
 Les niveaux 1 à 3 s'ouvrent aussi dans le Lab : [niveau 1](https://glloq.github.io/AGI-R/Lab/niveau-1), [niveau 2](https://glloq.github.io/AGI-R/Lab/niveau-2), [niveau 3](https://glloq.github.io/AGI-R/Lab/niveau-3).

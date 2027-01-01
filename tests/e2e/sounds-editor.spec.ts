@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
 /** The belts of Complexe's ground floor, sources since SONS-CACHES (they rub while they run). */
@@ -13,7 +14,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
       return close.call(this);
     };
   });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await openTestRoom(page, fixtureRoom('salles/noir'), { atelier: 'sons' });
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   expect((await page.locator('.studio-top').boundingBox())!.height).toBeLessThan(60);
@@ -45,7 +46,7 @@ test('Sons : le plan sélectionne une source et la préécoute se ferme avec l�
 
 test('Sons : l’éditeur règle la décroissance, le passe-bande, six couches et la variation (SO-V5)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const library = page.locator('[data-panel="left"] .sound-left');

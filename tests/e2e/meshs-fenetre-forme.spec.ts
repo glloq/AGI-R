@@ -6,7 +6,7 @@ import { showMeshControl } from './helpers';
 
 test('Meshs › forme : posée au clic, réglée en direct dans sa fenêtre, Valider / Annuler', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 20_000 });
   const status = page.locator('[data-mesh-status]');
   const shape = page.locator('[data-mesh-shape-window]');
@@ -47,7 +47,7 @@ test('Meshs › forme : posée au clic, réglée en direct dans sa fenêtre, Val
 
 test('Meshs › meuble réglable : le style par son nom, le fond par une case (INSPECTEUR-12)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 20_000 });
   const status = page.locator('[data-mesh-status]');
   const shape = page.locator('[data-mesh-shape-window]');

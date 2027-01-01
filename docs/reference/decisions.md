@@ -26,7 +26,7 @@
 | IA « Chef », « Maintenance » et chats | cinq IA nommées par leur couleur |
 | Onglets Réactions et Câblage, fiche dans l'inspecteur | phrases au centre d'Orchestrer ([docs/174](../174-orchestrer-clair.md)) |
 | Outil Énigmes | Actionneurs, plus les énigmes prêtes d'Orchestrer |
-| Scènes d'exemple des débuts | Complexe, Usine, Atelier des cubes, Noir et les niveaux publiés |
+| Scènes d'exemple des débuts | Complexe, Usine, Atelier des cubes et les niveaux publiés |
 | Halo autour des lampes de pièce, soleil par défaut | lampes calculées aux sommets ([docs/170](../170-lumieres-par-piece.md)) |
 
 ## Écarté, avec la raison

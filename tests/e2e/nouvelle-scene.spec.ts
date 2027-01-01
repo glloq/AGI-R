@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { hooks } from './ui';
 
 test('« Nouveau niveau » : un style choisi montre son plan, se crée, puis ses pièces se modifient dans la vue 3D', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   const dialog = page.locator(hooks.dialog.nouvelleScene);

@@ -12,7 +12,7 @@ async function openEditor(page: Page) {
     const link = WebGL2RenderingContext.prototype.linkProgram;
     WebGL2RenderingContext.prototype.linkProgram = function (program) { counted.links++; link.call(this, program); };
   });
-  await page.goto('./studio/?page=studio&scene=noir&edit=1');
+  await page.goto('./studio/?page=studio&scene=vide&edit=1');
   await expect(page.locator('[data-studio]')).toHaveAttribute('data-mode', 'edit', { timeout: 30_000 });
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible({ timeout: 30_000 });
   return errors;
@@ -73,7 +73,7 @@ test('R-01 n’ouvre les yeux qu’une fois les shaders finis, puis sa lampe n�
       if (canvas) seen.atBoot ??= canvas.dataset.shaderWarmup ?? 'none';
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['data-robot-boot'] });
   });
-  await page.goto('./studio/?page=sandbox&scene=noir');
+  await page.goto('./studio/?page=sandbox&scene=camisole');
   const canvas = page.locator('canvas[data-robot-boot]');
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 60_000 });
   expect(await page.evaluate(() => (window as unknown as { atBoot?: string }).atBoot)).toBe('done');

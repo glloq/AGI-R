@@ -39,7 +39,7 @@ export function slimeSection(entity: Entity, update: Update, part: 'all' | 'natu
   };
   const fight = part !== 'nature', nature = part !== 'fight';
   if (nature) section.append(choices('Comportement', 'slimeTemper', slime.temper, (Object.keys(TEMPERS) as Slime['temper'][]).map(temper => [temper, TEMPERS[temper].label, TEMPERS[temper].title, () => write({ temper })])),
-    el('p', { className: 'hint' }, `${TEMPERS[slime.temper].title}. Ce qui se passe alors se règle dans Orchestrer : « voit », « perd de vue », « touche R-01 », « est rentré chez lui ».`));
+    el('p', { className: 'hint' }, `${TEMPERS[slime.temper].title}. ${part === 'nature' ? 'Ce qu’il fait alors se règle dans « Réactions »' : 'Ce qui se passe alors se règle plus bas, ou dans Orchestrer'} : « voit », « perd de vue », « touche R-01 », « est rentré chez lui ».`));
   const slider = (label: string, key: 'sight' | 'speed' | 'damage' | 'grab', value: number, min: number, max: number, step: number, words: (value: number) => string) => {
     const range = el('input', { type: 'range', min: String(min), max: String(max), step: String(step), value: String(value) });
     range.setAttribute('aria-label', label);
@@ -51,12 +51,6 @@ export function slimeSection(entity: Entity, update: Update, part: 'all' | 'natu
   };
   if (part === 'all') slider('Voit jusqu’à', 'sight', slime.sight ?? 6, 1, 15, 0.5, metres);
   if (nature) slider('Vitesse', 'speed', slime.speed ?? 1.15, 0.2, 2.5, 0.05, value => `${metres(value)}/s`);
-  // The battery is R-01's life bar (greg, 2026-12-31).
-  if (fight && slime.temper === 'hunter') {
-    slider('Batterie perdue à chaque contact', 'grab', touchDamage(slime), 0, 50, 1, value => `${value} %`);
-    section.append(el('p', { className: 'hint' }, 'Après un contact, il recule et laisse R-01 une seconde. Batterie vide, la partie est perdue.'));
-  }
-
   // SLIME-3: the jumps it makes by itself.
   if (nature) section.append(el('h3', {}, 'Saut'), choices('Saut', 'slimeJump', slime.jump ?? 'none', [
     ['none', 'Aucun', 'Contourne ce qui lui barre la route, sans sauter', () => write({ jump: undefined })],
@@ -64,6 +58,21 @@ export function slimeSection(entity: Entity, update: Update, part: 'all' | 'natu
     ['high', 'Grand', 'Saute de 85 cm, de temps en temps et par-dessus une caisse', () => write({ jump: 'high' })],
     ['random', 'Au hasard', 'Tantôt un petit saut, tantôt un grand', () => write({ jump: 'random' })],
   ]));
+
+  // The battery is R-01's life bar (greg, 2026-12-31). Only a hunter hurts by touching, in its sheet or in one of its moods.
+  if (fight) {
+    const angry = Object.entries(entity.modeTraits ?? {}).filter(([, traits]) => traits.temper === 'hunter' && !traits.out).map(([name]) => `« ${name} »`);
+    section.append(el('h3', {}, 'Au contact'));
+    if (slime.temper === 'hunter' || angry.length) {
+      slider('Batterie perdue à chaque contact', 'grab', touchDamage(slime), 0, 50, 1, value => `${value} %`);
+      section.append(el('p', { className: 'hint' }, `${slime.temper === 'hunter' ? '' : `Seulement quand il est chasseur : ${angry.join(', ')}. `}Après un contact, il recule et laisse R-01 une seconde. Batterie vide, la partie est perdue.`));
+    } else {
+      const hunt = el('button', { type: 'button', className: 'platform-choice', title: TEMPERS.hunter.title }, 'Le rendre chasseur');
+      hunt.dataset.slimeHunt = '';
+      hunt.onclick = () => write({ temper: 'hunter' });
+      section.append(el('p', { className: 'hint' }, 'Curieux, il s’arrête près de R-01 sans le blesser. Chasseur, il le touche et lui prend de la batterie.'), hunt);
+    }
+  }
 
   // SLIME-4: its cannons, and what a hit does.
   if (fight) section.append(el('h3', {}, 'Canons laser'), choices('Canons laser', 'slimeLaser', slime.laser ? 'stun' : 'none', [

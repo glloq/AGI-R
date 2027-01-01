@@ -5,7 +5,7 @@ import { showMeshControl } from './helpers';
 
 test('Meshs › bibliothèque : chercher, Entrée ajoute le premier résultat, récents, kit par sections', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   // Complexe opens in seconds under software rendering (ADR 0149, OP-5): the welcome screen is
   // checked once the level is open, not against that time.
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 20_000 });

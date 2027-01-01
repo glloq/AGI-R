@@ -1,7 +1,10 @@
+import { LAB_START } from '../content/lab-catalog';
+
 /**
  * « Charger » condensed (lot OUTILS-2, greg's note 4): the levels of the Lab as a list of names, one
  * click opens one and closes the window; a click outside the window closes it, and the header's
- * button opens it and closes it again. The scene select stays (the Lab's loading reads it), hidden.
+ * button opens it and closes it again. The scene select stays (the Lab's loading reads it), hidden. The empty room
+ * the Lab opens on is no map to load: it is left out, even while it is open.
  */
 export function mountLoadList(dialog: HTMLDialogElement, select: HTMLSelectElement) {
   const list = document.createElement('div');
@@ -13,7 +16,7 @@ export function mountLoadList(dialog: HTMLDialogElement, select: HTMLSelectEleme
     list.replaceChildren();
     const groups = select.querySelectorAll('optgroup').length ? [...select.querySelectorAll('optgroup')] : [select];
     for (const group of groups) {
-      const options = [...group.querySelectorAll('option')];
+      const options = [...group.querySelectorAll('option')].filter(option => option.value !== LAB_START);
       if (!options.length) continue;
       const section = document.createElement('section');
       if (group instanceof HTMLOptGroupElement) {

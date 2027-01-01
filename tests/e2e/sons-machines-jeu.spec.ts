@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 
 test('Jeu : les convoyeurs de l’Acoustic Lab démarrent en se faisant entendre, leur marche en boucle (audio v2, A5/A7)', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
-  await page.goto('./?page=studio&scene=acoustic-lab');
+  await openTestRoom(page, fixtureRoom('salles/acoustic-lab'));
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   // The belts get going at the start: their « Démarrage » phase plays (count:cue of its base).

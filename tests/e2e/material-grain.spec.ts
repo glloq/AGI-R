@@ -8,7 +8,7 @@ test('Meshs publie une zone granuleuse ; Construire ajuste cette zone sur une co
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   page.on('console', message => { if (/WebGLProgram|Shader Error/.test(message.text())) errors.push(message.text()); });
-  await page.goto('./?page=studio&scene=noir&edit=1');
+  await page.goto('./?page=studio&scene=vide&edit=1');
   await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-welcome]')).toBeVisible({ timeout: 15_000 });
   await showMeshControl(page, page.locator('[data-mesh-primitive="box"]'));

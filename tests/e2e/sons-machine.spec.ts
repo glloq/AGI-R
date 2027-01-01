@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
 test('Sons : un son de machine en trois phases, fait d’un composant industriel, enregistré sur l’objet (audio v2, A5)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=acoustic-lab&atelier=sons');
+  await openTestRoom(page, fixtureRoom('salles/acoustic-lab'), { atelier: 'sons' });
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const right = page.locator('[data-panel="right"] .sound-right');

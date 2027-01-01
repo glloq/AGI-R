@@ -1,4 +1,5 @@
 import { gesturePose } from './robot-gesture';
+import { mirrored } from './robot-mood';
 import type { MoodId, MoodPose } from './robot-mood';
 import type { GestureKey } from '../content/animation/gesture';
 
@@ -90,16 +91,6 @@ export const FIDGETS = { any: ['sigh', 'tap', 'squats', 'legs'], arms: ['stretch
 
 /** How long the mood lasts standing (s); undefined: as in the tank, or held. */
 export const standingSeconds = (id: MoodId) => { const at = standingMoods[id]?.keys.at(-1)!.t; return at || undefined; };
-
-/** The same pose seen in a mirror. */
-function mirrored(pose: MoodPose): MoodPose {
-  const limbs = <T extends Readonly<Record<string, number>>>(of: T) => Object.fromEntries(Object.keys(of).map(id => [id, of[id.startsWith('left') ? id.replace('left', 'right') : id.replace('right', 'left')]! * (id.endsWith('Wrist') ? -1 : 1)])) as unknown as T;
-  return {
-    ...pose, roll: -pose.roll, yaw: -pose.yaw, headRoll: -pose.headRoll, shift: -pose.shift, tracks: [pose.tracks[1], pose.tracks[0]],
-    ...(pose.standing && { standing: { pitch: pose.standing.pitch, roll: -pose.standing.roll } }),
-    ...(pose.arms && { arms: limbs(pose.arms) }), ...(pose.legs && { legs: limbs(pose.legs) }),
-  };
-}
 
 /** `mood` (the tank's) as R-01 does it standing, `seconds` from its start. `side`: which hand, which foot. */
 export function standingPose(mood: MoodPose, id: MoodId, seconds: number, side: number, towards: number | undefined, free: StandingArms): MoodPose {

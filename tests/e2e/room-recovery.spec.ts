@@ -5,7 +5,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { openFiles, switchMode } from './helpers';
 
 async function open(page: Page) {
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
 }
 
@@ -110,6 +110,8 @@ test('Lab : rouvrir le niveau d’origine n’efface pas la carte gardée, le mo
   await change();
   await change();
   await expect(badge).toHaveText('1', { timeout: 5000 });
+  // The badge may come with the first change: the second one is written after the next pause.
+  await page.waitForTimeout(2500);
   // The level opened from its source again, in the editor, untouched: longer than the pause that writes.
   await open(page);
   await gestures(page);

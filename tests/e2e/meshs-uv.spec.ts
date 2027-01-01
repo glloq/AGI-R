@@ -7,7 +7,7 @@ import { hooks } from './ui';
 test('Meshs : déplier un cube, recoller une arête cliquée, glisser un morceau dans « Dépliage »', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.locator(hooks.editer).click();
   await page.locator(hooks.atelier.meshs).click();

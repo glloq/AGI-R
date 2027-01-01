@@ -2328,6 +2328,12 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         go.dataset.openCharacter = entity.id;
         go.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id });
         body.append(go);
+        if (entity.slime || entity.solid) {
+          const combat = el('button', { type: 'button', className: 'link-button', title: 'Ses points faibles, combien de tirs il encaisse, sa barre de vie' }, 'Son combat dans Personnages ›');
+          combat.dataset.openFight = entity.id;
+          combat.onclick = () => actions.openLogic!({ at: 'character', entity: entity.id, part: 'fight' });
+          body.append(el('br'), combat);
+        }
       }
       const exits = clerkExitsSection(entity, room, change => { editRoom(change); void render(true); });
       if (exits) body.append(exits);
