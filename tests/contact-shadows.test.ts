@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { kitColliders } from '../src/content/asset-kit';
 import { createClosedRoom } from '../src/content/room-builder';
 import type { Entity } from '../src/content/room';
-import { contactPatches, patchGeometry, robotCastShadow, standingDecor, staysPut } from '../src/rendering/contact-shadows';
+import { contactPatches, legsShade, patchGeometry, robotCastShadow, standingDecor, staysPut } from '../src/rendering/contact-shadows';
 import { castsShadow, markStanding } from '../src/rendering/casts-shadow';
 import { kitAssetIds } from '../src/content/asset-kit';
 import { kitAssets } from '../src/content/kit-catalog';
@@ -88,10 +88,17 @@ test('l’ombre suit ce qui touche le sol : pieds, base ronde, objet non solide,
   expect(of(turned)[0]!.angle).toBeCloseTo(Math.PI / 6, 9);
 });
 
+test('GRAPHISME-1 : l’ombre sous un meuble à pieds se voit, plus sombre sous une table basse, jamais autant que ses pieds', () => {
+  expect(legsShade(0.4)).toBeCloseTo(0.45, 9);
+  expect(legsShade(0.9)).toBeGreaterThan(0.35);
+  expect(legsShade(2.4)).toBeLessThan(0.27);
+  for (const height of [0.03, 0.4, 0.9, 3]) expect(legsShade(height)).toBeLessThan(0.5);
+});
+
 test('un quart de tour tourne aussi les pieds ; un pied hors de tout appui n’a pas d’ombre', () => {
   // The reel stands on its two flanges, thin along its own X axis.
   const reel = (yaw: 0 | 1) => box('reel', [0, 0.3, 0], yaw ? [0.6, 0.6, 0.36] : [0.36, 0.6, 0.6], { model: 'cable-reel', yaw });
-  const flanges = (entity: Entity) => contactPatches([...shell, entity], other => other === entity).filter(patch => patch.opacity > 0.3);
+  const flanges = (entity: Entity) => contactPatches([...shell, entity], other => other === entity).filter(patch => patch.opacity > 0.46);
   expect(flanges(reel(0))).toHaveLength(2);
   expect(flanges(reel(0)).every(patch => patch.width < patch.depth && Math.abs(patch.x) > 0.1)).toBe(true);
   expect(flanges(reel(1)).every(patch => patch.depth < patch.width && Math.abs(patch.z) > 0.1)).toBe(true);
