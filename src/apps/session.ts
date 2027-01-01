@@ -2824,7 +2824,7 @@ export function startSession(
        * A small picture of the edited view through `camera`, taken between `before` and `after`, in one go: the
        * page itself never shows it (the steps of a movement, docs/238).
        */
-      picture(camera: CameraPose, target: HTMLCanvasElement, before: () => void, after: () => void) {
+      picture(camera: CameraPose & { readonly near?: number }, target: HTMLCanvasElement, before: () => void, after: () => void) {
         const { domElement: canvas } = view.renderer, { clientWidth, clientHeight } = canvas;
         if (unavailable || !drawnFrames || clientWidth < target.width || clientHeight < target.height) return false;
         const shoot = () => {
@@ -2835,7 +2835,7 @@ export function startSession(
         before();
         // A picture never catches R-01 between two of its shapes.
         view.settleRobot(world);
-        view.setInset(camera, { left: 0, top: 0, width: target.width, height: target.height });
+        view.setInset(camera, { left: 0, top: 0, width: target.width, height: target.height, near: camera.near });
         try {
           shoot();
           target.getContext('2d')?.drawImage(canvas, 0, 0, target.width * x, target.height * y, 0, 0, target.width, target.height);

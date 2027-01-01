@@ -1,6 +1,7 @@
 import { behaviour as findBehaviour, reader } from '../../content/animation/behaviours';
 import type { AnimationClip } from '../../content/animation/schema';
 import type { Entity } from '../../content/room';
+import { apply, turnAbout } from '../../runtime/animation/turning';
 import { EDITOR_LIMITS } from '../../runtime/orbit-camera';
 
 /**
@@ -32,6 +33,16 @@ function grow(bounds: { min: Vec3; max: Vec3 }, centre: readonly number[], size:
   }
 }
 
+/** Where a turn about a pivot off its middle takes an object: its corners at each key, and halfway to the next one. */
+function growTurned(bounds: { min: Vec3; max: Vec3 }, { position, size }: Pick<Entity, 'position' | 'size'>, pivot: readonly number[] | undefined, turns: readonly (readonly number[])[]) {
+  const centre = position.map((value, axis) => value + (pivot?.[axis] ?? 0)) as Vec3;
+  const stops = turns.flatMap((turn, index) => (turns[index + 1] ? [turn, turn.map((value, axis) => (value + turns[index + 1]![axis]!) / 2)] : [turn]));
+  for (const turn of stops) {
+    const moved = turnAbout(centre, [0, 0, 0], turn as Vec3, new Float64Array(12));
+    for (let corner = 0; corner < 8; corner++) grow(bounds, apply(moved, position.map((value, axis) => value + (corner >> axis & 1 ? 0.5 : -0.5) * size[axis]!) as Vec3), [0, 0, 0]);
+  }
+}
+
 /** The box holding these objects where they stand; undefined without any. */
 export function boundsOf(entities: readonly Pick<Entity, 'position' | 'size'>[]): Bounds | undefined {
   const bounds = { min: [Infinity, Infinity, Infinity] as Vec3, max: [-Infinity, -Infinity, -Infinity] as Vec3 };
@@ -58,6 +69,7 @@ export function clipBounds(clip: AnimationClip, entity: (id: string) => Pick<Ent
       const target = entity(id);
       if (!target) continue;
       grow(bounds, target.position, target.size);
+      if (track.type === 'keys' && track.property === 'transform.rotation' && track.pivot?.some(Boolean)) growTurned(bounds, target, track.pivot, track.keys.flatMap(key => (Array.isArray(key.v) ? [key.v as readonly number[]] : [])));
       if (track.property !== 'motion.offset') continue;
       if (track.type === 'keys') {
         for (const key of track.keys) if (Array.isArray(key.v)) moved(key.v as readonly number[], target);
