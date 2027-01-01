@@ -84,9 +84,13 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     const low = Math.min(storeyElevation(plan, from + 1) - 1.2, storeyElevation(plan, from) + roomCeilingY(plan, below) - 0.02);
     all = cutSlabs(all, shaft ? roomRects(shaft)[0]! : rect, round(top + 0.02), round(low));
     const box = boxed ? cabin(plan, lift, rect, bottom, floors, boxed.flat()) : undefined;
+    // ASC-5 (greg 2027-01-01: « un trou entre l'entrée et la cage, et le sol n'est pas au même niveau »): the
+    // floor of a cabin is the floor of its storeys, so it stands in a pit of the lowest one.
+    const sink = boxed ? LIFT_DECK : 0;
+    if (boxed) all = withPit(all, lift, rect, bottom);
     all.push({
       id: `plan-lift-${lift.id}`, label: numberedName('Ascenseur', lift.id), structure: 'floor', solid: true, ...(boxed ? CARPET : LOOK),
-      position: [lift.x, round(bottom + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
+      position: [lift.x, round(bottom - sink + LIFT_DECK / 2), lift.z], size: [lift.width, LIFT_DECK, lift.depth],
       mechanism: { type: 'elevator', mode: lift.mode ?? 'cycle', travel: round(top - bottom), speed: 0.5, dwell: lift.dwell ?? 3, ...liftStops(plan, lift, rect, bottom),
         ...(calls.length ? { calls: calls.map(call => call?.id ?? '') } : {}),
         ...(boxed ? { landings: boxed.map((list, index) => [...list.map(door => `plan-door-${door.id}`), ...lamps[index]!.map(lamp => lamp.id), ...box!.doors]), doorTime: lift.doorTime ?? DOOR_TIME } : {}) },
@@ -94,6 +98,8 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     for (const call of calls) if (call) all.push(...call.parts);
     if (boxed) {
       all.push(...lamps.flat());
+      // The shaft is open from wall to wall over its lowest floor: a sill at each doorway above it.
+      all.push(...floors.slice(1).flatMap((storey, index) => boxed[index + 1]!.flatMap((door, nth) => landingSill(plan, lift, rect, storey, door, nth))));
       all.push(...box!.entities);
     }
   }
@@ -194,6 +200,41 @@ function landingLamp(plan: FloorPlan, lift: PlanLift, storey: number, door: Land
   } as Entity;
 }
 
+/** Room the cabin's leaves and its own sill take outside its platform (they ride past the landings), and the slit left there. */
+const SILL = { cabin: 0.035, slit: 0.005, color: '#8d989f' } as const;
+const SILL_LOOK = { color: SILL.color, surface: { material: 'brushed-metal', tint: SILL.color } } as const;
+
+/**
+ * The pit of a cabin (lot ASC-5): the floor it leaves from is opened under the platform and its leaves, and
+ * closed again a little lower. Over a room, that room's ceiling goes on under it, in its own finish.
+ */
+function withPit(entities: Entity[], lift: PlanLift, rect: Rect, bottom: number): Entity[] {
+  const out = SILL.cabin + SILL.slit;
+  const hole = { x: rect.x - out, z: rect.z - out, width: rect.width + 2 * out, depth: rect.depth + 2 * out };
+  const under = entities.find(entity => entity.structure === 'ceiling' && Math.abs(entity.position[1] + entity.size[1] / 2 - bottom + 0.01) < 0.005
+    && Math.abs(entity.position[0] - lift.x) < entity.size[0] / 2 && Math.abs(entity.position[2] - lift.z) < entity.size[2] / 2);
+  const [low, high] = [bottom - (under ? 0.16 : 0.15), bottom - LIFT_DECK - 0.01];
+  return [...cutSlabs(entities, hole, round(bottom + 0.02), round(bottom - 0.05), 'f'), {
+    id: `plan-lift-${lift.id}-fosse`, label: `Fosse · ${numberedName('ascenseur', lift.id)}`, structure: under ? 'ceiling' : 'floor', solid: true, castShadow: false,
+    color: under?.color ?? LOOK.color, ...(under?.surface ? { surface: under.surface } : {}),
+    position: [lift.x, round((low + high) / 2), lift.z], size: [round(hole.width), round(high - low), round(hole.depth)],
+  } as Entity];
+}
+
+/** The sill of a landing door (lot ASC-5): from the landing's floor to the cabin, less the way of its leaves. */
+function landingSill(plan: FloorPlan, lift: PlanLift, rect: Rect, storey: number, door: Landing, nth: number): Entity[] {
+  const [nx, nz] = sideOf(roomRects(shaftOf(plan, lift, storey)!)[0]!, door)!;
+  const edge = nx ? (nx < 0 ? rect.x : rect.x + rect.width) : nz < 0 ? rect.z : rect.z + rect.depth;
+  const line = nx ? door.x : door.z;
+  const deep = Math.abs(line - edge) - SILL.cabin - SILL.slit;
+  if (deep < 0.01) return [];
+  const middle = round(line - (nx + nz) * deep / 2);
+  return [{
+    id: `plan-lift-${lift.id}-seuil-${storey}${nth ? `-${nth}` : ''}`, label: `Seuil de l’ascenseur · ${storeyLabel(plan, storey).slice(0, 24)}`, structure: 'pillar', solid: true, ...SILL_LOOK,
+    position: [nx ? middle : door.x, round(floorAt(plan, lift, storey) - 0.05), nx ? door.z : middle], size: nx ? [round(deep), 0.1, door.width] : [door.width, 0.1, round(deep)],
+  } as Entity];
+}
+
 /** The call button of a landing (lot ASC-1): on the wall beside its door, at R-01's height. */
 function wallButton(plan: FloorPlan, lift: PlanLift, storey: number, index: number, door: Landing) {
   const rect = roomRects(shaftOf(plan, lift, storey)!)[0]!;
@@ -247,7 +288,8 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
   const room = Math.min(...floors.map(storey => shaftOf(plan, lift, storey)?.height ?? plan.height));
   const height = round(Math.max(1.2, Math.min(CABIN.height, room - LIFT_DECK - 0.12)));
   const { wall, inset } = CABIN;
-  const floor = bottom + LIFT_DECK;
+  // Its platform's top: the floor of the storey (ASC-5).
+  const floor = bottom;
   const parent = `plan-lift-${lift.id}`;
   const metal = { color: CABIN.color, surface: { material: 'brushed-metal', tint: CABIN.color } };
   const trim = TRIMS[lift.trim ?? 'wood'];
@@ -301,6 +343,8 @@ function cabin(plan: FloorPlan, lift: PlanLift, rect: Rect, bottom: number, floo
     part(`facade-${key}-g`, 'Façade de la cabine', ...box(side, side.from, a, 0, height), metal);
     part(`facade-${key}-d`, 'Façade de la cabine', ...box(side, b, side.to, 0, height), metal);
     part(`facade-${key}-h`, 'Façade de la cabine', ...box(side, a, b, top, height), metal);
+    // Its sill, under its leaves, up to the landing's.
+    part(`seuil-${key}`, 'Seuil de la cabine', ...box(side, a, b, -LIFT_DECK, 0, SILL.cabin, -(wall / 2 + inset + SILL.cabin / 2)), SILL_LOOK, { solid: false });
     // Its leaves: outside the front (between it and the landing), sliding apart behind it.
     const look = DOOR_LOOK_SPECS.elevator.model;
     const yaw = side.across ? (side.n[0] > 0 ? 3 : 1) : side.n[1] > 0 ? 2 : 0;

@@ -125,8 +125,8 @@ describe('ascenseur fermé, à portes', () => {
     until(world, () => Math.abs(place(world)[0] - cabin.position[0]) < 0.45 && Math.abs(place(world)[2] - cabin.position[2]) < 0.45, 40);
     expect(world.apply({ type: 'call-lift', entity: cabin.id, stop: 2 })).toBe(true);
     run(world, 25);
-    expect(world.player[1]).toBeCloseTo(up + 0.06, 1);
-    expect(feet(world)).toBeCloseTo(up + 0.06, 1);
+    expect(world.player[1]).toBeCloseTo(up, 2);
+    expect(feet(world)).toBeCloseTo(up, 2);
     world.player.splice(0, 3, cabin.position[0] - 4, up, cabin.position[2]);
     run(world, 12);
     expect(feet(world)).toBeCloseTo(up, 1);
