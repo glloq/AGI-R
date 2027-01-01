@@ -1,4 +1,5 @@
 import { sliceGap } from '../loading/browser';
+import { fetchModelFile } from '../loading/model-file';
 import { Box3, BufferGeometry, Color, CylinderGeometry, Float32BufferAttribute, Group, InstancedMesh, Matrix4, Mesh, MeshStandardMaterial, Quaternion, Vector3, type Object3D, type Vector3Tuple } from 'three';
 import { HEAD_TICKS } from '../content/hand-traits';
 import { BatteryCells } from './battery-cells';
@@ -413,6 +414,8 @@ export class BetaRobot implements RobotRig {
   /** The trainee's straitjacket over the arms (lot ROBOT-3b), fetched the first time. */
   private vest: RobotJacket | undefined;
   private vestLoading = false;
+  /** Settled once the straitjacket asked for is there (or cannot be): a scene does not start without it. */
+  vestArrival: Promise<void> = Promise.resolve();
   private trainee_ = false;
   /** Where the straitjacket's bytes come from (set by `loadBetaRobot`; tests give the file). */
   vestBytes: (() => Promise<ArrayBuffer | undefined>) | undefined;
@@ -2507,7 +2510,7 @@ export class BetaRobot implements RobotRig {
     this.trainee_ = on;
     if (on && !this.vest && !this.vestLoading && this.vestBytes) {
       this.vestLoading = true;
-      void Promise.all([this.vestBytes(), import('./robot-jacket')])
+      this.vestArrival = Promise.all([this.vestBytes(), import('./robot-jacket')])
         .then(async ([bytes, { RobotJacket }]) => {
           if (!bytes) return;
           const { GLTFLoader } = await import('three/addons/loaders/GLTFLoader.js');
@@ -2617,7 +2620,9 @@ export function mergeParts(geometries: BufferGeometry[]) {
 /** Loads the beta R-01 (its GLB and the glTF loader, both on demand). Undefined if it cannot. */
 export async function loadBetaRobot(url: string): Promise<BetaRobot | undefined> {
   // Fetched once per page: each room's view builds its own robot from the same bytes.
-  file ??= fetch(url).then(response => (response.ok ? response.arrayBuffer() : undefined));
+  file ??= fetchModelFile(url).then(response => response?.arrayBuffer());
+  // A failed download is not kept: the next room asks again.
+  file.catch(() => { file = undefined; });
   const [bytes, { GLTFLoader }] = await Promise.all([file, import('three/addons/loaders/GLTFLoader.js')]);
   if (!bytes) {
     file = undefined;
@@ -2628,7 +2633,7 @@ export async function loadBetaRobot(url: string): Promise<BetaRobot | undefined>
   await sliceGap();
   const robot = new BetaRobot(gltf.scene);
   const vestUrl = url.replace(BETA_ROBOT_FILE, BETA_VEST_FILE);
-  robot.vestBytes = () => fetch(vestUrl).then(response => (response.ok ? response.arrayBuffer() : undefined));
+  robot.vestBytes = () => fetchModelFile(vestUrl).then(response => response?.arrayBuffer());
   return robot;
 }
 let file: Promise<ArrayBuffer | undefined> | undefined;

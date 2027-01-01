@@ -206,8 +206,8 @@ test('affiche la récupération WebGL et reprend après restauration du contexte
   await page.keyboard.up('d');
 });
 
-test('joue avec le R-01 low poly dès la première image, ne télécharge que le modèle du robot bêta et garde les signaux optiques', async ({ page }) => {
-  // RB-BETA: the beta R-01 (one GLB, after the first frame) is the only model a room without
+test('ne télécharge que le modèle de R-01 et garde les signaux optiques', async ({ page }) => {
+  // RB-BETA: the beta R-01 (one GLB, before the first frame) is the only model a room without
   // imported models fetches.
   let requests = 0;
   let robot = 0;

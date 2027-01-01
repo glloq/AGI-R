@@ -46,10 +46,13 @@ async function handle(page: Page, view: Locator, axis: 'x' | 'y' | 'z') {
   return found!;
 }
 
-async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }) {
+async function drag(page: Page, from: { x: number; y: number }, to: { x: number; y: number }, rest = 0) {
   await page.mouse.move(from.x, from.y);
   await page.mouse.down();
-  for (let i = 1; i <= 8; i++) await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+  for (let i = 1; i <= 8; i++) {
+    await page.mouse.move(from.x + (to.x - from.x) * i / 8, from.y + (to.y - from.y) * i / 8);
+    if (i === 4 && rest) await page.waitForTimeout(rest);
+  }
   await page.mouse.up();
 }
 
@@ -97,7 +100,8 @@ test('Meshs : déplacer, tourner, mettre à l’échelle au gizmo — un pas d�
   await expect(viewport(page)).toHaveAttribute('data-mesh-tool', 'move');
   await expect(viewport(page)).toHaveAttribute('data-mesh-gizmo', 'move');
   let point = await handle(page, view, 'x');
-  await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 });
+  // The pointer rests a second on the way (or the PC is slow): still one step to undo.
+  await drag(page, point, { x: point.x + point.dx * 80, y: point.y + point.dy * 80 }, 1000);
   await expect.poll(async () => Number(await field(page, 'position-0').inputValue())).toBeGreaterThan(0.05);
   expect(Number(await field(page, 'position-1').inputValue())).toBeCloseTo(0.2, 5);
   await page.locator('[data-edit-undo]').click();

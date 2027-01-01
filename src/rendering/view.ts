@@ -54,6 +54,8 @@ const WARM_AHEAD_MS = 30_000;
 const HEAD_TOP = 0.5;
 /** Longest wait for the robot's file before the room's shaders, behind a Neural Boot (ms). */
 const ROBOT_ARRIVAL_MS = 1500;
+/** Past this (ms), a robot still on its way is replaced by the low-poly one until it is there. */
+export const STAND_IN_MS = 20_000;
 import { ContactShadows, contactPatches, standingDecor, staysPut } from './contact-shadows';
 import { MovingContacts } from './moving-contacts';
 import type { AnimationBinder } from './animation/binder';
@@ -339,7 +341,7 @@ export class View {
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
   private readonly lowPoly = new LowPolyRobot();
-  /** The robot drawn: the low-poly one at first, the beta model once loaded (robot-beta.ts). */
+  /** The robot drawn: the beta model once loaded (robot-beta.ts); before, the low-poly one, hidden unless that fails. */
   private rig: RobotRig = this.lowPoly;
   /** RIG-18: the flight under the robot, in the units of its model. */
   private readonly stairFlight = { riser: 0, tread: 0, steps: 0 };
@@ -916,9 +918,9 @@ export class View {
     for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
     this.buildLines(world.room.entities);
 
-    // Default robot: procedural low-poly R-01, on screen from the first frame (no download).
+    // The low-poly R-01 is a spare only: hidden unless the real one cannot be had (CHARGEMENT-1).
     this.placeholder.add(this.lowPoly.group);
-    this.loadBetaRobot();
+    this.loadBetaRobot(() => world.straitjacket);
     this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
     // starting past the robot's own head, redrawn only while the lamp is on and the robot moves.
@@ -3825,15 +3827,15 @@ export class View {
   }
 
   /** Diagnostic attribute of the canvas, written only when its value changes (asked every frame). */
-  /** R-01 is in the scene, whichever model it wears. */
-  private robotArrival: Promise<void> = Promise.resolve();
+  /** R-01 is in the scene with what it wears, or its spare if it cannot be had. */
+  robotArrival: Promise<void> = Promise.resolve();
 
   /**
-   * The beta R-01 (greg's Blender model) replaces the low-poly one once its file is in: the GLB
-   * and the glTF loader come after the first frame, outside the game's weight. `agi-r-robot` =
+   * The beta R-01 (greg's Blender model): the GLB and the glTF loader come outside the game's
+   * weight; a level waits for them, and for the straitjacket of a trainee, before its first image. `agi-r-robot` =
    * `lowpoly` in the browser storage keeps the old robot (comparison, a PC that struggles).
    */
-  private loadBetaRobot() {
+  private loadBetaRobot(trainee: () => boolean) {
     let skin: string | null = null;
     try { skin = localStorage.getItem('agi-r-robot'); } catch { /* storage refused: the default */ }
     if (skin === 'lowpoly') {
@@ -3841,13 +3843,23 @@ export class View {
       return;
     }
     this.expose('robotSkin', 'loading');
+    this.lowPoly.group.visible = false;
+    const spare = () => {
+      this.lowPoly.group.visible = true;
+      this.changes++;
+    };
+    const late = setTimeout(spare, STAND_IN_MS);
     this.robotArrival = import('./robot-beta')
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
-      .then(robot => {
+      .then(async robot => {
         if (!robot) throw new Error('R-01 bêta introuvable');
         if (this.disposed) {
           robot.dispose();
           return;
+        }
+        if (trainee()) {
+          robot.trainee(true);
+          await robot.vestArrival;
         }
         // Behind a Neural Boot, its programs linked in slices before it is drawn (not in one freeze).
         if (bootPacing() && !this.editable) return this.compileInSlices(robot.group).then(() => robot);
@@ -3873,7 +3885,13 @@ export class View {
         this.changes++;
         this.expose('robotSkin', 'beta');
       })
-      .catch(() => this.expose('robotSkin', 'lowpoly'));
+      .catch(error => {
+        if (this.disposed) return;
+        console.warn('R-01 non téléchargé : modèle de secours', error);
+        spare();
+        this.expose('robotSkin', 'lowpoly');
+      })
+      .finally(() => clearTimeout(late));
   }
 
   private expose(key: string, value: string) {
