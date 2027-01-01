@@ -18,6 +18,7 @@ import type { mountSandboxEditor } from '../sandbox-editor';
 import type { startSession } from '../session';
 import type { LiveRun } from './live-run';
 import type { AnimationPreview } from './preview';
+import type { StepsPanel } from './steps-pane';
 
 export type Editor = ReturnType<typeof mountSandboxEditor>;
 export type Session = ReturnType<typeof startSession>;
@@ -124,6 +125,8 @@ export interface Workbench {
   /** The camera of the open animation, as an object of the view (docs/144). */
   /** « Comportements » is open: the chosen behaviour is set beside its list. */
   readonly listed: boolean;
+  /** « Animer » by steps (docs/248) is shown: what it shows, and the step chosen. */
+  readonly step: StepsPanel | undefined;
   readonly filming: { readonly held: boolean; current(): CameraView | undefined; change(apply: CameraChange, text: string): boolean; pick(): void; readonly locate: Locate };
   /** Places the view on R-01 (the « Robot » view of the preview), as when composing a gesture. */
   viewRobot(): void;

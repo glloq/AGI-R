@@ -866,7 +866,7 @@ for (const [width, height] of [[1024, 600], [1280, 720], [1366, 768], [1920, 108
     const context = await browser.newContext({ viewport: { width, height }, baseURL: testInfo.project.use.baseURL! });
     const page = await context.newPage();
     // The timeline as the main surface: the panel widened under the settings (q. 580).
-    await page.addInitScript(() => localStorage.setItem('agi-r.animation-editor.v2', JSON.stringify({ wide: true, place: 'centre' })));
+    await page.addInitScript(() => localStorage.setItem('agi-r.animation-editor.v2', JSON.stringify({ wide: true, place: 'centre', detail: true })));
     const canvas = await animate(page, 'anim-cellule');
     await page.locator('[data-anim-clip]').selectOption('cycle');
     // A room that has animations opens on the timeline.

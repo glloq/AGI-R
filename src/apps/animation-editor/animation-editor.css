@@ -373,3 +373,59 @@ select.is-forced { border-color: #ff9f43; color: #ff9f43; }
 /* The character at each step, over its number. */
 .anim-steps [data-anim-step] canvas { grid-column: 1 / -1; width: 76px; height: 64px; border-radius: 3px; background: #0c151c; }
 .anim-steps [data-anim-step]:has(canvas) { grid-template-columns: auto auto; justify-content: space-between; align-items: baseline; padding: 3px 5px; }
+/* « Animer » by steps (docs/248): one pane in place of the bars, the timeline behind its button. */
+.anim-dock[data-anim-simple] > .anim-bar { display: none; }
+.anim-dock[data-anim-visit] [data-anim-to-steps], .studio-shell[data-animate="test"] [data-anim-to-steps] { display: none; }
+.anim-dock [data-anim-to-steps] { margin-bottom: 4px; }
+.anim-dock[data-anim-simple] .anim-message:empty::before { content: 'Choisissez un objet, puis une de ses animations.'; }
+.anim-dock[data-anim-simple]:has([data-steps-mode="edit"]) .anim-message:empty::before { content: 'Touchez une étape, changez sa pose dans la vue ou à droite, puis « Voir ».'; }
+.anim-pane[data-anim-pane="steps"]:not([hidden]) { display: grid; gap: 14px; align-content: start; padding: 14px; }
+.anim-dock .anim-pane[data-anim-pane="steps"] :is(button, select, input) { min-height: 34px; font-size: .88rem; }
+.anim-dock .anim-pane[data-anim-pane="steps"] input[type="text"] { height: 34px; font-family: inherit; font-size: 1rem; font-weight: 600; }
+.anim-pane[data-anim-pane="steps"] :is(h3, h4, p) { margin: 0; }
+.anim-pane[data-anim-pane="steps"] h3 { font-size: 1.05rem; }
+.anim-pane[data-anim-pane="steps"] h4 { font-size: .95rem; color: var(--accent); }
+.anim-pane[data-anim-pane="steps"] button.primary { background: #d7a464; border-color: #d7a464; color: #132129; font-weight: 700; }
+.anim-pane[data-anim-pane="steps"] .link-button { justify-self: start; min-height: 0; padding: 4px 0; border: 0; background: none; color: #91dbce; text-decoration: underline; }
+.steps-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.steps-head > :is(h3, input) { flex: 1 1 160px; min-width: 0; }
+.steps-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.steps-foot { border-top: 1px solid var(--line); padding-top: 10px; }
+.steps-say { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: #22333d; font-size: .92rem; }
+.steps-say select { max-width: min(100%, 300px); background: #0e171d; }
+.steps-cards { display: flex; align-items: center; overflow-x: auto; padding: 3px 3px 8px; }
+.steps-cards > button { flex: none; width: 116px; padding: 5px; border-width: 2px; border-radius: 8px; }
+.steps-cards [data-steps-card] { display: grid; gap: 3px; align-content: start; text-align: left; }
+.steps-cards strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.steps-cards small, .steps-clip small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: .8rem; }
+.steps-cards [data-steps-card][aria-pressed="true"] { border-color: #d7a464; box-shadow: 0 0 0 1px #d7a464; }
+.steps-cards canvas { width: 100%; height: auto; border-radius: 4px; background: #0c151c; }
+.steps-cards > .steps-add { align-self: stretch; min-height: 96px; margin-left: 12px; border-style: dashed; background: none; }
+.steps-gap { flex: none; width: 46px; text-align: center; color: var(--muted); font-size: .78rem; }
+.steps-gap i { display: block; height: 2px; margin-top: 3px; background: var(--line); }
+.steps-gap.is-on { color: #d7a464; }
+.steps-gap.is-on i { background: #d7a464; }
+.steps-clips { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: 10px; }
+.steps-clip { display: flex; gap: 12px; padding: 10px; border: 1px solid var(--line); border-radius: 8px; background: #1a2832; }
+.steps-clip canvas { flex: none; width: 104px; height: 88px; border-radius: 5px; background: #0c151c; }
+.steps-clip > div { display: grid; gap: 3px; align-content: start; min-width: 0; flex: 1; }
+.steps-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 12px; }
+.steps-two > section { display: grid; gap: 10px; align-content: start; justify-items: start; padding: 12px; border: 1px solid var(--line); border-radius: 8px; }
+.steps-ready { display: flex; flex-wrap: wrap; gap: 6px; }
+/* The settings of the step chosen: its pose is written at once, no key to press. */
+.anim-inspector[data-anim-by-steps] :is(.anim-key, .anim-joints > .anim-sub) { display: none; }
+.steps-number { display: grid; grid-template-columns: minmax(0, 1fr) 34px auto 34px; align-items: center; gap: 6px; margin: 6px 0; font-size: .84rem; }
+.steps-number button { min-height: 32px; padding: 0; font-size: 1rem !important; }
+.steps-number label { display: inline-flex; align-items: center; gap: 3px; }
+.steps-number input { width: 58px; height: 30px; box-sizing: border-box; text-align: center; }
+/* One column: the objects to choose from, then the view that stays in sight, the steps, the step chosen. */
+@media (max-width: 900px) {
+  .studio-shell[data-anim-simple] .studio-body > .studio-center { order: 1; position: sticky; top: 0; z-index: 6; }
+  .studio-shell[data-anim-simple] .studio-body > .anim-dock { order: 2; height: auto; }
+  .studio-shell[data-anim-simple] .studio-body > [data-panel="right"] { order: 3; max-height: none; min-height: 0; }
+  .studio-shell[data-anim-simple]:not([data-anim-simple="choose"]) .studio-body > [data-panel="left"] { display: none; }
+  .studio-shell[data-anim-simple]:not([data-anim-simple="choose"]) :is(.editor-topbar, .editor-camera) { display: none; }
+  .anim-dock[data-anim-simple] .anim-pane { overflow: visible; }
+  .anim-dock .anim-pane[data-anim-pane="steps"] :is(button, select, input):not(.link-button), .steps-number button { min-height: 44px; }
+  .steps-number { grid-template-columns: minmax(0, 1fr) 44px auto 44px; }
+}
