@@ -55,6 +55,7 @@ test('Pièces : un hall monte sur deux étages et une pièce d’étage donne de
 
   // The hall up to a storey that does not exist yet: added, one volume.
   await side.locator('[data-room-item="hall"]').click();
+  await openMeasures(page);
   await side.locator('[data-room-volume-kind="tall"]').click();
   await expect(side.locator('[data-room-storey-pick]')).toHaveCount(2);
   await expect(side.locator('[data-room-size]')).toContainText('monte jusqu’à « Étage 1 »');

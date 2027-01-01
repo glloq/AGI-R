@@ -735,6 +735,11 @@ export async function openMeasures(page: Page) {
   await page.locator('[data-room-measures]').evaluate((box: HTMLDetailsElement) => { box.open = true; });
 }
 
+/** A fold of the « Pièces » tool or of its room's card, by its `data-…` name (PIECES-29). */
+export async function openFold(page: Page, name: string) {
+  await page.locator(`details[${name}]`).evaluate((box: HTMLDetailsElement) => { box.open = true; });
+}
+
 /** The view from above, where every floor shows: from the side, a click on a wall in front of a place is a click on the wall (CONDUITS-22). */
 export async function fromAbove(page: Page) {
   await page.getByRole('button', { name: 'Dessus', exact: true }).click();

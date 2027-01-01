@@ -54,7 +54,7 @@ export interface RouteHost extends FloorLineHost, EquipmentHost, Partial<Pick<Du
   look?(point: Vec3): void;
   /** Whether the storey at that height is shown (« Étage seul »). */
   inSight?(y: number): boolean;
-  viewWhole?(centre: readonly [number, number, number], radius: number): void;
+  viewWhole?(centre: readonly [number, number, number], radius: number, near?: boolean): void;
 }
 
 const assetOf = (profile: RouteProfile): RouteAsset => (profile === 'floor-line' ? 'marking' : profile);
@@ -528,7 +528,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ...(host.hideForTool ? { hide: (ids: readonly string[]) => host.hideForTool!(ids) } : {}),
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
     ...(host.inspectTool ? { inspect } : {}),
-    ...(host.viewWhole ? { viewWhole: (centre: readonly [number, number, number], radius: number) => host.viewWhole!(centre, radius) } : {}),
+    ...(host.viewWhole ? { viewWhole: (centre: readonly [number, number, number], radius: number, near?: boolean) => host.viewWhole!(centre, radius, near) } : {}),
     ...(host.viewHeight ? { viewHeight: (y: number) => host.viewHeight!(y) } : {}),
     pivotHeight: () => host.pivotHeight?.(),
     showFloors: y => host.showFloors?.(y),

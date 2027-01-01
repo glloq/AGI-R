@@ -1,7 +1,7 @@
 // Lot PIECES-24 (greg, 2026-12-28 : « mettre 2 étages avec des ouvertures vers une grande pièce à côté […]
 // ça doit rester simple, facilement éditable ») : depuis la pièce vide, tout dans la vue 3D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, selectEntity, openMeasures } from './helpers';
+import { fixtureRoom, openFold, openTestRoom, selectEntity, openMeasures } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -59,6 +59,7 @@ test('depuis la pièce vide : deux étages d’un coup contre la grande pièce, 
   await marks.locator('[data-room-open-here$=":1"]').click();
   await expect(side.locator('[data-room-open-storey="1"] [data-room-open-kind="passage"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(side.locator('[data-room-open-storey="0"] [data-room-open-kind="none"]')).toHaveAttribute('aria-pressed', 'true');
+  await openFold(page, 'data-room-openings-part');
   await side.locator('[data-room-open-storey="0"] [data-room-open-kind="passage"]').click();
   await expect(marks.locator('[data-room-open-here]')).toHaveCount(0);
   await shot(page, '3-ouvrir');

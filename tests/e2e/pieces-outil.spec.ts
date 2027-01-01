@@ -1,7 +1,7 @@
 // Lot PIECES-1 (note 19 de greg) : les pièces, murs et piliers du plan créés et déplacés dans la vue 3D,
 // depuis l'outil « Pièces » d'Outils › Architecture. Même donnée que le plan 2D.
 import { expect, test, type Locator, type Page } from '@playwright/test';
-import { fixtureRoom, openTestRoom, openTool } from './helpers';
+import { fixtureRoom, openFold, openTestRoom, openTool } from './helpers';
 import { hooks } from './ui';
 
 test.use({ viewport: { width: 1680, height: 960 } });
@@ -111,8 +111,10 @@ test('Pièces : grille du tracé, objets cachés, mur en ligne brisée angle par
   await openTool(left, 'rooms');
   const side = page.locator('[data-room-side], [data-room-inspector]');
   // The plan's grid, chosen here; the objects hidden while drawing, then shown again.
+  await side.locator('[data-room-mode="partition"]').click();
   await side.locator('[data-room-grid]').selectOption('0.5');
   await expect(side.locator('[data-room-message]')).toContainText('50 cm');
+  await openFold(page, 'data-room-display');
   await side.locator('[data-room-layer="objects"]').check();
   await expect(side).not.toHaveAttribute('data-room-hidden', '0');
   await side.locator('[data-room-layer="objects"]').uncheck();
