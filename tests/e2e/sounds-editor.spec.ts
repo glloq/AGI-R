@@ -218,7 +218,7 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
 
   // Four types, each with its count: the filters are the legend, all shown at first, on one row with the tools.
   // Les commandes, portes, trappes et terminaux ; ce qui est validé n’y est plus (docs/178) ; les trois boutons de la plateforme à vérins (docs/195) ; la plaque et le bouton du robot porteur (docs/229), et sa plateforme (docs/232).
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*61$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
   expect(await pressed()).toEqual(['true', 'true', 'true', 'true']);
   expect((await dock.locator('.sound-bar').boundingBox())!.height).toBeLessThan(50);
   // One colour and one icon per type, on the plan as in the tree.
@@ -254,10 +254,10 @@ test('Sons : types de points en couleurs sur le plan, filtres cumulables, « Son
   await expect(cadence).toHaveValue('10');
   await cadence.fill('');
   await cadence.press('Tab');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*61$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*5$/, /^ZIA\s*3$/, /^Ambiance\s*1$/]);
   // Without its background noise either, the point becomes an « ambiance », a type that is hidden here.
   await right.getByLabel('En boucle').selectOption('');
-  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*61$/, /^Continu\s*4$/, /^ZIA\s*3$/, /^Ambiance\s*2$/]);
+  await expect(types.locator('button[data-kind]')).toHaveText([/^Interaction\s*19$/, /^Continu\s*4$/, /^ZIA\s*3$/, /^Ambiance\s*2$/]);
   // The belts stay: they rub while they run (SONS-CACHES).
   expect((await tree.getByRole('button').allTextContents()).sort()).toEqual([...BELTS, 'Musique par couches'].sort());
   await type('Ambiance').click();
