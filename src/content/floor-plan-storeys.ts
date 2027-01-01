@@ -2,6 +2,7 @@ import { capHole, DUCT, DUCT_LOOKS, ductEnds, ductShafts, shaftOuter, type Store
 import { intersection, subtractAll, type Rect } from './plan-rects';
 import { cageEntities, cageShape, isCage } from './floor-plan-cages';
 import { flightSides, sideModes, stairTrims } from './floor-plan-stair-trims';
+import { wallsUnderFlight } from './under-flight';
 import { inRoom, roomCeilingY } from './room-rects';
 import type { Entity, FloorPlan } from './room';
 
@@ -356,6 +357,8 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
     const [mx, mz] = [rect.x + rect.width / 2, rect.z + rect.depth / 2];
     const home = rooms.find(item => mx > item.x && mx < item.x + item.width && mz > item.z && mz < item.z + item.depth);
     const flight = { rect, alongX, sign, bottom: shape.bottom, rise: shape.rise, run: shape.run };
+    // The walls of the plan under an open flight stop at its underside (docs/255).
+    if (stairs.open || stairs.closet) all = wallsUnderFlight(flight, all);
     all.push({
       id: `plan-stairs-${stairs.id}`, label: `Escalier · ${stairs.id}`, structure: 'floor', solid: false, shape: 'stairs', slope: stairs.direction,
       ...(shape.riser ? { riser: shape.riser } : {}), ...(stairs.open || stairs.closet ? { open: true } : {}), ...(stairs.camera === false ? { mesh: { camera: false } } : {}),

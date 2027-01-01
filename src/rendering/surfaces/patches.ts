@@ -68,8 +68,11 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { reado
   };
   const bottom = line(Math.max(0, -low) - half, low, shear.bends?.bottom);
   const top = line(half - Math.max(0, high), high, shear.bends?.top);
-  const box = { surface: entity.surface, size: [entity.size[0], tall, entity.size[2]] as Vec3, position: entity.position };
   const hangs = ductWall(entity);
+  // A wall on a flat foot under a slope (docs/255): its pattern at its true size from its foot, as on the walls beside it.
+  const stands = !hangs && low === 0 && high !== 0 && !entity.id?.startsWith('plan-duct-');
+  const centre: Vec3 = stands ? [entity.position[0], entity.position[1] - half + tall / 2, entity.position[2]] : [...entity.position];
+  const box = { surface: entity.surface, size: [entity.size[0], tall, entity.size[2]] as Vec3, position: centre };
   return boxPatches(hangs ? hung(box) : box, [0, 0, 0]).map(patch => {
     const cap = patch.face === (axis ? 'north' : 'west') || patch.face === (axis ? 'south' : 'east');
     const flat = patch.face === 'top' || patch.face === 'bottom';
@@ -94,7 +97,11 @@ function sheared(entity: Pick<Entity, 'surface' | 'size' | 'position'> & { reado
       // A duct's wall: its pattern at its true size under its top edge, as on the flat side it goes on from.
       const above = hangs && !flat && up < 0.5 ? twin(patch.positions, vertex, 1) : vertex;
       const drop = above === vertex ? 0 : 1 - (over - under) / tall;
-      for (const k of [0, 1]) uvs.push(patch.uvs[vertex * 2 + k]! + (patch.uvs[other * 2 + k]! - patch.uvs[vertex * 2 + k]!) * mix + (patch.uvs[above * 2 + k]! - patch.uvs[vertex * 2 + k]!) * drop);
+      if (stands && !flat) {
+        const end = twin(patch.positions, vertex, 1);
+        const [foot, head] = up < 0.5 ? [vertex, end] : [end, vertex];
+        for (const k of [0, 1]) uvs.push(patch.uvs[foot * 2 + k]! + (patch.uvs[head * 2 + k]! - patch.uvs[foot * 2 + k]!) * (point[1]! + half) / tall);
+      } else for (const k of [0, 1]) uvs.push(patch.uvs[vertex * 2 + k]! + (patch.uvs[other * 2 + k]! - patch.uvs[vertex * 2 + k]!) * mix + (patch.uvs[above * 2 + k]! - patch.uvs[vertex * 2 + k]!) * drop);
       if (flat) {
         const run = (cuts[cut]! - cuts[cut - 1]!) * length;
         const heights = patch.face === 'top' ? top : bottom;
