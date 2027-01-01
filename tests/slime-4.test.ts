@@ -54,17 +54,18 @@ describe('Les canons laser du slime (SLIME-4)', () => {
   it('chaque tir reçu prend sa part de batterie, sans perdre la partie avant qu’elle soit vide', () => {
     const level = (it: Entity) => new World({ ...room([], it), battery: { capacity: 200, perMetre: 0, perRadian: 0, lampPerSecond: 0, perAction: 0, idlePerSecond: 0 } });
     const hits = (w: World) => heard(w).filter(event => event === 'hits').length;
-    for (const [it, share] of [[armed('stun'), 0.1], [armed('deadly'), 0.25], [armed('stun', { damage: 40 }), 0.4], [armed('deadly', { damage: 0 }), 0]] as const) {
+    for (const [it, share] of [[armed('stun'), 0.05], [armed('deadly'), 0.05], [armed('stun', { damage: 40 }), 0.4], [armed('deadly', { damage: 0 }), 0]] as const) {
       const w = level(it);
       put(w, 2.5, 5.5);
       for (let i = 0; i < 300 && !hits(w); i++) w.step(0, 0, 1 / 30);
       expect(hits(w)).toBe(1);
       // Both cannons, one hit; the form of R-01 does not count.
       expect(w.body.level).toBeCloseTo(1 - share);
+      expect(w.body.blows).toBeCloseTo(share);
       expect(w.failure).toBeUndefined();
       expect(World.restore(w.room, JSON.parse(JSON.stringify(w.snapshot())))!.body.level).toBeCloseTo(1 - share);
     }
-    const w = level(armed('deadly'));
+    const w = level(armed('stun', { damage: 25 }));
     const left: number[] = [];
     w.body.lamp = true;
     for (let i = 0; i < 1500 && !w.body.empty; i++) {
@@ -135,7 +136,7 @@ describe('Les canons laser du slime (SLIME-4)', () => {
     expect(labels(armed(undefined))).not.toContain('tire au laser');
     expect(cuesOf(armed('stun')).map(cue => usageOf(armed('stun'), cue)).slice(-2)).toEqual(['Quand il vise R-01', 'Quand il tire']);
     expect(cuesOf(armed(undefined))).toHaveLength(4);
-    expect(builtinBehaviours([armed('deadly')], id => id)[0]!.sentences.join()).toContain('perd 25 % de batterie');
+    expect(builtinBehaviours([armed('deadly')], id => id)[0]!.sentences.join()).toContain('perd 5 % de batterie');
     expect(familiesOf({ entities: [armed('stun')] })).toContain('laser');
     expect(familiesOf({ entities: [armed(undefined)] })).not.toContain('laser');
     const w = new World(room([{ id: 'r', label: 'R', when: [{ on: 'slime', entity: 's', event: 'hits' }], do: [{ do: 'lose', text: 'Touché' }] }], armed('stun')));

@@ -191,6 +191,8 @@ export class RobotBody {
   /** Battery units spent per second, smoothed: what the screen shows. Never read by the rules, nor saved. */
   power = 0;
   private spent = 0;
+  /** What the blows took since this body was made, in shares of a full battery: the screen shows each. Never saved. */
+  blows = 0;
 
   /** `scale`: R-01's size in the level (robot.ts); `head` stays in metres of the normal size. */
   constructor(readonly battery: BatteryConfig | undefined, private readonly scale = 1) {
@@ -224,6 +226,7 @@ export class RobotBody {
   /** A blow takes `share` (0 to 1) of a full battery, whatever the posture; false without battery rule. */
   hurt(share: number) {
     if (this.charge === null || share <= 0) return false;
+    this.blows += share;
     this.charge = Math.max(0, this.charge - this.battery!.capacity * share);
     if (this.charge < 1e-6) this.charge = 0;
     return true;
