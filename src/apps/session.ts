@@ -93,7 +93,7 @@ import { DriveFeel, withFeel } from '../runtime/drive-feel';
 import type { Dizziness } from '../runtime/robot-dizzy';
 import { gestureDuration, gesturePose, gestureSounds, gestureSoundsDue, type HeardGesture } from '../runtime/robot-gesture';
 import { idleDelay } from '../content/level-settings';
-import { moodGesture } from '../content/robot-moods';
+import { moodGesture, moodSide } from '../content/robot-moods';
 
 /** The status line while the lamp cools down after a boost too long (HJ-1). */
 const OVERHEAT_NOTICE = ' · Lampe en surchauffe : elle refroidit avant de se rallumer';
@@ -453,6 +453,7 @@ export function startSession(
   const standingArms = () => (world.body.mode !== 'humanoid' || world.stairsUnder() ? undefined
     : world.straitjacket || world.heldObject || world.dragged || !world.can('gripper') ? 'none' : world.arms ? 'out' : 'in');
   mood.own = id => playOf(moodGesture(world.room.settings, id, world.body.mode === 'humanoid'));
+  mood.sideOf = id => moodSide(world.room.settings, id, world.body.mode === 'humanoid');
   const gesture = (id: string) => {
     const play = moods && !firstPerson && playOf(id);
     if (play) mood.perform(play, seconds());

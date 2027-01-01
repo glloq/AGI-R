@@ -21,11 +21,14 @@ Les 38 humeurs de R-01 (oui, victoire, peur, choc, sommeil…) étaient écrites
 - **Toutes**, ou un tank : une version vaut pour toutes ses formes, sauf là où l'humanoïde a la sienne. La fiche le dit.
 - Cinq gestes tout prêts de plus : danse, révérence, hausse les épaules, montre devant lui, coup de pied.
 
+**Le côté** : plusieurs mouvements se jouent à gauche ou à droite (un regard, une tête penchée, la main levée). « Côté », dans la fiche du mouvement, dit lequel : **au hasard** (d'origine), **toujours à l'endroit**, **toujours en miroir**. Le réglage suit « Ses formes » comme le reste, et n'apparaît que si le miroir change quelque chose. ▶ et le jeu le suivent. Un mouvement modifié se joue comme ses étapes, sauf si on choisit « en miroir » ou « au hasard » ; il part du côté qui était réglé. Les étapes se montrent toujours telles qu'elles sont écrites.
+
 Les curseurs « Coque : cabrer » et « Coque : pencher » d'un geste agissent maintenant aussi debout.
 
 ## Données et code
 
 - `settings.robotMoodsStanding` : quel geste du niveau remplace quel mouvement, debout. Facultatif, à côté de `settings.robotMoods`. L'ordre : version de l'humanoïde, version de toutes les formes, mouvement d'origine ([ADR 0317](adr/0317-humeurs-debout-ecrites-en-gestes.md)).
+- `settings.robotMoodSides` et `settings.robotMoodSidesStanding` (facultatifs) : le côté, pour toutes les formes et pour l'humanoïde seul. Lus par `moodSide` (`content/robot-moods.ts`), en jeu comme dans l'aperçu.
 - `runtime/standing-moods.ts` : la table, écrite dans les canaux et les limites des gestes de l'auteur ([202](202-bras-mains-jambes-dans-les-gestes.md)). Chargée seulement si le niveau permet l'humanoïde (`rendering/visuals.ts`).
 - `runtime/robot-mood.ts` : `MoodPose.standing`, l'inclinaison du corps debout.
 
@@ -33,4 +36,5 @@ Les curseurs « Coque : cabrer » et « Coque : pencher » d'un geste agissent m
 
 - Les mains ne se rejoignent pas et ne touchent pas la tête ni les hanches : il en fait le mouvement.
 - Le modèle low poly de secours garde les humeurs du tank.
+- Le côté de quelques mouvements que Personnages ne liste pas (écoute, vertige, effort debout) reste tiré au hasard.
 - Au bord du vide pendant la conduite, le tank bascule ; debout, R-01 ne vacille qu'à l'arrêt.

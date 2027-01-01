@@ -2,8 +2,8 @@ import { gestureChannels, type RobotGesture } from '../../content/animation/gest
 import { copyArm, duplicateGesture, gestureTemplates, gestureUses, retimeGesture, setKeyChannel, updateGesture } from '../../content/animation/gesture-edit';
 import type { MoveGroup } from '../../content/built-moves';
 import type { LogicOpen } from '../../content/level-logic';
-import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, widenGesture, type RobotMove } from './robot-moves';
-import { moodGesture, type StandingMoodId } from '../../content/robot-moods';
+import { gestureDuration, gestureWidth, moodKeys, moodsOf, newGesture, ownMood, playGesture, removeGesture, robotMoves, setMood, setSide, sided, widenGesture, type RobotMove } from './robot-moves';
+import { moodGesture, moodSide, type MoodSide, type StandingMoodId } from '../../content/robot-moods';
 import type { RobotModeId } from '../../content/robot-modes';
 import type { Room } from '../../content/room';
 import type { AnimationEditor } from '../animation-editor';
@@ -30,6 +30,7 @@ const PARTS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenille
 const WHERE: Partial<Record<typeof PARTS[number][0], string>> = {
   legs: 'Les genoux debout et en humanoïde, les pieds en humanoïde seulement.',
 };
+const SIDES: readonly (readonly [MoodSide, string])[] = [['random', 'Au hasard, l’un ou l’autre'], ['same', 'Toujours à l’endroit'], ['mirror', 'Toujours en miroir']];
 const tidy = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
 
 export function robotBody(host: RobotHost) {
@@ -118,6 +119,20 @@ export function robotBody(host: RobotHost) {
     return found;
   }
 
+  /** docs/245: the side it is played on, where the other one shows; ▶ and the game follow it. */
+  function side(room: Room, mood: RobotMove, modified: boolean): HTMLElement[] {
+    const standing = stands(mood), shape = host.shape();
+    // For all its shapes at once, the humanoid counts when the level has it and it has no version of its own.
+    const also = !standing && !shape && room.settings?.robotModes?.allowed.includes('humanoid') && !room.settings.robotMoodsStanding?.[mood.id];
+    if (!sided(room, mood.id, standing) && !(also && sided(room, mood.id, true))) return [];
+    const pick = el('select', {}, ...SIDES.map(([id, label]) => new Option(id === 'same' && modified ? 'Comme vos étapes' : label, id)));
+    pick.value = moodSide(room.settings, mood.id, standing);
+    pick.dataset.characterMoveSide = '';
+    pick.title = 'En miroir, ce qu’il fait à gauche se fait à droite. ▶ et le jeu suivent ce choix ; les étapes se montrent toujours telles qu’elles sont écrites.';
+    pick.onchange = () => { const latest = host.room(); if (latest && host.commit(setSide(latest, mood.id, pick.value as MoodSide, standing))) gestures()?.react(mood.id); };
+    return [el('label', { className: 'char-field' }, 'Côté', pick)];
+  }
+
   /** The movement open: what it is, when it is played, its length and its width. */
   function sheet(room: Room): HTMLElement[] | undefined {
     gestures()?.stand(host.shape());
@@ -150,6 +165,7 @@ export function robotBody(host: RobotHost) {
       if (length) box.append(host.figure('Durée', 'length', [0.2, Math.max(4, length), 0.1], length, value => `${tidy(value)} s`, value => write(item => retimeGesture(item, value))));
       if (wide) box.append(host.figure('Ampleur', 'width', [20, 200, 5], Math.round(wide / base * 100), value => `${value} %`, value => write(item => widenGesture(item, value / 100 * base / (gestureWidth(item) || 1)))));
     }
+    if (mood) box.append(...side(room, mood, Boolean(gesture ?? shared)));
     if (gesture) {
       const copy = button('Dupliquer', () => {
         const latest = host.room(), made = latest && duplicateGesture(gesturesOf(latest), gesture.id);
