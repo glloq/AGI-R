@@ -11,5 +11,6 @@
 - **OPTIM-9** (2026-12-29, docs/236) : un seul parcours de la scène avant chaque rendu au lieu de trois (préparation des lampes 13,7 → 8,9 ms par passage de 2,2 s, Usine) ; aides d'édition absentes de la scène du joueur (41 → 37 programmes à l'ouverture) ; décor fixe sans matrice recalculée. Rendu logiciel, non mesuré sur matériel.
 - **OMBRE-MURS-1** (2026-12-30, docs/141) : ce qu'un mur plein ou une porte pleine fermée cache n'est plus envoyé (`wall-shade.ts`, à la demande, 1,9 ko gz ; +0,3 ko au démarrage). Complexe, accueil tourné vers le guichet : 126 → 62 dessins, vers la salle rouge 183 → 156 ; image identique.
 - **OMBRE-MOBILE-1** (2026-12-30, docs/244) : les ombres au sol de tout ce qui bouge dans un seul maillage, un appel (avant : un par caisse, porte ou ascenseur), seuls les coins déplacés réécrits. Node : 0,05 ms par image si les 23 objets mobiles de Complexe bougent tous. Jeu +0,9 ko.
+- **SEUIL-1** (2027-01-01) : la lueur d'une ouverture est calculée à chaque sommet au lieu du centre de sa cellule de 50 cm (bandes au sol) ; ni sommet, ni appel, ni texture de plus. Rendu logiciel, porte rouge de Complexe ouverte, 12 passages alternés : 2 765 → 2 760 ms par seconde de jeu (dans le bruit). Non mesuré sur matériel.
 - **Pistes restantes** : les passes des projecteurs habillent maillages à os, instanciés et simples d'un seul matériau (3 à 7 changements de programme par image dans leur faisceau) ; ne pas importer `floor-plan-ducts` (+12 ko) ni `floor-plan-storeys` (+4 ko) dans le rendu.
-- **Revu le** : 2026-12-30.
+- **Revu le** : 2027-01-01.
