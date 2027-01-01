@@ -8,6 +8,8 @@ export interface ConveyorState {
   speed: number;
   /** Distance the belt has run, in metres (the view scrolls its texture by it). */
   travel: number;
+  /** The way a belt that goes both ways (`twoWay`) took last, along its axis. */
+  way?: 1 | -1;
 }
 
 export interface ConveyorContext {
@@ -17,6 +19,8 @@ export interface ConveyorContext {
   carry(entity: Entity, dx: number, dz: number): boolean;
   /** Whether R-01 is within `distance` of the belt (round its box). */
   near(entity: Entity, distance: number): boolean;
+  /** Which end of the belt R-01 stands beyond along `axis` (−1 or 1), or 0 while it is over it, even in part. */
+  beyond(entity: Entity, axis: 'x' | 'z'): -1 | 0 | 1;
 }
 
 interface BeltRun {
@@ -90,7 +94,12 @@ export class Conveyors {
       const own = context.input(entity.id, 'speed');
       const asked = own ?? (lead && context.input(lead.entity.id, 'speed'));
       const nominal = typeof asked === 'number' ? Math.max(-3, Math.min(3, asked)) * (own === undefined ? belt.way : 1) : belt.config.speed;
-      const target = run ? nominal * (input('reverse') === true ? -1 : 1) : 0;
+      // Both ways (docs/252): away from the end R-01 stands at; the way it took holds while R-01 rides it.
+      if (belt.config.twoWay && run) {
+        const end = context.beyond(entity, belt.config.axis);
+        if (end) state.way = end === 1 ? -1 : 1;
+      }
+      const target = run ? (state.way ? Math.abs(nominal) * state.way : nominal) * (input('reverse') === true ? -1 : 1) : 0;
       const change = config.acceleration * seconds;
       state.speed = Math.abs(target - state.speed) <= change ? target : state.speed + Math.sign(target - state.speed) * change;
       const distance = state.speed * seconds;

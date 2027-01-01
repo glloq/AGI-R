@@ -3,7 +3,7 @@ import { checkFloorPlan, doorPlacement, leadsNowhere, mayLeadNowhere } from './f
 import { HUMAN_STEP, STAIRS_SLOPE, storeyCount, storeyElevation, storeyLabel, storeyPlan, withStorey } from './floor-plan-storeys';
 import { nextId, roomOfRects } from './floor-plan-ops';
 import { intersection, type Rect } from './plan-rects';
-import { linkRoom, planOutline, removeTopStorey, withLandingDoors, type RoomLink } from './rooms-in-view';
+import { linkRoom, linkWay, planOutline, removeTopStorey, withLandingDoors, type CoreWay, type RoomLink } from './rooms-in-view';
 import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
 
 /**
@@ -15,13 +15,19 @@ import { floorPlanSchema, MAX_STOREY, type FloorPlan } from './room';
  * - `landing`: flights to and fro with a landing between storeys (a switchback stairwell, 2 flights);
  * - `around`: flights round a square core (a spiral stairwell, one turn a storey);
  * - `straight`: one straight flight a storey, side by side to and fro when it climbs several (scissors);
- * - `lift`: one lift from the bottom storey to the top one.
+ * - `lift`: one lift from the bottom storey to the top one;
+ * - `belt`: the flights of `landing` as moving belts, the tank's only (docs/252).
+ * `landing`, `around` and `belt` are set as a lift is (docs/252, greg 2027-01-01: « comme avec un
+ * ascenseur […] une entrée du même côté »): a shaft of their size against the outside of a room, one
+ * way in and out on that wall, in the same place on every storey.
  * `human` gives human steps (17 cm, a 1 m lane, the humanoid alone climbs them) or a lift of
  * 2 m; `robot` the tank's steps (every mode) or a lift of 1,8 m (lot ASC-3, greg: « agrandir l'intérieur
  * de l'ascenseur »: the cabin's leaves slide apart behind its front, twice the doorway). Everything is the plan's own
  * rooms, stairs and lifts, tagged with the core's id (`core`): nothing new to build or walk on.
  */
-export type CoreKind = 'landing' | 'around' | 'straight' | 'lift';
+export type CoreKind = 'landing' | 'around' | 'straight' | 'lift' | 'belt';
+/** The stairwells in their own shaft, entered from the same side on every storey. */
+export const isShaft = (kind: CoreKind): kind is 'landing' | 'around' | 'belt' => kind === 'landing' || kind === 'around' || kind === 'belt';
 export type Climber = 'human' | 'robot';
 export interface CoreSpec {
   readonly kind: CoreKind;
@@ -35,11 +41,13 @@ export interface CoreSpec {
   readonly direction?: Direction;
 }
 
-export const CORE_KINDS: Record<CoreKind, string> = { landing: 'Escalier à paliers', around: 'Escalier autour d’un noyau carré', straight: 'Grand escalier droit', lift: 'Ascenseur' };
+export const CORE_KINDS: Record<CoreKind, string> = { landing: 'Escalier à paliers', around: 'Escalier autour d’un noyau carré', straight: 'Grand escalier droit', lift: 'Ascenseur', belt: 'Cage à tapis roulant' };
 const round = (value: number) => Math.round(value * 1000) / 1000;
 /** Space kept free in front of a stairwell's way in, and from the room's walls. */
 const APPROACH = 1.2;
 const MARGIN = 0.12;
+/** A shaft's front stands right behind the wall of the room it is set against (half that wall's thickness). */
+const FRONT = 0.075;
 const LIFT = { human: 2, robot: 1.8 } as const;
 /** A lift of humans, of a core made now or before lot ASC-3 (1,4 m then). */
 const humanLift = (width: number) => [LIFT.human, 1.4].some(size => Math.abs(width - size) < 0.05);
@@ -52,24 +60,30 @@ export const nextDirection = (direction: Direction, step = 1): Direction => {
 };
 
 /** The stairwell a pair of storeys gets in a core of that footprint: where, and the size it needs. */
-function cageIn(rect: Rect, kind: 'landing' | 'around', climber: Climber, rise: number, towards?: Direction) {
+function cageIn(rect: Rect, kind: 'landing' | 'around' | 'belt', climber: Climber, rise: number, towards?: Direction) {
   const direction: Direction = towards ?? (rect.width >= rect.depth ? '+x' : '+z');
   const alongX = direction[1] === 'x';
   const forward = direction[0] === '+';
-  const steps = kind === 'landing' ? 'switchback' as const : 'spiral' as const;
+  const steps = kind === 'around' ? 'spiral' as const : 'switchback' as const;
   // One U-turn (two flights) or one turn a storey: the way out comes back over the way in, so the
   // stairwell of the storey above starts there.
-  const spec = { x: 0, z: 0, direction, steps, turns: 1, hand: 'left' as const, ...(climber === 'human' ? { climber: 'human' as const } : {}) };
+  const spec = { x: 0, z: 0, direction, steps, turns: 1, hand: 'left' as const, shaft: true as const, ...(kind === 'belt' ? { belt: true as const, twoWay: true as const } : {}), ...(climber === 'human' ? { climber: 'human' as const } : {}) };
   const shape = cageShape(spec, rise);
   const [length, across] = alongX ? [shape.rect.width, shape.rect.depth] : [shape.rect.depth, shape.rect.width];
-  const need = { length: round(length + APPROACH + 2 * MARGIN), across: round(across + 2 * MARGIN) };
-  // Against the far end of the room (the way it climbs), centred across it; the way in faces the room.
+  const need = { length: round(length + FRONT + MARGIN), across: round(across + 2 * MARGIN) };
+  // Its front against the side it is entered by, centred along it.
   const [roomLength, roomAcross] = alongX ? [rect.width, rect.depth] : [rect.depth, rect.width];
   const fits = roomLength >= need.length - 1e-6 && roomAcross >= need.across - 1e-6;
   const target = alongX
-    ? { x: forward ? rect.x + rect.width - MARGIN - length : rect.x + MARGIN, z: rect.z + (rect.depth - across) / 2 }
-    : { x: rect.x + (rect.width - across) / 2, z: forward ? rect.z + rect.depth - MARGIN - length : rect.z + MARGIN };
+    ? { x: forward ? rect.x + FRONT : rect.x + rect.width - FRONT - length, z: rect.z + (rect.depth - across) / 2 }
+    : { x: rect.x + (rect.width - across) / 2, z: forward ? rect.z + FRONT : rect.z + rect.depth - FRONT - length };
   return { fits, need, alongX, stairs: { ...spec, x: round(target.x - shape.rect.x), z: round(target.z - shape.rect.z) } };
+}
+
+/** The same in a plan (docs/252): its storeys already there may be higher than a new one, the highest gives the size. */
+export function coreNeedsIn(plan: FloorPlan, kind: CoreKind, climber: Climber, from: number, to: number): { length: number; across: number } {
+  const sizes = Array.from({ length: Math.max(1, to - from) }, (_, index) => coreNeeds(kind, climber, from + index < storeyCount(plan) ? storeyElevation(plan, from + index + 1) - storeyElevation(plan, from + index) : undefined, to - from));
+  return { length: Math.max(...sizes.map(size => size.length)), across: Math.max(...sizes.map(size => size.across)) };
 }
 
 /** What a core of this kind needs as a footprint (m), for the author. */
@@ -93,7 +107,7 @@ export function planCores(plan: FloorPlan): { id: string; kind: CoreKind; climbe
     const stairs = plan.stairs.filter(item => item.core === id);
     const lift = plan.lifts?.find(item => item.core === id);
     const first = stairs[0];
-    const kind: CoreKind = lift ? 'lift' : first?.steps === 'switchback' ? 'landing' : first?.steps === 'spiral' ? 'around' : 'straight';
+    const kind: CoreKind = lift ? 'lift' : first?.steps === 'switchback' ? (first.belt ? 'belt' : 'landing') : first?.steps === 'spiral' ? 'around' : 'straight';
     const climber: Climber = lift ? (humanLift(lift.width ?? 1.2) ? 'human' : 'robot') : first?.climber === 'human' || first?.steps === 'human' ? 'human' : 'robot';
     return { id, kind, climber, from: Math.min(...storeys), to: Math.max(...storeys), rooms: rooms.map(room => room.id) };
   });
@@ -132,13 +146,20 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
   const to = Math.max(spec.from, spec.to);
   if (to === from) return { reason: 'Cage d’escalier : choisissez au moins deux étages à relier.' };
   if (to > MAX_STOREY) return { reason: `Cage d’escalier : ${MAX_STOREY + 1} étages au plus (rez-de-chaussée compris).` };
-  const rect = { x: round(spec.rect.x), z: round(spec.rect.z), width: round(spec.rect.width), depth: round(spec.rect.depth) };
   const name = CORE_KINDS[spec.kind];
   let plan = floorPlanSchema.parse(whole);
+  // The belt is a smooth slope: the tank's own.
+  const climber: Climber = spec.kind === 'belt' ? 'robot' : spec.climber;
   // The storeys it needs on top, each empty but for the core's room.
   const labels = plan.storeys ?? [{ label: storeyLabel(plan, 0) }];
   const count = storeyCount(plan);
   if (to >= count) plan = floorPlanSchema.parse({ ...plan, storeys: [...labels, ...Array.from({ length: to + 1 - count }, (_, index) => ({ label: `Étage ${count + index}` }))] });
+  const drawn = { x: round(spec.rect.x), z: round(spec.rect.z), width: round(spec.rect.width), depth: round(spec.rect.depth) };
+  const direction: Direction = spec.direction ?? (drawn.width >= drawn.depth ? '+x' : '+z');
+  // A shaft is no larger than its stairwell: what was drawn beyond stays outside.
+  const needs = isShaft(spec.kind) ? coreNeedsIn(plan, spec.kind, climber, from, to) : undefined;
+  if (needs && !fitsIn(drawn, needs, direction)) return { reason: `${name}${spec.kind === 'belt' ? '' : ` (${climber === 'human' ? 'humain' : 'robot'})`} : il faut au moins ${String(needs.length).replace('.', ',')} × ${String(needs.across).replace('.', ',')} m, l’entrée sur le petit côté.` };
+  const rect = needs ? shaftIn(drawn, needs, direction) : drawn;
   const id = nextId('cage', [...new Set([...plan.rooms, ...plan.stairs, ...(plan.lifts ?? [])].flatMap(item => (item.core ? [item.core] : [])))].map(item => ({ id: item })));
   // Its room on every storey: the same footprint, apart from the rooms already there; an empty
   // storey takes the finishes of the core's room below.
@@ -156,7 +177,8 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
     const made = roomOfRects(own, [rect], clean);
     if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : `${name} : pièce impossible ici.` };
     const tagged = floorPlanSchema.parse({ ...made.plan, rooms: made.plan.rooms.map(room => room.id === made.id ? { ...room, label: `${spec.kind === 'lift' ? 'Ascenseur' : 'Cage d’escalier'} (${storeyLabel(plan, storey).toLowerCase()})`.slice(0, 40), core: id } : room) });
-    const linked = linkRoom(tagged, made.id, spec.kind === 'lift' && spec.link !== 'none' ? 'door' : spec.link);
+    const linked = needs ? linkWay(tagged, wayInto(rect, climber, direction), spec.link, made.id)
+      : linkRoom(tagged, made.id, spec.kind === 'lift' && spec.link !== 'none' ? 'door' : spec.link);
     // Lot ASC-1: into a lift, lift doors (two sliding leaves) that open only when the cabin is there.
     plan = withStorey(plan, storey, spec.kind === 'lift' ? withLandingDoors(tagged, linked.plan) : linked.plan);
   }
@@ -185,9 +207,11 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
         const direction = `${forth ? '+' : '-'}${alongX ? 'x' : 'z'}` as Direction;
         stairs.push({ id: stairsId, ...(storey ? { storey } : {}), x: round(alongX ? start : middleAcross), z: round(alongX ? middleAcross : start), direction, width, steps: spec.climber === 'human' ? 'human' : 'robot', core: id } as FloorPlan['stairs'][number]);
       } else {
-        const cage = cageIn(rect, spec.kind, spec.climber, rise, spec.direction);
-        if (!cage.fits) return { reason: `${name} (${spec.climber === 'human' ? 'humain' : 'robot'}) : il faut au moins ${String(cage.need.length).replace('.', ',')} × ${String(cage.need.across).replace('.', ',')} m (escalier ${String(round(cage.need.length - APPROACH - 2 * MARGIN)).replace('.', ',')} m + ${APPROACH} m pour y entrer).` };
-        stairs.push({ id: stairsId, ...(storey ? { storey } : {}), x: cage.stairs.x, z: cage.stairs.z, direction: cage.stairs.direction, width: 1, steps: cage.stairs.steps, turns: 1, ...(spec.climber === 'human' ? { climber: 'human' } : {}), core: id } as FloorPlan['stairs'][number]);
+        const cage = cageIn(rect, spec.kind, climber, rise, direction);
+        if (!cage.fits) return { reason: `${name} : pas la place.` };
+        const { hand: _hand, ...own } = cage.stairs;
+        void _hand;
+        stairs.push({ id: stairsId, ...(storey ? { storey } : {}), ...own, width: 1, core: id } as FloorPlan['stairs'][number]);
       }
     }
     plan = floorPlanSchema.parse({ ...plan, stairs });
@@ -198,6 +222,103 @@ export function addCore(whole: FloorPlan, spec: CoreSpec): { plan: FloorPlan; id
 }
 
 export { CAGE, HUMAN_CAGE };
+
+/** The same plan with a core's belts going both ways or up only (docs/252). */
+export const setCoreTwoWay = (plan: FloorPlan, id: string, twoWay: boolean): FloorPlan => floorPlanSchema.parse({
+  ...plan, stairs: plan.stairs.map(item => {
+    if (item.core !== id || !item.belt) return item;
+    const { twoWay: _was, ...rest } = item;
+    void _was;
+    return twoWay ? { ...rest, twoWay } : rest;
+  }),
+});
+
+/** Whether a rectangle drawn holds a shaft entered along `direction`. */
+export const fitsIn = (rect: Rect, need: { length: number; across: number }, direction: Direction) => {
+  const [length, across] = direction[1] === 'x' ? [rect.width, rect.depth] : [rect.depth, rect.width];
+  return length >= need.length - 1e-6 && across >= need.across - 1e-6;
+};
+/** The shaft in it: of the size it needs, its front on the side it is entered by, in the middle of it. */
+function shaftIn(rect: Rect, need: { length: number; across: number }, direction: Direction): Rect {
+  const forward = direction[0] === '+';
+  return direction[1] === 'x'
+    ? { x: forward ? rect.x : round(rect.x + rect.width - need.length), z: round(rect.z + (rect.depth - need.across) / 2), width: need.length, depth: need.across }
+    : { x: round(rect.x + (rect.width - need.across) / 2), z: forward ? rect.z : round(rect.z + rect.depth - need.length), width: need.across, depth: need.length };
+}
+
+/** The way into a shaft laid over `rect`: its middle on the wall, and how wide the lane behind it is. */
+export function wayInto(rect: Rect, climber: Climber, direction: Direction): CoreWay {
+  const lane = climber === 'human' ? HUMAN_CAGE.lane : CAGE.lane;
+  const forward = direction[0] === '+';
+  // The lane of the way in is the one on the right (the stairwell turns left); its wall and its margin beside it.
+  const beside = MARGIN + CAGE.wall + lane / 2;
+  if (direction[1] === 'x') return { x: forward ? rect.x : round(rect.x + rect.width), z: round(forward ? rect.z + rect.depth - beside : rect.z + beside), axis: 'z', width: lane };
+  return { x: round(forward ? rect.x + beside : rect.x + rect.width - beside), z: forward ? rect.z : round(rect.z + rect.depth), axis: 'x', width: lane };
+}
+
+/** The ways into the shafts of a plan, by core: a room drawn later against one opens there, on any storey. */
+export function coreWays(plan: FloorPlan): ReadonlyMap<string, CoreWay> {
+  const ways = new Map<string, CoreWay>();
+  for (const stairs of plan.stairs) {
+    if (!stairs.shaft || stairs.core === undefined || ways.has(stairs.core)) continue;
+    const room = plan.rooms.find(item => item.core === stairs.core);
+    if (room) ways.set(stairs.core, wayInto(room, stairs.climber ?? 'robot', stairs.direction));
+  }
+  return ways;
+}
+
+export interface CoreSpot {
+  readonly rect: Rect;
+  readonly direction: Direction;
+  /** Whether its way in gives onto a room. */
+  readonly open: boolean;
+  /** Whether its storeys already there have the place for it. */
+  readonly free: boolean;
+}
+/** How far from a wall the pointer still sets a shaft against it (m, beyond the shaft's own depth). */
+const NEAR_WALL = 1;
+
+/**
+ * Where a stairwell goes for a point under the pointer (docs/252), as a lift does: against the outside
+ * of the nearest wall, turned by itself so that its way in gives onto that room; `direction` keeps to
+ * the walls it would be entered from that way (the wheel). Far from any wall, it is laid under the
+ * pointer and waits for a room. A place taken on a storey it goes through is left for the next nearest.
+ */
+export function coreSpot(whole: FloorPlan, spec: Pick<CoreSpec, 'kind' | 'climber' | 'from' | 'to'>, point: readonly [number, number], direction?: Direction): CoreSpot {
+  const plan = storeyPlan(whole, spec.from);
+  const need = coreNeedsIn(whole, spec.kind, spec.climber, spec.from, spec.to);
+  const storeys = Array.from({ length: Math.min(spec.to, storeyCount(whole) - 1) - spec.from + 1 }, (_, index) => storeyPlan(whole, spec.from + index));
+  const free = (rect: Rect) => !storeys.some(storey => overlapsRooms(storey, rect));
+  let best: (CoreSpot & { score: number }) | undefined;
+  for (const side of planOutline(plan).sides) {
+    const alongX = side.axis === 'x';
+    const length = side.to - side.from;
+    const middle = point[alongX ? 0 : 1] - need.across / 2;
+    const along = round(length >= need.across ? Math.min(Math.max(Math.round(middle * 20) / 20, side.from), side.to - need.across) : (side.from + side.to - need.across) / 2);
+    for (const sign of [1, -1] as const) {
+      const towards = `${sign > 0 ? '+' : '-'}${alongX ? 'z' : 'x'}` as Direction;
+      if (direction && direction !== towards) continue;
+      const across = round(sign > 0 ? side.line : side.line - need.length);
+      const rect = alongX ? { x: along, z: across, width: need.across, depth: need.length } : { x: across, z: along, width: need.length, depth: need.across };
+      if (overlapsRooms(plan, rect)) continue;
+      const way = wayInto(rect, spec.climber, towards);
+      const lane = way[alongX ? 'x' : 'z'];
+      if (lane - way.width / 2 < side.from - 1e-6 || lane + way.width / 2 > side.to + 1e-6) continue;
+      const gap = Math.hypot(Math.max(rect.x - point[0], 0, point[0] - rect.x - rect.width), Math.max(rect.z - point[1], 0, point[1] - rect.z - rect.depth));
+      const inside = plan.rooms.some(room => [room, ...(room.parts ?? [])].some(part => point[0] >= part.x && point[0] <= part.x + part.width && point[1] >= part.z && point[1] <= part.z + part.depth));
+      if (gap > NEAR_WALL && !inside) continue;
+      const open = free(rect);
+      // The nearest front; one whose storeys above are taken only when no other will do.
+      const score = gap + Math.abs(point[alongX ? 1 : 0] - side.line) / 100 + (open ? 0 : 1000);
+      if (!best || score < best.score) best = { rect, direction: towards, open: true, free: open, score };
+    }
+  }
+  if (best) return { rect: best.rect, direction: best.direction, open: best.open, free: best.free };
+  const towards = direction ?? '+x';
+  const [width, depth] = towards[1] === 'x' ? [need.length, need.across] : [need.across, need.length];
+  const rect = { x: round(Math.round((point[0] - width / 2) * 20) / 20), z: round(Math.round((point[1] - depth / 2) * 20) / 20), width, depth };
+  return { rect, direction: towards, open: false, free: free(rect) };
+}
 
 /**
  * Where a core of the size it needs goes for a point under the pointer (ESC-2: laid with one click,
