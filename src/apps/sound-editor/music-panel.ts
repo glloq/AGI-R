@@ -4,7 +4,7 @@ import { readNotes } from '../../content/music-notes';
 import { el, field } from '../dom';
 import { musicBytes } from './music-cost';
 import { busiest, musicOf, readMidi, type MidiFile } from './midi-file';
-import { evolutionFields, layerFields, sameSteps, type Progress } from './music-layers';
+import { evolutionFields, layerFields, sameSteps, trackFlagField, type Progress } from './music-layers';
 import { MUSIC_INSTRUMENT_LABELS, MUSIC_STYLES, MUSIC_STYLE_IDS, styled, styleOf, type MusicStyle } from './music-styles';
 
 /** The file a music was imported from while the Lab stays open: its other parts can still be chosen. */
@@ -37,6 +37,8 @@ export function musicPanel(
   tunes: HTMLElement,
   /** What the level offers a music that changes with the player (MUSIQUE-5). */
   progress: Progress,
+  /** A switch of the level turns this track on and off (MUSIQUE-7). */
+  useSwitch: (index: number, source: string) => void,
 ) {
   const box = el('div', { className: 'music-panel' });
   box.dataset.musicPanel = '';
@@ -114,7 +116,7 @@ export function musicPanel(
     instrument.onchange = () => patch({ instrument: instrument.value as MusicInstrument });
     const gain = slider(`music-gain-${index}`, 0, 1.5, 0.05, track.gain ?? 1, value => patch({ gain: value }));
     gain.ariaLabel = `Volume : ${name}`;
-    const row = el('div', { className: 'music-track', role: 'group', ariaLabel: name }, el('b', {}, name), heard, instrument, gain, ...layerFields(music, index, progress, set, keyed));
+    const row = el('div', { className: 'music-track', role: 'group', ariaLabel: name }, el('b', {}, name), heard, instrument, gain, ...trackFlagField(music, index, progress, set, useSwitch, keyed), ...layerFields(music, index, progress, set, keyed));
     if (source && source.file.parts.length > music.tracks.length) {
       const part = keyed(el('select', { ariaLabel: `Piste du fichier : ${name}` }, ...source.file.parts.map((item, k) => el('option', { value: String(k) }, `${item.name || `Piste ${k + 1}`} (${item.notes.length} notes)`))), `music-part-${index}`);
       part.value = String(source.kept[index]);

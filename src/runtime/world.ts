@@ -3610,6 +3610,11 @@ export class World {
     return this.objectivesProven + (whole ? this.elsewhere?.(this.room.id) ?? 0 : 0);
   }
 
+  /** Which tracks of a music the level lets play now (MUSIQUE-7); undefined when none waits for a memory. */
+  musicTracks({ tracks }: { readonly tracks: readonly { readonly flag?: string | undefined }[] }): readonly boolean[] | undefined {
+    return tracks.some(track => track.flag !== undefined) ? tracks.map(({ flag }) => flag === undefined || this.reactions?.memory(flag) === true) : undefined;
+  }
+
   /** Objectives of this level achieved so far. */
   get objectivesProven() { return this.objectiveCheck?.proven.length ?? 0; }
 
