@@ -37,7 +37,7 @@ import { particlesOf } from '../content/particle-looks';
 import { commandWords, TARGET_GROUPS, targetGroup, targetVerb } from '../content/link-words';
 import { notesSuccess, rewardable, rewardsOf, rewardTargets, wiredTarget, withoutReward, withReward, withSuccessNote } from '../content/puzzle-rewards';
 import type { PlanElement } from '../content/floor-plan-element';
-import { rebuiltByPlan, isNumberedWall, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
+import { rebuiltByPlan, isNumberedWall, closetDoorOf, isPlanDoorLeaf, isPlanLamp, planWithEditedLamps, planWithMovedDoors, structureChange } from '../content/floor-plan';
 import { icon, iconSvg } from './icons';
 import { ceilingsOf, setViewAids, viewAids, isDetectionZone } from './view-aids-pref';
 import { floorsUpTo, levelStoreys, storeyOfView } from '../content/storey-view';
@@ -651,7 +651,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const unlocked = new Set<string>();
   /** Fixed in the 3D editor: part of the floor plan and not unlocked. */
   // AC-2 (docs/93): a door leaf of the plan is free: it slides along its wall (commit); so are its lamps (PIECES-22).
-  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id) && !isPlanDoorLeaf(item) && !isPlanLamp(item);
+  const isFixed = (item: Entity) => Boolean(item.structure) && !unlocked.has(item.id) && !isPlanDoorLeaf(item) && !closetDoorOf(item) && !isPlanLamp(item);
   /** The opening of the plan an object is a part of (PIECES-21), removed as a whole. */
   const openingOf = (item: Entity) => (item.structure && draft?.floorPlan ? planDoorOf(draft.floorPlan, item.id) : undefined);
   /** « Bloquer le déplacement » : editor-only, never saved (like hiding and locking). */

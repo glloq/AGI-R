@@ -9,7 +9,7 @@ import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
-import { closetLinks } from './floor-plan-stair-trims';
+import { closetDoorOf, closetDoorTo, closetLinks } from './floor-plan-stair-trims';
 import { standsAt } from './entity-boxes';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
 import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
@@ -2321,6 +2321,18 @@ export function planWithMovedDoors(before: Pick<Room, 'entities' | 'floorPlan'>,
   let moved = false;
   const done = new Set<string>();
   for (const entity of after.entities) {
+    // The low door of a closet under stairs (docs/255): in the wall of the closet nearest to where it was put.
+    const under = closetDoorOf(entity);
+    const put = under && old.get(entity.id);
+    if (put && (Math.abs(entity.position[0] - put.position[0]) > EPS || Math.abs(entity.position[2] - put.position[2]) > EPS)) {
+      const stairs = plan.stairs.find(item => item.id === under);
+      if (!stairs) continue;
+      const rooms = plan.rooms.filter(room => (room.storey ?? 0) === (stairs.storey ?? 0));
+      const closetDoor = closetDoorTo(stairs, rooms, stairsShape(plan, stairs), entity.position[0], entity.position[2]);
+      plan = { ...plan, stairs: plan.stairs.map(item => (item === stairs ? { ...item, closetDoor } : item)) };
+      moved = true;
+      continue;
+    }
     const match = /^plan-(?:door|leaf)-(.+)$/.exec(entity.id);
     const was = old.get(entity.id);
     if (!match || !was || done.has(match[1]!)) continue;
@@ -2349,3 +2361,4 @@ export function planWithMovedDoors(before: Pick<Room, 'entities' | 'floorPlan'>,
 
 /** Whether an entity is a leaf of a door of the plan (AC-2: it moves along its wall in the 3D view). */
 export const isPlanDoorLeaf = (entity: Pick<Entity, 'id' | 'structure'>) => entity.structure === 'door' && /^plan-(?:door|leaf)-/.test(entity.id);
+export { closetDoorOf };
