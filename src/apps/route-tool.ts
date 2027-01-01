@@ -1,3 +1,4 @@
+import { isDuctTube } from '../content/duct-tubes';
 import type { Entity, RouteData } from '../content/room';
 import { numberedName } from '../content/numbered-name';
 import { isWear, routesOf, type Route } from '../content/route-schema';
@@ -935,7 +936,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       else draw(item.asset, item.id);
     };
     // The routes of the room: choose one, or remove it.
-    const routes = routesOf(room?.routes);
+    // The cables and pipes of a duct are set on the duct (CONDUITS-32).
+    const routes = routesOf(room?.routes).filter(route => !isDuctTube(route));
     listTitle.textContent = `Tracés du niveau (${routes.length})`;
     // Those of the family shown first (lot TR-11, greg: the open tool shows the examples already
     // in the room), then the others; a painted band is with « Marquage ».

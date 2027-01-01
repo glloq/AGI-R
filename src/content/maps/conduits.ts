@@ -44,9 +44,9 @@ export const DUCTS: readonly Duct[] = [
   { id: 'tapis', points: [[10, 8.2], [19, 8.2], [19, 9.8], [21.6, 9.8]], height: 0.6, look: 'inox', belt: 1.5, beltSides: [1.5, 2.2, 2.2], beltCurve: { bank: 18 }, light: true },
   { id: 'tapis-te', points: [[14.4, 10.5], [14.4, 8.2]], height: 0.6, look: 'inox', belt: 1.5 },
   // One duct joined by two others: square on it, and by a slope that lands flat before it.
-  { id: 'reseau', points: [[8, 11.6], [25, 11.6]], look: 'rust' },
-  { id: 'reseau-te', points: [[18, 11.6], [18, 14]], look: 'rust' },
-  { id: 'reseau-pente', points: [[8, 14], [12, 14], [12, 11.6]], levels: [0.8, 0, 0], incline: true, look: 'rust' },
+  { id: 'reseau', points: [[8, 11.6], [25, 11.6]], look: 'rust', fill: 'both' },
+  { id: 'reseau-te', points: [[18, 11.6], [18, 14]], look: 'rust', fill: 'both' },
+  { id: 'reseau-pente', points: [[8, 14], [12, 14], [12, 11.6]], levels: [0.8, 0, 0], incline: true, look: 'rust', fill: 'both' },
   // Over the network, without touching it.
   { id: 'pont', points: [[23.5, 7.4], [23.5, 10.4], [23.5, 12.8], [23.5, 15.4]], levels: [0, 1, 1, 0], incline: true, look: 'galva' },
   // Dead ends, outside the building: a fan, a slope too slippery, a teleport.

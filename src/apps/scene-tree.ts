@@ -1,3 +1,4 @@
+import { isDuctTube } from '../content/duct-tubes';
 import { notesOf, noteTitle, sortedNotes } from '../content/author-notes';
 import { descendants, sceneTree, type TreeNode } from '../content/hierarchy';
 import { OPENING_DEFAULTS, ROOM_LIGHT_MODES } from '../content/floor-plan-data';
@@ -362,7 +363,7 @@ export function mountSceneTree(root: HTMLElement, editor: Editor, onInfer: () =>
    */
   function levelRoot(room: Room, content: HTMLLIElement[]) {
     const plan = room.floorPlan;
-    const routes = (room.routes ?? []) as readonly { id: string; profile: string }[];
+    const routes = (room.routes ?? []).filter(route => !isDuctTube(route)) as readonly { id: string; profile: string }[];
     const objectives = room.objectives?.steps.length ?? 0;
     const planRow = branch('level:plan', 'Pièces du niveau', plan ? `${plan.rooms.length} pièce(s)` : 'à créer', {
       mark: iconMark('plan', 'Plan'),

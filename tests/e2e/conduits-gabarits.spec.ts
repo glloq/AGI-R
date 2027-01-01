@@ -32,6 +32,8 @@ test('Conduits : gabarit « Tank levé », intérieur câbles et tuyaux et point
   await expect(side.locator('[data-duct-fill]')).toHaveValue('both');
   await side.locator('[data-duct-leds]').check();
   await expect(side.locator('[data-duct-leds]')).toBeChecked();
-  expect(await entityCount(page, 'plan-duct-conduit-1-cables')).toBe(1);
+  // Its cables and pipes are tubes of the level (CONDUITS-32): seen in the view, no object of the room.
+  await expect.poll(async () => Number(await page.locator('canvas[data-robot-model]').getAttribute('data-tubes') ?? 0)).toBeGreaterThan(0);
+  expect(await entityCount(page, 'plan-duct-conduit-1-cables')).toBe(0);
   expect(await entityCount(page, 'plan-duct-conduit-1-leds')).toBe(1);
 });

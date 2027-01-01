@@ -1,6 +1,7 @@
 import { conveyorLegBodies } from './conveyor-frame';
 import { fittingBodies } from './fitting-place';
 import type { Entity, Room } from './room';
+import { slantSlices } from './slant-bodies';
 
 type Vec3 = Entity['position'];
 type Point = readonly [number, number];
@@ -80,6 +81,8 @@ export function collisionBodies(entities: readonly Entity[]): Entity[] {
     if (entity.jacks) return [jackBody(entity)];
     // A block R-01 moves is one box, or those drawn on it: the engine turns them itself (PORTER-1).
     if (entity.mechanism?.type === 'push-block') return entity.colliders ? blockParts(entity) : [entity];
+    // A slanted wall of a duct (CONDUITS-31): it stops what its slope takes, not the box around it.
+    if (entity.shear && entity.solid && !entity.shape) return slantSlices(entity).map(box => ({ ...entity, ...box, shear: undefined, surface: undefined }) as Entity);
     const { colliders, angle, ...rest } = entity;
     const boxes = colliders
       ? colliders.map(({ min, max }) => ({
