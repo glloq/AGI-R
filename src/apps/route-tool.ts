@@ -503,6 +503,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ray: host.ray,
     grid: host.grid,
     guides: host.guides,
+    shown: id => host.shown?.(id) !== false,
+    inSight: y => host.inSight?.(y) !== false,
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(doorTool.element);
@@ -552,6 +554,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     commit: room => host.commit(room),
     ray: host.ray,
     guides: segments => { trapGuides = segments; guides(); },
+    shown: id => host.shown?.(id) !== false,
     ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => {
       if (settings) {
         if (lines.selected !== undefined) lines.select(undefined);

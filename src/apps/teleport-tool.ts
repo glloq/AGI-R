@@ -31,6 +31,8 @@ export interface TeleportHost {
   inspect?(settings: HTMLElement | undefined): void;
   /** Draws lines over the view: the way from the chosen trap to where R-01 comes out. */
   guides?(segments: readonly TeleportGuide[]): void;
+  /** Whether the view draws this object: what its controls hide or cut away lets the click through (PORTES-2). */
+  shown?(id: string): boolean;
 }
 export interface TeleportGuide { readonly points: readonly number[]; readonly color: readonly [number, number, number] }
 
@@ -192,7 +194,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
     const whole = plan();
     if (!room || !whole) return undefined;
     const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
-    const walls = room.entities.filter(entity => entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel' || entity.structure === 'floor');
+    const walls = room.entities.filter(entity => host.shown?.(entity.id) !== false && (entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel' || entity.structure === 'floor'));
     const hit = pickHit({ entities: walls }, origin, direction);
     if (!hit) return undefined;
     let storey = 0;
@@ -238,7 +240,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
     const trap = trapsOf(room).find(item => item.id === chosen);
     if (!room || !trap) return say('Choisissez d’abord un piège.');
     const { origin, direction } = host.ray(x, y) as { origin: Vec3; direction: Vec3 };
-    const floors = room.entities.filter(entity => entity.structure === 'floor' || (entity.solid && !entity.structure && entity.size[1] < 0.3));
+    const floors = room.entities.filter(entity => host.shown?.(entity.id) !== false && (entity.structure === 'floor' || (entity.solid && !entity.structure && entity.size[1] < 0.3)));
     const hit = pickHit({ entities: floors }, origin, direction);
     if (!hit) return say('Cliquez un sol.');
     const base = trap.position[1] - trap.size[1] / 2;
