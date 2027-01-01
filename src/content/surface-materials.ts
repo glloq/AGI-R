@@ -25,6 +25,8 @@ export const surfaceMaterials = {
   linoleum: { label: 'Linoléum', tile: 1.5 },
   terrazzo: { label: 'Terrazzo', tile: 0.8 },
   corrugated: { label: 'Tôle ondulée', tile: 0.6 },
+  /** Smooth sheet of a ventilation duct, a flange every 1.2 m (CONDUITS-29). */
+  'duct-sheet': { label: 'Tôle de gaine', tile: 1.2 },
   rust: { label: 'Métal rouillé', tile: 1 },
   'rubber-floor': { label: 'Sol caoutchouc à pastilles', tile: 0.5 },
   stone: { label: 'Pierre de taille', tile: 1.2 },
@@ -41,7 +43,7 @@ export type ProceduralMaterialId = keyof typeof surfaceMaterials;
 /** Finish of each procedural material when the author sets none (rendering and inspector). */
 const defaultRoughness: Partial<Record<ProceduralMaterialId, number>> = {
   'brushed-metal': 0.45, 'tread-plate': 0.5, tiles: 0.55, marble: 0.3, checker: 0.5, carpet: 1, 'carpet-tiles': 1,
-  linoleum: 0.6, terrazzo: 0.45, corrugated: 0.5, rust: 0.95, 'rubber-floor': 0.9, stone: 0.95, acoustic: 1, perforated: 0.45, resin: 0.6,
+  linoleum: 0.6, terrazzo: 0.45, corrugated: 0.5, 'duct-sheet': 0.6, rust: 0.95, 'rubber-floor': 0.9, stone: 0.95, acoustic: 1, perforated: 0.45, resin: 0.6,
 };
 const defaultMetalness: Partial<Record<ProceduralMaterialId, number>> = { 'brushed-metal': 0.6, 'tread-plate': 0.5, grating: 0.4, corrugated: 0.5, rust: 0.25, perforated: 0.55 };
 

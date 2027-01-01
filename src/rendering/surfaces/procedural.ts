@@ -444,6 +444,27 @@ const painters: Record<ProceduralMaterialId, Paint> = {
       g.fillRect(x, 0, 1, size);
     }
   },
+  /** Smooth galvanised sheet: a flange at each repeat (whole at the edge: seamless), the rest almost plain. */
+  'duct-sheet'(g, size, rnd) {
+    const unit = size / 256;
+    const tall = (x: number, width: number, fill: string) => {
+      g.fillStyle = fill;
+      for (const at of [x, x - 256, x + 256]) g.fillRect(at * unit, 0, width * unit, size);
+    };
+    g.fillStyle = '#c3cacf';
+    g.fillRect(0, 0, size, size);
+    for (let i = 0; i < 26; i++) wrapped(g, size, rnd() * size, rnd() * size, (x, y) => {
+      g.fillStyle = `rgba(${i % 2 ? '255,255,255' : '95,110,122'},0.022)`;
+      g.beginPath();
+      g.arc(x, y, size * (0.05 + (i % 5) * 0.025), 0, Math.PI * 2);
+      g.fill();
+    });
+    tall(-8, 19, 'rgba(25,34,42,0.3)');
+    tall(-7, 14, '#a9b3ba');
+    tall(-7, 2, 'rgba(255,255,255,0.6)');
+    tall(-1, 2, 'rgba(20,28,35,0.8)');
+    tall(5.5, 1.5, 'rgba(25,34,42,0.55)');
+  },
   rust(g, size, rnd) {
     g.fillStyle = '#6e4a33';
     g.fillRect(0, 0, size, size);
