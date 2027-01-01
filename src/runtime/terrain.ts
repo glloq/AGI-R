@@ -116,6 +116,19 @@ export function surfaceUnderRect(entity: Entity, at: Vec3, x: number, z: number,
   return entity.solid ? bottom + size[1] : undefined;
 }
 
+/**
+ * Top of a ramp where R-01's hull, lying on it with its centre at (x, z), is under a body (`over`, of
+ * size `size`) that covers a part of it: the upper end of that part, the ramp's foot before it.
+ */
+export function rampUnder(ramp: Entity, at: Vec3, x: number, z: number, radius: number, over: Vec3, size: Vec3) {
+  const axis = ramp.slope![1] === 'x' ? 0 : 2;
+  const rising = ramp.slope![0] === '+' ? 1 : -1;
+  const length = ramp.size[axis];
+  const end = Math.min((axis === 0 ? x : z) * rising + radius, over[axis] * rising + size[axis] / 2);
+  const along = Math.max(0, Math.min(length, end - (at[axis] * rising - length / 2)));
+  return at[1] - ramp.size[1] / 2 + along * ramp.size[1] / length;
+}
+
 /** Highest point of a ramp or stairs under a footprint that overlaps it (tracks rest on the upper edge). */
 function slopeSurface(entity: Entity, cx: number, cz: number, bottom: number, x: number, z: number, halfX: number, halfZ: number) {
   const h = entity.size[1];
