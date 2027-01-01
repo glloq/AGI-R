@@ -21,6 +21,7 @@ import { inspectable } from '../src/runtime/affordance';
 import type { WorldAction } from '../src/runtime/world-snapshot';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
+import { heardTracks } from './heard-music';
 
 /** Level 2 (docs/198): its document, then the level played from the airlock to the door of level 03. */
 const room = niveau2Room();
@@ -403,13 +404,19 @@ describe('Niveau 02 · Qualification', { timeout: 30_000 }, () => {
   it('test 06 : le temps écoulé referme la porte, ouvre le retour, et la course se retente', () => {
     const world = athlete();
     expect(world.countdowns()).toEqual([]);
-    sprint(world);
+    // Its music (greg, 2027-01-01): calm before the start and after a failure, more at each stage of the race.
+    expect(heardTracks(world)).toEqual(['Flûte']);
+    mark(world);
+    expect(heardTracks(world)).toEqual(['Basse', 'Flûte', 'Percussions']);
+    follow(world, SPRINT, () => world.player[0] > 22.3 && world.player[2] > 18.65); settle(world, 0.8);
+    expect(heardTracks(world)).toEqual(['Basse', 'Flûte', 'Percussions', 'Thème']);
     expect([course(world), world.active('porte-chrono'), world.active('portillon-retour-1')]).toEqual([2, true, false]);
     // A new countdown for the slalom, on the player's screen.
     expect(left(world)).toBeGreaterThan(COURSE_LIMITS[0][1] / 10 - 1);
     follow(world, CLEARED, () => world.player[0] < 19.5);
     settle(world, COURSE_LIMITS[0][1] / 10);
     expect([course(world), world.active('porte-chrono'), world.active('portillon-retour-1')]).toEqual([0, false, true]);
+    expect(heardTracks(world)).toEqual(['Flûte']);
     expect(world.countdowns()).toEqual([]);
     // Open behind: the cones can be pushed away, then the way back to the mark is short and free.
     clear(world);

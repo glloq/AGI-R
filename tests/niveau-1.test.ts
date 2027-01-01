@@ -21,6 +21,7 @@ import type { WorldAction } from '../src/runtime/world-snapshot';
 import { climb } from '../src/runtime/jump-reach';
 import { World } from '../src/runtime/world';
 import { drive, settle } from './complexe-kit';
+import { heardTracks } from './heard-music';
 
 /** The hatch CLERK opens in the cupboard. */
 const HATCH = `plan-duct-${WAY_OUT_DUCT}-hatch-1`;
@@ -380,7 +381,12 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     const world = start();
     interview(world); talk(world, 45); standUp(world); sort(world);
     leave(world); talk(world, 20); stand(world); talk(world, 14);
-    for (const text of ['le grille-pain', 'robert']) say(world, text);
+    // The heart alone under the question, then a track more each time Rouge comes back to it (greg, 2027-01-01).
+    expect(heardTracks(world)).toEqual(['Cœur']);
+    say(world, 'le grille-pain');
+    expect(heardTracks(world)).toEqual(['Cœur', 'Horloge']);
+    say(world, 'robert');
+    expect(heardTracks(world)).toEqual(['Cordes serrées', 'Cœur', 'Horloge']);
     expect(said(world)).toContain('Nous aurions dû vous donner plus de mémoire');
     expect(said(world)).toContain('64 Ko');
     say(world, 'ZIA');
@@ -388,6 +394,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(goes(world, [17.6, 15.2], [19, 15], [21, 15])).toBe(false);
     talk(world, QUIET + SHUT + 15);
     expect(said(world)).toContain('Je me souviendrai de vous');
+    expect(heardTracks(world)).toEqual([]);
     expect(goes(world, [18.5, 15], [21.4, 15], [23.6, 15], [23.6, 11.4], [25, 11.4])).toBe(true);
     expect(goes(world, [25.2, 8.5])).toBe(false);
     // The answer still opens the way.
@@ -485,8 +492,11 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(height()).toBeLessThan(0.9);
     [world.player[0], world.player[1], world.player[2]] = before as [number, number, number];
     leap('marche-3', 1); leap('monte-charge', 0.3);
+    // The music of the climb (greg, 2027-01-01): silence below, then a track more at each landing.
+    expect(heardTracks(world)).toEqual([]);
     settle(world, 2.6);
     leap('palier-1', 0.3, 0.12, 0.5);
+    expect(heardTracks(world)).toEqual(['Piano']);
     expect(said(world)).toContain('Palier enregistré');
     // A step into the void: the pit gives R-01 back to the landing.
     for (let i = 0; i < 60 && height() > 1; i++) world.step(-1, 0, 1 / 30);
@@ -508,6 +518,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     leap('ascenseur', 0.6);
     comes('ascenseur', true); leap('plateau', 0.6);
     leap('palier-2', 0.6, 0.12, 0.5);
+    expect(heardTracks(world)).toEqual(['Percussions', 'Piano']);
 
     // 3 · What does not hold.
     for (const id of ['dalle-1', 'dalle-2', 'corniche'] as const) leap(id, 0.6, 0.12, 0);
@@ -518,6 +529,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     pulse('a');
     leap('rythme-3', 0.6);
     leap('palier-3', 0.6, 0.12, 0.5);
+    expect(heardTracks(world)).toEqual(['Percussions', 'Piano', 'Violoncelle']);
 
     // 4 · What pushes: on a belt, R-01 drives on without a stop.
     leap('tapis-1', 0.6, 0.12, 0);

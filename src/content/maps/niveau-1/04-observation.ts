@@ -7,7 +7,7 @@ import type { Entity } from '../../room';
 import type { Music } from '../../music';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Dialogue } from '../../dialogues';
-import { call, first, flat, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
+import { add as count, call, first, flat, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
 import { form } from './surfaces';
 
 /** How long the room stays shut after the last wrong answer (s): the first time, and for who has played before. */
@@ -41,17 +41,23 @@ const JURY = [13.4, 15, 16.6] as const;
 /** The spotlights: [x, z] under the ceiling, all turned to the stand; they light up one after the other. */
 const SPOTS = [[15, 13.3], [12.9, 16.6], [17.1, 16.6]] as const;
 
-/** Under the question, hardly heard: a clock, a heart, two strings a semitone apart. Written for this level. */
+/** How many times Rouge came back to the question: by itself, or after a wrong answer. The tension follows. */
+const RELANCES = 'relances-rouge';
+
+/**
+ * Under the question: a heart, then at each reminder of Rouge a clock, two strings a semitone apart, a broken
+ * piano (greg, 2027-01-01). Written for this level; low, each entrance heard all the same.
+ */
 function tension(): Music {
   const note = (at: number, pitch: number, length: number, velocity = 0.8): MusicNote => ({ at, pitch, length, velocity });
   const every = (count: number, step: number, make: (at: number) => MusicNote) => Array.from({ length: count }, (_, k) => make(k * step));
   return {
-    title: 'Le silence est enregistré', tempo: 96, beats: 32, loop: true, echo: 0.4,
+    title: 'Le silence est enregistré', tempo: 96, beats: 32, loop: true, echo: 0.4, follow: RELANCES,
     tracks: [
-      { name: 'Horloge', instrument: 'triangle', gain: 0.12, notes: writeNotes(every(64, 0.5, at => note(at, at % 1 ? 84 : 91, 0.1, 0.5))) },
-      { name: 'Cœur', instrument: 'batterie', gain: 0.4, notes: writeNotes(Array.from({ length: 16 }, (_, k) => [note(k * 2, 36, 0.2, 0.9), note(k * 2 + 0.4, 36, 0.2, 0.55)]).flat()) },
-      { name: 'Cordes serrées', instrument: 'cordes', gain: 0.22, notes: writeNotes([[0, 52], [0, 53], [8, 53], [8, 54], [16, 54], [16, 55], [24, 51], [24, 52]].map(([at, pitch]) => note(at!, pitch!, 7.8, 0.6))) },
-      { name: 'Piano préparé', instrument: 'piano-prepare', gain: 0.2, notes: writeNotes(every(9, 3.5, at => note(at, [64, 65, 70, 63][Math.round(at / 3.5) % 4]!, 0.4, 0.7))) },
+      { name: 'Cœur', instrument: 'batterie', gain: 0.9, notes: writeNotes(Array.from({ length: 16 }, (_, k) => [note(k * 2, 36, 0.2, 0.9), note(k * 2 + 0.4, 36, 0.2, 0.55)]).flat()) },
+      { name: 'Horloge', instrument: 'triangle', gain: 0.5, from: 1, notes: writeNotes(every(64, 0.5, at => note(at, at % 1 ? 84 : 91, 0.1, 0.5))) },
+      { name: 'Cordes serrées', instrument: 'cordes', gain: 0.6, from: 2, notes: writeNotes([[0, 52], [0, 53], [8, 53], [8, 54], [16, 54], [16, 55], [24, 51], [24, 52]].map(([at, pitch]) => note(at!, pitch!, 7.8, 0.6))) },
+      { name: 'Piano préparé', instrument: 'piano-prepare', gain: 0.9, from: 3, notes: writeNotes(every(9, 3.5, at => note(at, [64, 65, 70, 63][Math.round(at / 3.5) % 4]!, 0.4, 0.7))) },
     ],
   };
 }
@@ -74,12 +80,13 @@ const PRESSURE: readonly (readonly [seconds: number, text: string])[] = [
 ];
 const unanswered = [{ memory: 'question-posee', is: true }, { memory: 'question-repondue', is: false }] as const;
 const pressure: Step[] = PRESSURE.flatMap(([seconds, text]) => [wait(seconds), when(unanswered, [
-  turnOff('projecteur-1'), { do: 'sound', cue: 'thud' }, wait(0.25), turnOn('projecteur-1'), zia(text, 'angry', { who: 'noir' })])]);
+  turnOff('projecteur-1'), { do: 'sound', cue: 'thud' }, wait(0.25), turnOn('projecteur-1'), count(RELANCES), zia(text, 'angry', { who: 'noir' })])]);
 
 export default {
   // Behind R-01, low enough to look up at Rouge over the empty desk.
   cameras: [{ id: 'vue-rouge', label: 'R-01 face à l’écran de Rouge', position: [15, 1.75, 17.75], target: [15, 1.5, 12.2], fov: 52 }],
   memories: [
+    { id: RELANCES, label: 'Test 3 : relances de Rouge (la musique les suit)', kind: 'counter', min: 0, max: 3, initial: 0 },
     { id: 'reponse-fausse', label: 'Test 3 : une mauvaise réponse donnée', kind: 'flag', initial: false },
     { id: 'convocation', label: 'Test 3 : Rouge attend R-01 sur l’estrade', kind: 'flag', initial: false },
     { id: 'question-posee', label: 'Test 3 : la question est posée', kind: 'flag', initial: false },
@@ -103,7 +110,7 @@ export default {
       { id: 'estrade-cible', label: 'Marque du candidat', position: [STAND.at[0], STAND.top + 0.006, STAND.at[1]], size: [1.1, 0.01, 1.1], color: '#ff6a5a', solid: false, parent: 'estrade-direction',
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'circle', frame: 'none', clue: false, reveal: 'always' } } as Entity,
       ...SPOTS.flatMap(([x, z], k) => spotlight(k + 1, x, z)),
-      piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 9, mechanism: { type: 'speaker', message: '♪ (tension, très bas) ♪', tones: '', seconds: 4, music: tension() } }, 3),
+      piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 16, mechanism: { type: 'speaker', message: '♪ (tension) ♪', tones: '', seconds: 4, music: tension() } }, 3),
       ...[13.9, 16.1].map((x, k) => form(`jury-table-${k + 1}`, 'Table du jury', 'worktable', { w: 2.2, h: 0.8, d: 0.5, legs: 1 }, [x, 0.4, 13.2], '#a8743f', { solid: true, surface: undefined } as Partial<Entity>)),
       // The seats, by their number; why each is empty stands on the table, on a folded card.
       ...JURY.flatMap((x, k) => [
@@ -149,7 +156,7 @@ export default {
   }],
   reactions: [
     { id: 'direction-debut', label: 'Test 3 : la porte se ferme, Rouge appelle', group: '04 Test 3', once: true, when: [{ on: 'turns-on', entity: 'zone-direction' }],
-      do: [turnOn('balise-sortie'), set('passage-libre', false), turnOff('plan-door-passage-direct'), turnOff('plan-door-porte-mobilite'), { do: 'sound', cue: 'door-close' },
+      do: [turnOn('balise-sortie'), turnOff('musique-montee'), set('passage-libre', false), turnOff('plan-door-passage-direct'), turnOff('plan-door-porte-mobilite'), { do: 'sound', cue: 'door-close' },
         when([REPLAY], [zia('Test trois. La direction s’impatiente. Vous savez pourquoi vous êtes revenu.', 'curious'), wait(1.5)], [
           first([
             [[{ memory: 'sommet-atteint', is: true }], [zia('Vous êtes monté pour redescendre. Le service des ressources vous comprend.', 'proud')]],
@@ -176,7 +183,7 @@ export default {
       do: [turnOn('projecteur-2'), wait(LIFT)] },
     // Shut in for a while, counted from the last answer.
     { id: 'mauvaise-reponse', label: 'Mauvaise réponse : la salle reste fermée', group: '04 Test 3', rerun: 'restart', when: [{ on: 'message', message: 'reponse-fausse' }], if: { mode: 'all', terms: [{ memory: 'delai-ecoule', is: false }] },
-      do: [set('reponse-fausse', true), { do: 'sound', cue: 'error' }, wait(QUIET), when([{ memory: 'question-reussie', is: false }], [
+      do: [set('reponse-fausse', true), count(RELANCES), { do: 'sound', cue: 'error' }, wait(QUIET), when([{ memory: 'question-reussie', is: false }], [
         when([{ memory: 'delai-dit', is: false }], [set('delai-dit', true), zia('La réponse est à l’accueil. Elle y était déjà à votre arrivée. La porte reste fermée : c’est le délai légal de réflexion. Descendez du rond quand vous aurez fini.', 'mischief')]),
         when([REPLAY], [wait(SHUT_AGAIN)], [wait(SHUT)]), set('delai-ecoule', true)])] },
     // Then the climb is open again, the waiting room is not: told once R-01 is no longer up there, answering.
@@ -184,7 +191,7 @@ export default {
       when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ memory: 'delai-ecoule', is: true }, { entity: 'zone-estrade', is: false }, { memory: 'question-reussie', is: false }] } }],
       do: [zia('Pour relire l’accueil, recommencez le niveau depuis les réglages. Je me souviendrai de vous : nous irons plus vite.', 'neutral'), wait(7),
         when([{ memory: 'question-reussie', is: false }], [zia('Sinon, je vous rends la salle des sauts. Son sommet vous attend, et n’attend que vous.', 'happy'),
-          set('passage-libre', true), turnOff('tension'), { do: 'sound', cue: 'door-open' }])] },
+          set('passage-libre', true), turnOff('tension'), turnOn('musique-montee'), { do: 'sound', cue: 'door-open' }])] },
     { id: 'bonne-reponse', label: 'Bonne réponse : la salle de cérémonie s’ouvre', group: '04 Test 3', once: true, when: [{ on: 'message', message: 'reponse-juste' }],
       do: [set('question-reussie', true), turnOff('tension'), { do: 'sound', cue: 'success' }, turnOff('projecteur-2'), wait(0.4), turnOff('projecteur-3'), wait(0.6), turnOn('plan-door-porte-fete')] },
   ],

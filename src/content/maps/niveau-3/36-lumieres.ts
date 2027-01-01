@@ -1,8 +1,9 @@
 // Level 3: the location lights of the racks, and the three windows of duct C2 they are seen from.
 // Four circuits come on one after the other as the level is put back to work; all of them on, the
-// word reads from the middle window, and from nowhere else (`rayonnages.ts`).
+// word reads from the middle window, and from nowhere else (`rayonnages.ts`). The music grows with them.
 import type { Entity, Room } from '../../room';
 import type { NiveauPart } from '../niveau-1/commun';
+import { nightLinks, nightSpeakers } from './musique';
 import { bars, thing, VIEWPOINT, type Bar } from './commun';
 import { DECOYS, SIGNBOARDS, WORD } from './rayonnages';
 
@@ -71,8 +72,9 @@ function windows(): Entity[] {
 }
 
 export default {
-  entities: ({ add }) => {
+  entities: ({ structure, add }) => {
     add(
+      ...nightSpeakers(structure),
       ...windows(),
       ...WORD.map(({ at, size }, k) => light(`rail-${k}`, `Réglette d’emplacement ${k + 1}`, at, size)),
       ...DECOYS.map(({ at, size }, k) => light(`temoin-${k}`, `Voyant d’emplacement ${k + 1}`, at, size)),
@@ -80,5 +82,5 @@ export default {
       ...CIRCUITS.map(([name], k) => ({ id: `ctrl-${k}`, label: `Éclairage ${name}`, position: [-0.5 + k, 2.7, 13.8], size: [0.15, 0.15, 0.15], color: '#adceff', solid: false, backstage: true, mechanism: { type: 'animation', clip: `secteur-${k}`, mode: 'follow' } }) as unknown as Entity),
     );
   },
-  links: CIRCUITS.map(([, signal], k) => ({ from: signal, to: `ctrl-${k}`, input: 'start' as const })),
+  links: [...CIRCUITS.map(([, signal], k) => ({ from: signal, to: `ctrl-${k}`, input: 'start' as const })), ...nightLinks],
 } satisfies NiveauPart;
