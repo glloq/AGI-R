@@ -8,7 +8,7 @@
  */
 import type { FloorPlan, Room } from '../content/room';
 import { applyRoomTheme, type RoomTheme } from '../content/floor-plan';
-import { roomAmbiencePicker } from './light-inspector';
+import { roomAmbiencePicker, roomAmbienceText } from './light-inspector';
 import { ROOM_THEMES } from '../content/floor-plan-data';
 import { swatch } from './floor-plan-markup';
 import { surfacePresetPicker } from './surface-preset-picker';
@@ -47,6 +47,8 @@ function withField<K extends keyof PlanRoom>(room: PlanRoom, key: K, value: Plan
 export function mountRoomCard(host: RoomCardHost) {
   const element = el('div', { className: 'room-card' });
   element.dataset.roomCard = '';
+  /** The style and the furniture, first on the card; the rest comes after the openings and sizes (PIECES-29). */
+  const head = el('div', { className: 'room-card' });
   const furnish = mountFurnish(host);
   let shown = '';
   /** A part to open at the next drawing of the card, whatever the author left it. */
@@ -63,8 +65,9 @@ export function mountRoomCard(host: RoomCardHost) {
     const key = plan && room ? JSON.stringify(room) : '';
     if (key === shown) return furnish.refresh();
     // The parts left open or closed by the author stay so for the next room.
-    const opened = new Map([...element.querySelectorAll<HTMLDetailsElement>('details[data-room-card-part]')].map(item => [item.dataset.roomCardPart!, item.open]));
+    const opened = new Map([head, element].flatMap(box => [...box.querySelectorAll<HTMLDetailsElement>('details[data-room-card-part]')]).map(item => [item.dataset.roomCardPart!, item.open]));
     shown = key;
+    head.replaceChildren();
     element.replaceChildren();
     if (!plan || !room) return;
     const id = room.id;
@@ -105,22 +108,22 @@ export function mountRoomCard(host: RoomCardHost) {
     network.value = room.ziaNetwork === undefined || room.ziaNetwork === 3 ? '' : String(room.ziaNetwork);
     network.onchange = () => host.edit(sp => patchRoom(sp, id, item => withField(item, 'ziaNetwork', network.value === '' ? undefined : Number(network.value))), 'Réseau de la pièce changé.');
     const parts: [string, string, boolean, (Node | string)[]][] = [
-      ['style', 'Style (sol, murs, plafond)', true, [themes]],
-      ['furnish', 'Meubler', true, [furnish.fields(id)]],
+      ['style', `Style : ${room.theme ? ROOM_THEMES[room.theme].label : 'personnalisé'}`, true, [themes]],
+      ['furnish', 'Meubler', false, [furnish.fields(id)]],
       ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
-      ['light', 'Lumière', false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
+      ['light', `Lumière : ${roomAmbienceText(room).toLowerCase()}`, false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
       ['skirting', `Plinthes : ${skirtingText(room)}`, false, [skirting]],
       ['wall-base', `Bas de mur : ${wallBaseText(room)}`, false, [wallBase]],
       ['floor-zones', `Zones de sol : ${floorZoneText(room)}`, false, [zones]],
-      ['more', 'Réseau de ZIA', false, [el('label', {}, 'Réseau de ZIA ', network)]],
+      ['more', `Réseau de ZIA : ${({ 0: 'coupé', 1: 'faible', 2: 'moyen' } as Record<number, string>)[room.ziaNetwork ?? 3] ?? 'bon'}`, false, [el('label', {}, 'Réseau de ZIA ', network)]],
     ];
     for (const [key, title, open, children] of parts) {
       const part = section(title, key === asked || (opened.get(key) ?? open), ...children);
       part.dataset.roomCardPart = key;
-      element.append(part);
+      (key === 'style' || key === 'furnish' ? head : element).append(part);
     }
     asked = '';
   }
 
-  return { element, show, /** Opens a part when the card is next drawn. */ open: (part: string) => { asked = part; } };
+  return { head, element, show, /** Opens a part when the card is next drawn. */ open: (part: string) => { asked = part; } };
 }

@@ -279,7 +279,7 @@ export function roomsOfWall(plan: FloorPlan, run: WallRun): readonly [string, st
  */
 export function removeWall(plan: FloorPlan, run: WallRun): { plan: FloorPlan; room: string } | { reason: string } {
   const rooms = roomsOfWall(plan, run);
-  if (!rooms) return { reason: 'Ce mur sépare plusieurs pièces ou donne sur l’extérieur : il reste. Pour changer la forme d’une pièce, glissez ses murs ou tracez une « Nouvelle pièce » depuis elle.' };
+  if (!rooms) return { reason: 'Ce mur sépare plusieurs pièces ou donne sur l’extérieur : il reste. Pour changer la forme d’une pièce, glissez ses murs ou tracez une « Pièce » depuis elle.' };
   try {
     return { plan: mergeRooms(plan, rooms[0], rooms[1]), room: rooms[0] };
   } catch (error) {
