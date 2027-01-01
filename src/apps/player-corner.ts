@@ -58,9 +58,6 @@ export interface CornerActions {
 /** The lines of the game over screen, in the robot's own words (one is drawn per game over). */
 export const GAME_OVER_LINES = ['host link lost', 'neural uplink: no carrier', 'power cell depleted', 'R-01 offline'] as const;
 
-/** Percent of the battery lost at once from which it shows as a blow. */
-const BLOW = 3;
-
 export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource, actions: CornerActions) {
   const corner = Object.assign(document.createElement('div'), { className: 'player-corner' });
   corner.dataset.playerCorner = '';
@@ -249,8 +246,8 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
   let detailShown = '';
   let shownValue = -1;
   let powerShown = -1;
-  // A blow (greg, 2026-12-31: the battery is the life bar): the last level, and what the blow took while it is shown.
-  let levelBefore = -1;
+  // A blow (greg, 2026-12-31: the battery is the life bar): what the blows took so far, and what the last one took while it is shown.
+  let blowsBefore = 0;
   let blow: { readonly lost: number; readonly timer: ReturnType<typeof setTimeout> } | undefined;
   /** The battery detail, while it is open; returns whether the page was written. */
   function writeDetail() {
@@ -269,15 +266,14 @@ export function mountPlayerCorner(host: HTMLElement, source: () => CornerSource,
     /**
      * The battery: its level (0 to 1), or undefined in a room without battery, whether R-01 is
      * charging, the notch of what it spends now (`powerLevel`); `drawn`: the view's canvas when a frame was just drawn
-     * (a lagging zone copies it then); `lost`: why the author's logic ended the play. Returns whether the page was written.
+     * (a lagging zone copies it then); `lost`: why the author's logic ended the play; `blows`: what blows took in all (`RobotBody.blows`). Returns whether the page was written.
      */
-    battery(level: number | undefined, charging: boolean, spending: number, drawn?: HTMLCanvasElement, lost?: string) {
+    battery(level: number | undefined, charging: boolean, spending: number, drawn?: HTMLCanvasElement, lost?: string, blows = 0) {
       const value = level === undefined ? -1 : Math.ceil(level * 100);
       let written = false;
-      // Nothing else takes that much at once: driving and gestures cost far less than a percent.
-      const taken = level === undefined || levelBefore < 0 ? 0 : Math.round((levelBefore - level) * 100);
-      levelBefore = level ?? -1;
-      if (taken >= BLOW) {
+      const taken = Math.round((blows - blowsBefore) * 100);
+      blowsBefore = blows;
+      if (taken > 0) {
         clearTimeout(blow?.timer);
         blow = { lost: taken, timer: setTimeout(() => { blow = undefined; shown = ''; delete battery.dataset.blow; percent.textContent = ''; }, 1500) };
         battery.dataset.blow = '';

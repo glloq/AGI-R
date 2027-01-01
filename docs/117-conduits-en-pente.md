@@ -463,3 +463,18 @@ un conteneur, et le dessous était noir. Il a choisi, parmi trois tôles montré
   du sol seul. Rien de plus par image.
 
 Un niveau enregistré prend la nouvelle tôle à la première modification de son plan. Essai : `tests/conduits-29.test.ts`.
+
+## 31. CONDUITS-30 (2027-01-01) : plus de blocage au pied d'une pente
+
+Retour de greg sur la pente huilée de la carte « Conduits » : sans boost, R-01 redescend et ressort ; avec le boost,
+il monte plus haut, puis reste bloqué à la jonction avec le plat.
+
+- **Cause.** La pente commence au ras de la bouche. L'avant de R-01 encore sur la pente levait toute sa boîte de
+  collision, dont l'arrière, déjà sous le cadre de la bouche, touchait ce cadre. À pleine vitesse, il le passait d'un
+  pas à l'aller, puis restait coincé au retour, quoi que fasse le joueur.
+- **Correction** (`World.hits`, `rampUnder` de terrain.ts) : replié sur une rampe, R-01 est couché le long d'elle. Ce
+  qui est au-dessus de lui se compare à la hauteur de la rampe à cet endroit, et non à celle de son avant.
+- **Effet à connaître** : une pente collée à une bouche dans un mur, que R-01 refusait sans raison visible, se monte
+  maintenant normalement si elle n'est ni huilée ni trop raide.
+
+Rien à refaire dans les niveaux. Essai : `tests/conduits-30.test.ts`.

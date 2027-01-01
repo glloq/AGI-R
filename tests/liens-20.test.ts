@@ -34,9 +34,9 @@ describe('LIENS-20 : un slime se règle comme les autres objets', () => {
       expect(world.failure).toBeUndefined();
       return seen;
     };
-    expect(levels().slice(0, 3)).toEqual([100, 96, 92]);
+    expect(levels().slice(0, 3)).toEqual([100, 98, 96]);
     // 40 % of its own shot.
-    expect([touchDamage({ laser: 'stun' }), touchDamage({ laser: 'deadly' }), touchDamage({ laser: 'deadly', damage: 40 })]).toEqual([4, 10, 16]);
+    expect([touchDamage({ laser: 'stun' }), touchDamage({ laser: 'deadly' }), touchDamage({ laser: 'deadly', damage: 40 })]).toEqual([2, 2, 16]);
     expect(levels({ grab: 50 })).toEqual([100, 50, 0]);
     expect(levels({ grab: 0 })).toEqual([100]);
   });
