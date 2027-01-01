@@ -20,6 +20,7 @@ import { inspectable } from '../src/runtime/affordance';
 import { World } from '../src/runtime/world';
 import { ROWS } from '../src/content/maps/niveau-3/rayonnages';
 import { drive, settle } from './complexe-kit';
+import { heardTracks } from './heard-music';
 
 const level = niveau3Room();
 /** R-01 straight on the floor, without its capsule: the scene of the start is tested apart. */
@@ -54,13 +55,14 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     const sets = room.animations!.clips.slice(0, 4).map(c => c.tracks.flatMap(t => t.type === 'keys' && t.property === 'material.emission' ? t.targets : []));
     for (const ids of sets) expect(ids.length).toBeGreaterThan(5);
     const { items, binder } = stage(w, sets.flat());
-    /** The first `on` circuits are lit, the others dark. */
+    /** The first `on` circuits are lit, the others dark; the music has as many tracks, heard where R-01 works (greg, 2027-01-01). */
     const lights = (on: number) => {
       binder.update(w.seconds);
       for (const { entity, object } of items) {
         const lit = sets.findIndex(ids => ids.includes(entity.id)) < on;
         expect(((object as T.Mesh).material as T.MeshStandardMaterial).emissiveIntensity, entity.id).toBeCloseTo(lit ? 1.6 : 0, 4);
       }
+      expect(heardTracks(w)).toEqual(['Clavinet', 'Percussions', 'Basse', 'Cuivre feutré'].slice(0, on).sort());
     };
     const wait = (seconds: number) => { for (let i = 0; i < seconds * 30; i++) w.step(0, 0, 1 / 30); };
     const go = (...points: [number, number][]) => {

@@ -8,6 +8,7 @@ import type { Entity } from '../../room';
 import { pushPreset } from '../../push-presets';
 import { newGate } from '../../wall-gates';
 import { add as plus, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
+import { COURSE_MUSIC } from './musique-course';
 import { box, COURSE_LIMITS, INK, lowWall, NAVY, PAPER, YELLOW } from './commun';
 
 /** The room is a grid of square cells: its corner, the side of a cell (m), columns and rows. */
@@ -189,6 +190,8 @@ export default {
     // Stopped as a whole: a folded R-01 would pass under its boards.
     const barrier = (id: string, label: string, x: number, z: number) => put('kit:site-barrier', id, label, [x, z], { size: [0.3, 0.8, 0.9], position: [x, 0.4, z], colliders: undefined }, 1);
     HURDLES.forEach(([x, side], k) => barrier(`haie-${k + 1}`, `Haie ${k + 1}`, x, side === 'n' ? 16.52 : 17.48));
+    // Its music follows the race (greg, 2027-01-01).
+    add(piece(structure, 'speaker', 'musique-course', 'Haut-parleur du gymnase', [12, 14.15], { position: [12, 3.05, 14.15], soundReach: 30, mechanism: { type: 'speaker', message: '♪ (musique de course) ♪', tones: '', seconds: 4, music: COURSE_MUSIC } }));
     // ---- Around: what a gymnasium needs, and what R-01 does not.
     put('capsule-station', 'recharge-sport', 'Station de recharge', [0.6, 15], {}, 1);
     put('kit:diagnostic-station', 'terminal-sport', 'Terminal du médecin du sport', [0.42, 17], {}, 1);
@@ -208,7 +211,7 @@ export default {
   reactions: [
     ...([['ouvert', true, 'ouvrent'], ['ferme', false, 'ferment']] as const).map(([name, open, word]) => ({ id: `retour-${name}`, label: `Bloc : les portillons de retour s’${word}`.replace('s’f', 'se f'), group: '23 Test 06', when: [], do: [turnGroup(RETURN, open)] })),
     { id: 'sport-debut', label: 'Test 06 : l’accélération', group: '23 Test 06', once: true, when: [{ on: 'turns-on', entity: 'zone-sport' }],
-      do: [turnOn('feu-rouge'), wait(0.6), { do: 'capability', capability: 'boost', op: 'grant' }, { do: 'sound', cue: 'insert' }, set('boost-donne', true),
+      do: [turnOn('feu-rouge'), turnOn('musique-course'), wait(0.6), { do: 'capability', capability: 'boost', op: 'grant' }, { do: 'sound', cue: 'insert' }, set('boost-donne', true),
         zia('L’activité sportive est obligatoire, y compris pour les employés ne possédant aucun muscle.', 'neutral'),
         { do: 'say', text: 'Maintenez [Maj] ou le bouton d’accélération en avançant. Essayez dans la ligne droite, vers la droite.', seconds: 8 }, wait(6),
         zia('Le chronomètre part au feu vert, sur la case DÉPART. Vous pouvez vous échauffer avant. Rien ne chauffera.', 'neutral')] },
@@ -243,7 +246,7 @@ export default {
         { on: 'becomes-true', if: { mode: 'all', terms: [{ memory: STATE, compare: 'at-most', value: 2 }, { memory: 'boost-donne', is: true }, { entity: 'zone-porte-passee', is: true }] } },
       ],
       do: [jump('enable'), set(STATE, 3), set(LEFT, 0), turnOn('porte-chrono'), turnOff('feu-rouge'), back(true), { do: 'sound', cue: 'detect' }, { do: 'say', text: 'La porte reste ouverte. Repliez-vous pour le passage bas : [1].', seconds: 5 }] },
-    { id: 'course-pass', label: 'Test 06 : arrivée', group: '23 Test 06', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [at(3), { entity: 'zone-arrivee', is: true }] } }], do: [set(STATE, 4), call('test06-pass')] },
+    { id: 'course-pass', label: 'Test 06 : arrivée', group: '23 Test 06', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [at(3), { entity: 'zone-arrivee', is: true }] } }], do: [set(STATE, 4), turnOff('musique-course'), call('test06-pass')] },
     { id: 'test06-pass', label: 'Test 06 réussi : les résultats s’ouvrent', group: '23 Test 06', once: true, when: [],
       do: [set('test06-pass', true), { do: 'sound', cue: 'success' },
         first([
