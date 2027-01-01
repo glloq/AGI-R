@@ -1,4 +1,5 @@
 import { modesOf, withTraits } from '../../content/character-modes';
+import { lifePlan, showsLife } from '../../content/life-bar';
 import { armorIn } from '../../content/mode-traits';
 import { firesLaser } from '../../content/reaction-words';
 import { bodySides, type Entity, type Room } from '../../content/room';
@@ -12,6 +13,8 @@ export interface FightHost extends Pick<LifeHost, 'update' | 'figure'> {
   move(id: string): void;
   /** Gives R-01 its laser. */
   laser(): void;
+  /** Lays the mood in which shots leave it, « Vaincu ». */
+  beaten(): void;
   /** Opens « Ses réactions ». */
   reactions(): void;
 }
@@ -87,6 +90,7 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
       say.dataset.characterFightReactions = '';
       box.append(say);
     }
+    if (own === undefined) box.append(...lifeSection(entity, room, host));
     if (!firesLaser(room)) {
       const give = button('Donner le tir laser à R-01', () => host.laser(), 'Dès le départ. En jeu : X maintenu pour viser, lâché pour tirer');
       give.dataset.characterFightLaser = '';
@@ -99,4 +103,27 @@ export function fightSheet(entity: Entity, room: Room, mode: string | undefined,
     box.append(back);
   }
   return box;
+}
+
+/** « Sa barre de vie »: shown or not, and what empties it. */
+function lifeSection(entity: Entity, room: Room, host: FightHost): Node[] {
+  const plan = lifePlan(room, entity), parts: Node[] = [el('h3', {}, 'Sa barre de vie')];
+  if (plan) {
+    const shown = el('input', { type: 'checkbox', checked: showsLife(entity, plan) });
+    shown.dataset.characterFightLife = '';
+    shown.onchange = () => host.update(entity.id, item => {
+      const { lifeBar: _old, ...rest } = item;
+      void _old;
+      return showsLife(rest, plan) === shown.checked ? rest : { ...rest, lifeBar: shown.checked };
+    });
+    parts.push(el('label', { className: 'char-check' }, shown, 'Au-dessus de lui pendant le jeu'));
+  }
+  parts.push(hint(plan?.beatable ? `${plan.total === 1 ? 'Un tir le met' : `${plan.total} tirs le mettent`} hors d’action, toutes ses humeurs comprises. R-01 la voit dès qu’il a son laser.`
+    : plan ? 'Elle se remplit après le dernier tir : aucun tir ne le met hors d’action.' : 'Pas de barre : un tir ne lui fait encore rien.'));
+  if (!plan?.beatable && !modesOf(room, entity)) {
+    const beat = button('Vaincu quand elle est vide', () => host.beaten(), 'Ajoute l’humeur « Vaincu » et le tir qui y mène, modifiables ensuite');
+    beat.dataset.characterFightBeaten = '';
+    parts.push(beat);
+  }
+  return parts;
 }

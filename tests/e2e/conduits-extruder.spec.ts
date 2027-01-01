@@ -42,29 +42,24 @@ test('Conduits : un bout tiré allonge le conduit, un côté tiré y branche un 
   // Its end: the opening lights, pulled 1,2 m further out the duct is longer (one undo step).
   const end = await faceAt(page, view, [-1.8, 0.08, 4]);
   expect(end.face).toBe('conduit-2:end:1');
-  if (process.env.SHOTS) await page.screenshot({ path: '/tmp/ex-1-survol-bout.png' });
   const [[tx, ty]] = await screen(view, [[-1.8, 0.08, 5.2]]) as [[number, number]];
   await page.mouse.down();
   await page.mouse.move(tx, ty, { steps: 8 });
   await expect(view).toHaveAttribute('data-duct-pull', '1.2');
-  if (process.env.SHOTS) await page.screenshot({ path: '/tmp/ex-2-tire-bout.png' });
   await page.mouse.up();
   await expect(view).toHaveAttribute('data-duct-points', '-2 0.8,-2 5.2');
 
   // Its side toward « conduit-1 », in the middle: pulled 1,2 m out, a branch joined to it.
   const side = await faceAt(page, view, [-1.65, 0.15, 2.5]);
   expect(side.face).toBe('conduit-2:side:0');
-  if (process.env.SHOTS) await page.screenshot({ path: '/tmp/ex-3-survol-cote.png' });
   const [[sx, sy]] = await screen(view, [[-0.8, 0.15, 2.5]]) as [[number, number]];
   await page.mouse.down();
   await page.mouse.move(sx, sy, { steps: 8 });
   await expect(view).toHaveAttribute('data-duct-pull', '1.2');
-  if (process.env.SHOTS) await page.screenshot({ path: '/tmp/ex-4-tire-cote.png' });
   await page.mouse.up();
   await expect(view).toHaveAttribute('data-duct-selected', 'conduit-3');
   await expect(view).toHaveAttribute('data-duct-points', '-0.8 2.5,-2 2.5');
   await expect(left.locator('[data-duct-message]')).toContainText('Branche posée');
-  if (process.env.SHOTS) {
     await page.mouse.move(1500, 900);
     await page.waitForTimeout(600);
     await page.screenshot({ path: '/tmp/ex-5-branche.png' });

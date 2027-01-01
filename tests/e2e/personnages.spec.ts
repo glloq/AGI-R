@@ -465,6 +465,12 @@ test('Personnages : combat, fin du personnage et schéma de ses humeurs', async 
   await expect(fight).toHaveAttribute('title', /3 tirs/);
   await sheet.locator('[data-character-figure="aim"]').fill('2');
   await expect(fight).toHaveAttribute('title', /vise 2 s/);
+  // Its life bar, shown by default, is its author's to take away.
+  const bar = sheet.locator('[data-character-fight-life]');
+  await expect(bar).toBeChecked();
+  await bar.uncheck();
+  await expect(bar).not.toBeChecked();
+  await expect(page.locator('[data-character-fight-beaten]')).toHaveCount(0);
   await sheet.locator('[data-character-fight-reactions]').click();
   await expect(page.locator('[data-character-moment-add] option', { hasText: 'tir encaissé' })).toHaveCount(2);
   // Its moods at a glance; one opens, and it may be out of action there.

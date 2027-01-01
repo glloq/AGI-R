@@ -2061,6 +2061,8 @@ export const roomDocumentSchema = z.strictObject({
     /** Its look and its rest (docs/238 § 4, `character-life.ts`). */
     life: z.optional(lifeSchema),
     armor: z.optional(armorSchema),
+    /** Its life bar above it, once R-01 has the laser; absent: as `showsLife` says (`life-bar.ts`). */
+    lifeBar: z.optional(z.boolean()),
     /** How near it hears R-01 at full speed, falling or bumping, whatever stands between them (m; docs/238 § 8); absent: it hears nothing. */
     hears: z.optional(num(1, 15)),
     /** What is its own in one of its modes, by the name of the mode (`mode-traits.ts`). */

@@ -1057,7 +1057,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
   function sheetOf(entity: Entity): Node[] {
     const character = characterOf(entity), room = editor.document!;
     if (!character) return [el('h2', {}, entity.label), hint('Cet objet n’est pas un personnage : il se règle dans Construire.')];
-    if (move === FIGHT) return [title('Combat'), fightSheet(entity, room, mode, { update, figure, laser: () => { const now = editor.document; if (now) editor.commit(withLaser(now), entity.id); }, move: id => chooseMove(entity, id), reactions: () => openSheet(MOMENTS) })];
+    if (move === FIGHT) return [title('Combat'), fightSheet(entity, room, mode, { update, figure, laser: () => { const now = editor.document; if (now) editor.commit(withLaser(now), entity.id); }, beaten: () => { const now = editor.document; if (now) editor.commit(layMoods(withLaser(now), entity.id, 'beaten'), entity.id); }, move: id => chooseMove(entity, id), reactions: () => openSheet(MOMENTS) })];
     if (move === MAP && modesOf(room, entity)) return [moodMap(entity, room, mode, { mood: name => { mode = name; openSheet(NATURE); }, passages: () => build(entity.id, 'modes'), reaction: id => openLogic({ at: 'reaction', id }) })];
     return SHEETS.has(move) ? behaviourSheet(entity, room) : moveSection(entity, room);
   }
