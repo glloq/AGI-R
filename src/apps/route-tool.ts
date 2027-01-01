@@ -195,6 +195,8 @@ export const TOOL_GROUPS: readonly { readonly key: ToolFamily; readonly label: s
 ];
 
 /** The rail button of a tool: what the home tile of « Outils » clicks. */
+/** Sent to the « Outils » tab, then to the tools' panel: closes the tool open (the help's visit, docs/247). */
+export const TOOLS_HOME = 'tools-home';
 export const railSelector = (tool: ToolEntry) => tool.kind === 'route' ? `[data-route-tool="${tool.key}"]` : tool.kind === 'duct' ? '[data-route-duct]' : tool.kind === 'doors' ? '[data-route-doors]' : tool.kind === 'rooms' ? '[data-route-rooms]' : tool.kind === 'teleport' ? '[data-route-teleport]' : tool.kind === 'notes' ? '[data-route-notes]' : tool.kind === 'equipment' ? `[data-route-equipment="${tool.key}"]` : `[data-route-soon="${tool.key}"]`;
 /** A sentence for each rule, in the steps of « Relier deux objets ». */
 const RULE_TEXT = (rule: ConnectRule) => rule.kind === 'floor' ? 'au sol, à angle droit, depuis le flanc qui fait face'
@@ -503,6 +505,8 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     ray: host.ray,
     grid: host.grid,
     guides: host.guides,
+    shown: id => host.shown?.(id) !== false,
+    inSight: y => host.inSight?.(y) !== false,
     ...(host.select ? { select: (id: string) => host.select!(id) } : {}),
   });
   sq<HTMLElement>('.route-side-main').append(doorTool.element);
@@ -552,6 +556,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     commit: room => host.commit(room),
     ray: host.ray,
     guides: segments => { trapGuides = segments; guides(); },
+    shown: id => host.shown?.(id) !== false,
     ...(host.inspectTool ? { inspect: (settings: HTMLElement | undefined) => {
       if (settings) {
         if (lines.selected !== undefined) lines.select(undefined);
@@ -642,6 +647,13 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
     if (active) host.leave();
     renderSide();
   };
+  // Closed from outside (`TOOLS_HOME`): no tool open any more.
+  side.addEventListener(TOOLS_HOME, () => {
+    equipment = undefined;
+    ductsOpen = doorsOpen = roomsOpen = trapsOpen = notesOpen = false;
+    if (active) host.leave();
+    renderSide();
+  });
   // The tool's crosses leave the view with its panel: « ← Tous les outils », another tab of the left column.
   if (typeof IntersectionObserver !== 'undefined') new IntersectionObserver(() => {
     if (ductsOpen && !ductTool.element.getClientRects().length) {

@@ -35,6 +35,10 @@ export interface DoorHost {
   select?(id: string): void;
   /** Lines drawn over the view: where the opening dragged would go. */
   guides?(segments: readonly Guide[]): void;
+  /** Whether the view draws this object: what its controls hide or cut away lets the click through (PORTES-2). */
+  shown?(id: string): boolean;
+  /** Whether the storey at that height is shown (« Étage seul »). */
+  inSight?(y: number): boolean;
 }
 
 type Vec3 = [number, number, number];
@@ -158,14 +162,21 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     }
   }
 
+  /** The walls and openings the author sees, with the floors in front of them when asked: a hidden one takes no click. */
+  const seen = (room: Room, ...kinds: NonNullable<Entity['structure']>[]) => room.entities.filter(entity => entity.structure !== undefined && kinds.includes(entity.structure) && host.shown?.(entity.id) !== false);
+  const storeySeen = (whole: FloorPlan, storey: number) => host.inSight?.(storeyElevation(whole, storey)) !== false;
+  /** An opening goes with its parts: all of them hidden or cut away, its hole is not there either. */
+  const openingSeen = (room: Room, whole: FloorPlan, id: string) => {
+    const parts = room.entities.filter(entity => planDoorOf(whole, entity.id)?.id === id && entity.structure !== 'trigger');
+    return !parts.length || parts.some(entity => host.shown?.(entity.id) !== false);
+  };
   /** The wall (or door) of the plan under the pointer, and the storey it stands on. */
   function wallAt(x: number, y: number): { at: [number, number]; storey: number } | undefined {
     const room = host.room();
     const whole = plan();
     if (!room || !whole) return undefined;
     const { origin, direction } = host.ray(x, y);
-    const walls = room.entities.filter((entity: Entity) => entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel');
-    const hit = pickHit({ entities: walls }, origin as Vec3, direction as Vec3);
+    const hit = pickHit({ entities: seen(room, 'wall', 'door', 'lintel') }, origin as Vec3, direction as Vec3);
     if (!hit) return undefined;
     let storey = 0;
     for (let next = 1; next < storeyCount(whole); next++) if (hit.point[1] >= storeyElevation(whole, next) - 0.01) storey = next;
@@ -178,7 +189,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const whole = pick.kind === 'crawl' ? plan() : undefined;
     if (!room || !whole || openingUnder(x, y)) return undefined;
     const { origin, direction } = host.ray(x, y);
-    const hit = surfaceHit(room.entities.filter((entity: Entity) => entity.structure === 'wall' || entity.structure === 'lintel'), origin as Vec3, direction as Vec3);
+    const hit = surfaceHit(seen(room, 'wall', 'lintel'), origin as Vec3, direction as Vec3);
     return hit && wallSpot(whole, hit, { ...lowSize, grid: Math.max(0.05, host.grid()) });
   }
   const lowSize = { width: OPENING_DEFAULTS.crawl.width, height: OPENING_DEFAULTS.crawl.height };
@@ -204,10 +215,9 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     const whole = plan();
     if (!room || !whole) return undefined;
     const { origin, direction } = host.ray(x, y);
-    const solid = room.entities.filter((entity: Entity) => entity.structure === 'wall' || entity.structure === 'door' || entity.structure === 'lintel' || entity.structure === 'floor');
-    const hit = pickHit({ entities: solid }, origin as Vec3, direction as Vec3);
+    const hit = pickHit({ entities: seen(room, 'wall', 'door', 'lintel', 'floor') }, origin as Vec3, direction as Vec3);
     const far = hit ? Math.hypot(...hit.point.map((value, axis) => value - origin[axis]!)) : Infinity;
-    const hole = openingThrough(whole, origin, direction);
+    const hole = openingThrough(whole, origin, direction, (storey, id) => storeySeen(whole, storey) && (id === undefined || openingSeen(room, whole, id)));
     if (hole && hole.distance * Math.hypot(...direction) < far) return hole.door;
     return hit && planDoorOf(whole, hit.entity.id)?.id;
   }
@@ -287,8 +297,8 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       if (reach > 0 && height >= 0) {
         let storey = 0;
         for (let next = 1; next < storeyCount(whole); next++) if (height >= storeyElevation(whole, next) - 0.01) storey = next;
-        const made = moveOpening(whole, id, storey, [origin[0]! + direction[0]! * reach, origin[2]! + direction[2]! * reach], step);
-        if ('plan' in made) return made;
+        const made = storeySeen(whole, storey) ? moveOpening(whole, id, storey, [origin[0]! + direction[0]! * reach, origin[2]! + direction[2]! * reach], step) : undefined;
+        if (made && 'plan' in made) return made;
       }
     }
     const found = wallAt(x, y);

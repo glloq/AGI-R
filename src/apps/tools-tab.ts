@@ -1,4 +1,4 @@
-import { TOOL_GROUPS, railSelector, type ToolEntry, type ToolFamily } from './route-tool';
+import { TOOLS_HOME, TOOL_GROUPS, railSelector, type ToolEntry, type ToolFamily } from './route-tool';
 
 /*
  * The « Outils » tab of the left panel (lot OU-1, greg 2026-12-11; lot OUTILS-2, greg 2026-12-18):
@@ -128,6 +128,11 @@ export function mountToolsTab(root: HTMLElement, panel: () => HTMLElement | unde
     hint.hidden = false;
     open.hidden = true;
   }
+  root.addEventListener(TOOLS_HOME, () => {
+    again = undefined;
+    showHome();
+    open.firstElementChild?.dispatchEvent(new Event(TOOLS_HOME));
+  });
   showFamily(family);
   return { showPanel, showHome };
 }

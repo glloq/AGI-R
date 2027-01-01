@@ -5,6 +5,7 @@
 .lab-guide > svg path { fill: rgb(5 9 12 / .68); }
 .lab-guide > svg rect { fill: none; stroke: #dba764; stroke-width: 2.5; }
 .lab-guide-card { position: absolute; box-sizing: border-box; width: min(390px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: auto; padding: 14px 16px; background: #17222b; border: 1px solid #dba764; border-radius: 10px; box-shadow: 0 12px 40px rgb(0 0 0 / .6); }
+.lab-guide[data-step$="/raccourcis"] .lab-guide-card { width: min(560px, calc(100vw - 16px)); }
 .lab-guide[data-waiting] .lab-guide-card { border-color: var(--line); }
 .lab-guide-card h2 { margin: 2px 0 8px; font-size: 18px; line-height: 1.25; }
 .lab-guide-card p { margin: 0 0 12px; }

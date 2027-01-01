@@ -1,12 +1,13 @@
 import { chapterOf, LAB_GUIDE, ROLES_STEP, type GuideAtelier, type GuideStep } from '../content/lab-guide';
 import { keyText } from '../core/keyboard';
+import { TOOLS_HOME } from './route-tool';
 import './lab-guide.css';
 
 /**
  * The visit of the Lab (docs/247): the part explained stays lit, a card beside it. « Aide » plays
  * the chapter of the open atelier, then its shortcuts; « Tout le tuto » plays every chapter, opening
  * the ateliers one after the other. A modal window over the Lab: neither a click nor a key reaches
- * the level behind it. It presses only tabs and fold buttons, and puts them back when it closes.
+ * the level behind it. It presses only tabs, tools' tiles and fold buttons, and puts them back when it closes.
  */
 const ATELIERS: Readonly<Record<GuideAtelier, string>> = {
   construire: '[data-atelier-build]', animer: '[data-animate-mode]', personnages: '[data-characters-mode]', orchestrer: '[data-automate-mode]',
@@ -63,6 +64,25 @@ export function openLabGuide(shell: HTMLElement, robotCommands: () => void) {
   let boxes: Box[] = [];
   const pressedBefore = [...shell.querySelectorAll<HTMLElement>(TABS)];
   const unfolded = new Set<HTMLElement>();
+  const toolOpen = () => find('[data-tool-tile][aria-pressed="true"]')?.dataset.toolTile;
+  const toolBefore = toolOpen();
+  /** The tool the visit opened itself. */
+  let toolShown: string | undefined;
+  let toolsUsed = false;
+  /** Opens a tool of « Outils » (none: closes the one the visit opened), its family first. */
+  function useTool(key: string | undefined) {
+    if (!key) {
+      if (toolShown) find('[data-left-tools]')?.dispatchEvent(new Event(TOOLS_HOME));
+      toolShown = undefined;
+      return;
+    }
+    find('[data-left-tab="tools"]')?.click();
+    const tile = find(`[data-tool-tile="${key}"]`);
+    if (!tile || toolOpen() === key) return;
+    toolShown = key;
+    toolsUsed = true;
+    tile.click();
+  }
 
   const dialog = document.createElement('dialog');
   dialog.className = 'lab-guide';
@@ -162,6 +182,7 @@ export function openLabGuide(shell: HTMLElement, robotCommands: () => void) {
     dialog.dataset.waiting = '';
     draw();
     if (!keysShown) {
+      if (!step.tool) useTool(undefined);
       const atelier = chapter().atelier;
       if (openAtelier() !== atelier) {
         find(ATELIERS[atelier])?.click();
@@ -171,6 +192,7 @@ export function openLabGuide(shell: HTMLElement, robotCommands: () => void) {
         unfolded.add(edge);
         edge.click();
       }
+      if (step.tool) useTool(step.tool);
       if (step.open) {
         if (!await until(() => !!find(step.open!)?.checkVisibility(), PART_WAIT, token)) return;
         find(step.open)?.click();
@@ -210,6 +232,7 @@ export function openLabGuide(shell: HTMLElement, robotCommands: () => void) {
     clearInterval(follow);
     removeEventListener('resize', place);
     dialog.remove();
+    if (toolsUsed) useTool(toolBefore);
     for (const tab of pressedBefore) if (tab.isConnected && tab.getAttribute('aria-selected') !== 'true') tab.click();
     for (const edge of unfolded) if (edge.isConnected && edge.getAttribute('aria-pressed') === 'true') edge.click();
     // The whole visit ends where a level begins.

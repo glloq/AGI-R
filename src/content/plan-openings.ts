@@ -32,8 +32,9 @@ export function bareOpenings(room: Pick<Room, 'entities' | 'floorPlan'>): PlanDo
 /**
  * The opening whose hole a ray goes through first on a storey `shown`, and how far (m along a unit
  * direction): the caller compares it with the first solid thing hit.
+ * `shown` is asked for a storey, then for each opening of it the ray goes through.
  */
-export function openingThrough(plan: FloorPlan, origin: Vec3, direction: Vec3, shown: (storey: number) => boolean = () => true): { door: string; storey: number; distance: number } | undefined {
+export function openingThrough(plan: FloorPlan, origin: Vec3, direction: Vec3, shown: (storey: number, door?: string) => boolean = () => true): { door: string; storey: number; distance: number } | undefined {
   let best: { door: string; storey: number; distance: number } | undefined;
   for (let storey = 0; storey < storeyCount(plan); storey++) {
     if (!shown(storey)) continue;
@@ -48,7 +49,7 @@ export function openingThrough(plan: FloorPlan, origin: Vec3, direction: Vec3, s
       if (distance <= 0 || (best && best.distance <= distance)) continue;
       const at = origin[along]! + direction[along]! * distance;
       const y = origin[1]! + direction[1]! * distance - floor - doorBase(segment.door, segments);
-      if (at >= segment.from && at <= segment.to && y >= 0 && y <= segment.door.height) best = { door: segment.door.id, storey, distance };
+      if (at >= segment.from && at <= segment.to && y >= 0 && y <= segment.door.height && shown(storey, segment.door.id)) best = { door: segment.door.id, storey, distance };
     }
   }
   return best;

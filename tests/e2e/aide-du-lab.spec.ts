@@ -31,6 +31,30 @@ for (const scene of ['vide', 'complexe']) test(`tout le tuto : chaque étape mon
   await expect(page.locator('[data-edit-undo]')).toBeDisabled();
 });
 
+test('Aide : un outil ouvert par la visite se referme, celui de l’auteur revient', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 120_000 : 60_000);
+  await openLab(page, 'vide');
+  await page.locator(hooks.leftTab.outils).click();
+  const tile = (key: string) => page.locator(`[data-tool-tile="${key}"]`);
+  const visit = async (step: string) => {
+    await page.locator(hooks.open.aide).click();
+    while (await guide(page).getAttribute('data-step') !== step) await guide(page).locator(hooks.guide.suivant).click();
+    await expect(guide(page)).not.toHaveAttribute('data-waiting', '');
+  };
+  await visit('construire/escaliers');
+  await expect(tile('stairs')).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(tile('stairs')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-tools-open]')).toBeHidden();
+  await tile('doors').click();
+  await visit('construire/catalogue');
+  await page.keyboard.press('Escape');
+  await expect(tile('doors')).toHaveAttribute('aria-pressed', 'true');
+  await expect(tile('rooms')).toHaveAttribute('aria-pressed', 'false');
+  await expect(page.locator('[data-tools-open]')).toBeVisible();
+  await expect(page.locator('[data-edit-undo]')).toBeDisabled();
+});
+
 test('Aide : le chapitre de l’onglet ouvert, ses raccourcis, puis tout revient en place', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 60_000);
   await openLab(page, 'vide', 'orchestrer');
