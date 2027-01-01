@@ -3165,6 +3165,12 @@ export class World {
     };
   }
 
+  /** The life left of the characters that show it, 0 to 1, as long as R-01 has its laser; those out of action show none. */
+  get lives(): ReadonlyMap<string, number> | undefined {
+    if (!this.lasers || !this.can('laser')) return undefined;
+    return this.lasers.lives(this.room, entity => modeNow(this.room, entity, entity.modes && this.signals.get(entity.modes)), id => this.slimes?.actor(id)?.order === 'asleep');
+  }
+
   /** What a character has of its own in the mode it is in (docs/238 § 4). */
   private traits(entity: Entity) {
     const mode = entity.modeTraits && modeNow(this.room, entity, this.signals.get(entity.modes!));

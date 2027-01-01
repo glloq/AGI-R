@@ -152,6 +152,7 @@ import { INDICATOR_GLOW, LampGlows, type GlowLamp } from './lamp-glows';
 import type { EditBatches } from './edit-batches';
 import type { LampBeam } from './lamp-beam';
 import type { LaserShow } from './laser-show';
+import type { LifeBars, LifeSpot } from './life-bars';
 import type { ThrowAim } from './throw-aim';
 import { FIXED_GRID, reachedByLamps } from './fixed-lights';
 import { decorInk, inkBox, inkClasses, inkUnion, type InkBox } from './ink-classes';
@@ -1941,6 +1942,7 @@ export class View {
       if (this.throwAim.update(held && world.throwPath(held.id, toss.power!), held ? held.size[1] / 2 : 0)) this.changes++;
     } else if (look.toss) void this.loadThrowAim();
     const shots = world.lasers?.shots;
+    this.lifeBars?.update(this.still ? [] : this.livesOf(world), this.camera);
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
     const fov = shot ? shot.fov : zoom;
@@ -3578,16 +3580,35 @@ export class View {
   }
 
   private laserShow?: LaserShow;
+  private lifeBars?: LifeBars;
+  private lifeKey = '';
+  private readonly lifeAt = new T.Vector3();
+  /** Where the life bars go (docs/238 § 7): above what is seen and not out of action. */
+  private livesOf(world: World): LifeSpot[] {
+    const lives = world.lives, key = lives?.size ? JSON.stringify([...lives]) : '';
+    if (key !== this.lifeKey) { this.lifeKey = key; this.expose('lives', key); this.changes++; }
+    if (!key) return [];
+    const spots: LifeSpot[] = [], top = ({ size }: Entity, [x, y, z]: readonly number[], left: number) => { if (left) spots.push({ at: [x!, y! + size[1] / 2, z!], left }); };
+    const rest = new Map(lives);
+    for (const { entity, object } of this.dynamic) {
+      const left = rest.get(entity.id);
+      if (left !== undefined && rest.delete(entity.id) && object.visible) top(entity, object.getWorldPosition(this.lifeAt).toArray(), left);
+    }
+    // What never moves is drawn with the walls.
+    if (rest.size) for (const entity of world.room.entities) top(entity, entity.position, rest.get(entity.id) ?? 0);
+    return spots;
+  }
   private laserLoading = false;
   private laserTicks = 1;
   /** The hatch and the shots (docs/165): with the first image of a level where R-01 has the laser, else with the first shot. */
   private async loadLaser() {
     if (this.laserLoading) return;
     this.laserLoading = true;
-    const [{ LaserShow }, { LASER }] = await Promise.all([import('./laser-show'), import('../runtime/laser')]);
+    const [{ LaserShow }, { LASER }, { LifeBars }] = await Promise.all([import('./laser-show'), import('../runtime/laser'), import('./life-bars')]);
     if (this.disposed) return;
     this.laserTicks = LASER.shown;
     this.laserShow = new LaserShow(this.scene);
+    this.lifeBars = new LifeBars(this.scene);
     this.changes++;
   }
 
@@ -4015,6 +4036,7 @@ export class View {
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.laserShow?.dispose();
+    this.lifeBars?.dispose();
     this.throwAim?.dispose();
     this.roomMask.dispose();
     this.lease.dispose();
