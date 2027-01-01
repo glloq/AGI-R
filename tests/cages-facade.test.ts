@@ -1,14 +1,16 @@
 // Docs/252 (greg 2027-01-01) : la cage d'escalier se pose comme un ascenseur, contre l'extérieur d'une pièce, avec une
 // entrée du même côté à chaque étage ; la cage à tapis roulant aussi, dans les deux sens.
 import { describe, expect, it } from 'vitest';
-import { checkFloorPlan, floorPlanEntities, floorPlanRoom, singleRoomPlan } from '../src/content/floor-plan';
+import { checkFloorPlan, floorPlanEntities, floorPlanRoom, rebuiltByPlan, singleRoomPlan } from '../src/content/floor-plan';
 import { cageShape } from '../src/content/floor-plan-cages';
 import { storeyElevation, storeyPlan } from '../src/content/floor-plan-storeys';
 import { levelPassages } from '../src/content/level-passages';
 import { floorPlanSchema, type FloorPlan } from '../src/content/room';
 import { roomSchema } from '../src/content/room-migrations';
+import { moveOpening } from '../src/content/room-stack';
 import { roomBeside } from '../src/content/rooms-in-view';
-import { addCore, CORE_KINDS, coreNeeds, coreSpot, coreWays, planCores, removeCore, setCoreTwoWay, type Climber, type CoreKind } from '../src/content/stair-cores';
+import { addCore, CORE_KINDS, coreNeeds, coreSpot, coreWays, planCores, removeCore, setCoreTop, setCoreTwoWay, type Climber, type CoreKind } from '../src/content/stair-cores';
+import { viewTops } from '../src/rendering/room-mask';
 import { World } from '../src/runtime/world';
 
 /** One room of 6 × 5 m on each of `count` storeys. */
@@ -44,12 +46,13 @@ describe('cage posée contre l’extérieur d’une pièce', () => {
       // One opening a storey, one over the other.
       expect(plan.doors.map(door => door.storey ?? 0).sort()).toEqual([0, 1, 2]);
       expect(new Set(plan.doors.map(door => `${door.x} ${door.z} ${door.width}`)).size).toBe(1);
-      // Right in front of the lane of the way in, which is the way out too.
+      // Onto the landing of the way in, which is the way out too.
       const stairs = plan.stairs.find(item => item.core === id)!;
       const shape = cageShape(stairs, storeyElevation(plan, 1));
       expect(shape.exit).toEqual(shape.entrance);
       const across2 = towards[1] === 'x' ? 'z' : 'x';
-      expect(stairs[across2]).toBeCloseTo(plan.doors[0]![across2], 6);
+      const [low, size] = across2 === 'x' ? [shape.front!.x, shape.front!.width] : [shape.front!.z, shape.front!.depth];
+      expect(Math.abs(plan.doors[0]![across2] - low - size / 2)).toBeLessThan(0.09);
       expect(planCores(plan)).toMatchObject([{ id, kind, climber: 'robot', from: 0, to: 2 }]);
     });
   }
@@ -103,44 +106,49 @@ describe('cage posée contre l’extérieur d’une pièce', () => {
   });
 });
 
-describe('jouée par R-01, trois étages', () => {
-  type Point = [number, number];
-  /** From the room's side of the way in, up every flight, out on the last storey. */
-  function route(plan: FloorPlan) {
-    const first = plan.stairs[0]!;
-    const sign = first.direction[0] === '+' ? 1 : -1;
-    const out: Point = first.direction[1] === 'x' ? [first.x - sign * 0.8, first.z] : [first.x, first.z - sign * 0.8];
-    const points: Point[] = [out];
-    for (const stairs of [...plan.stairs].sort((a, b) => (a.storey ?? 0) - (b.storey ?? 0))) {
-      const shape = cageShape(stairs, storeyElevation(plan, (stairs.storey ?? 0) + 1) - storeyElevation(plan, stairs.storey ?? 0));
-      const half = (stairs.climber ? 1 : 0.6) / 2;
-      for (const { rect, slope } of shape.flights) {
-        const [x0, x1, z0, z1, mx, mz] = [rect.x, rect.x + rect.width, rect.z, rect.z + rect.depth, rect.x + rect.width / 2, rect.z + rect.depth / 2];
-        points.push(...({ '+x': [[x0 - half, mz], [x1 + half, mz]], '-x': [[x1 + half, mz], [x0 - half, mz]], '+z': [[mx, z0 - half], [mx, z1 + half]], '-z': [[mx, z1 + half], [mx, z0 - half]] } as Record<string, Point[]>)[slope]!);
-      }
-      points.push([...shape.inner!]);
+type Point = [number, number];
+/** From the room's side of the way in, up every flight, out on the last storey. */
+function route(plan: FloorPlan) {
+  const first = plan.stairs[0]!;
+  const core = plan.rooms.find(item => item.core === first.core)!;
+  const [door] = plan.doors.filter(item => !item.storey);
+  const away = (at: number, low: number, size: number) => (Math.abs(at - low) < 0.01 ? -1 : Math.abs(at - low - size) < 0.01 ? 1 : 0);
+  const off: Point = [away(door!.x, core.x, core.width), away(door!.z, core.z, core.depth)];
+  const out: Point = [door!.x + off[0] * 0.8, door!.z + off[1] * 0.8];
+  // Straight through the opening, then to the first lane.
+  const within: Point = [door!.x - off[0] * (first.climber ? 0.575 : 0.375), door!.z - off[1] * (first.climber ? 0.575 : 0.375)];
+  const points: Point[] = [out, within];
+  for (const stairs of [...plan.stairs].sort((a, b) => (a.storey ?? 0) - (b.storey ?? 0))) {
+    const shape = cageShape(stairs, storeyElevation(plan, (stairs.storey ?? 0) + 1) - storeyElevation(plan, stairs.storey ?? 0));
+    const half = (stairs.climber ? 1 : 0.6) / 2;
+    for (const { rect, slope } of shape.flights) {
+      const [x0, x1, z0, z1, mx, mz] = [rect.x, rect.x + rect.width, rect.z, rect.z + rect.depth, rect.x + rect.width / 2, rect.z + rect.depth / 2];
+      points.push(...({ '+x': [[x0 - half, mz], [x1 + half, mz]], '-x': [[x1 + half, mz], [x0 - half, mz]], '+z': [[mx, z0 - half], [mx, z1 + half]], '-z': [[mx, z1 + half], [mx, z0 - half]] } as Record<string, Point[]>)[slope]!);
     }
-    return [...points, out];
+    points.push([...shape.inner!]);
   }
-  function walk(world: World, points: readonly Point[]) {
-    for (const [tx, tz] of points) {
-      let gap = Infinity;
-      for (let i = 0; i < 500; i++) {
-        const [dx, dz] = [tx - world.player[0], tz - world.player[2]];
-        gap = Math.hypot(dx, dz);
-        if (gap < 0.05) break;
-        world.step(dx / gap, dz / gap, 1 / 30);
-      }
-      if (gap >= 0.05) throw new Error(`bloqué vers ${tx.toFixed(2)} ${tz.toFixed(2)} : ${world.player.map(value => value.toFixed(2)).join(' ')}`);
+  return [...points, within, out];
+}
+function walk(world: World, points: readonly Point[]) {
+  for (const [tx, tz] of points) {
+    let gap = Infinity;
+    for (let i = 0; i < 500; i++) {
+      const [dx, dz] = [tx - world.player[0], tz - world.player[2]];
+      gap = Math.hypot(dx, dz);
+      if (gap < 0.05) break;
+      world.step(dx / gap, dz / gap, 1 / 30);
     }
+    if (gap >= 0.05) throw new Error(`bloqué vers ${tx.toFixed(2)} ${tz.toFixed(2)} : ${world.player.map(value => value.toFixed(2)).join(' ')}`);
   }
-  const play = (plan: FloorPlan, mode: 'compact' | 'humanoid', at: Point) => {
-    const made = floorPlanRoom(plan, 'tour', 'Tour');
-    const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: [mode], start: mode } } }));
-    [world.player[0], world.player[2]] = at;
-    return world;
-  };
+}
+const play = (plan: FloorPlan, mode: 'compact' | 'humanoid', at: Point) => {
+  const made = floorPlanRoom(plan, 'tour', 'Tour');
+  const world = new World(roomSchema.parse({ ...made, settings: { ...made.settings, robotModes: { allowed: [mode], start: mode } } }));
+  [world.player[0], world.player[2]] = at;
+  return world;
+};
 
+describe('jouée par R-01, trois étages', () => {
   for (const [kind, climber, side] of [['landing', 'robot', 0], ['landing', 'human', 1], ['around', 'robot', 2], ['around', 'human', 0], ['belt', 'robot', 3], ['belt', 'robot', 0]] as const) {
     it(`${kind} ${climber}, mur ${SIDES[side][1]} : monte au 2e, sort, rentre et redescend`, () => {
       const { plan } = laid(tower(3), kind, climber, 2, SIDES[side][0]);
@@ -185,17 +193,125 @@ describe('jouée par R-01, trois étages', () => {
       while (Math.abs(world.player[0] - from) < 0.55) world.step(way, 0, 1 / 30);
       for (let i = 0; i < 240; i++) world.step(0, 0, 1 / 30);
     };
-    walk(world, points.slice(0, 2));
-    ride(shape.flights[0]!, points[1]![0]);
+    walk(world, points.slice(0, 3));
+    ride(shape.flights[0]!, points[2]![0]);
     expect(world.player[1]).toBeCloseTo(storeyElevation(plan, 1) / 2, 1);
-    walk(world, points.slice(2));
-    walk(world, [[...shape.inner!], points.at(-3)!]);
+    walk(world, points.slice(3));
+    walk(world, [points.at(-2)!, [...shape.inner!], points.at(-4)!]);
     const top = world.player[1];
-    ride(shape.flights[1]!, points.at(-3)![0]);
+    ride(shape.flights[1]!, points.at(-4)![0]);
     expect(world.player[1]).toBeLessThan(top - 1);
     // Kept by a save: the way the belts took.
     const saved = JSON.parse(JSON.stringify(world.snapshot()));
     expect(World.restore(world.room, saved)?.snapshot()).toEqual(world.snapshot());
+  });
+});
+
+describe('les murs et l’ouverture de la cage sont ceux du plan (docs/252)', () => {
+  /** A room against each side of the shaft, on both storeys: its opening may go to any of its walls. */
+  function around(kind: CoreKind, climber: Climber = 'robot') {
+    const { plan: made, id } = laid(tower(2), kind, climber, 1);
+    const shaft = made.rooms.find(item => item.core === id)!;
+    const model = made.rooms.find(item => !item.core)!;
+    const rooms = [0, 1].flatMap(storey => [
+      { ...model, id: `nord-${storey}`, label: `Nord ${storey}`, x: shaft.x, z: shaft.z - 3, width: shaft.width, depth: 3, ...(storey ? { storey } : {}) },
+      { ...model, id: `sud-${storey}`, label: `Sud ${storey}`, x: shaft.x, z: shaft.z + shaft.depth, width: shaft.width, depth: 3, ...(storey ? { storey } : {}) },
+      { ...model, id: `est-${storey}`, label: `Est ${storey}`, x: shaft.x + shaft.width, z: shaft.z, width: 3, depth: shaft.depth, ...(storey ? { storey } : {}) },
+    ]);
+    return { plan: floorPlanSchema.parse({ ...made, rooms: [...made.rooms, ...rooms] }), shaft };
+  }
+  const moved = (plan: FloorPlan, x: number, z: number, storey = 0) => {
+    const before = roomSchema.parse(floorPlanRoom(plan, 'tour', 'Tour'));
+    return rebuiltByPlan(before, { ...plan, doors: plan.doors.map(door => ((door.storey ?? 0) === storey ? { ...door, x, z } : door)) }).floorPlan! as FloorPlan;
+  };
+
+  it('aucun mur contre ceux de la pièce : il ne reste à la cage que son noyau', () => {
+    for (const kind of ['landing', 'around', 'belt'] as const) {
+      const { plan, id } = laid(tower(2), kind, 'robot', 1);
+      const own = floorPlanEntities(plan).find(item => item.id === `plan-stairs-${plan.stairs[0]!.id}-murs`)!;
+      // Short of the walls by a lane at least, but for the rail beside the last landing.
+      const { inside } = cageShape(plan.stairs[0]!, storeyElevation(plan, 1));
+      expect(own.size[0]).toBeLessThan(inside.width - 0.5);
+      expect(own.size[2]).toBeLessThan(inside.depth - (kind === 'around' ? 0.5 : 1));
+      // The landing is flush with the floor of the storey above, and meets the face of the wall.
+      const shaft = plan.rooms.find(item => item.core === id)!;
+      expect(cageShape(plan.stairs[0]!, 2.76).front!.x - shaft.x).toBeCloseTo(0.075, 6);
+    }
+  });
+
+  for (const kind of ['landing', 'around', 'belt'] as const) for (const where of ['glissée', 'nord', 'sud', 'est'] as const) {
+    it(`${kind}, ouverture ${where} : la cage la suit, l’autre étage aussi, et R-01 monte et redescend`, () => {
+      const { plan, shaft } = around(kind);
+      const [x, z] = { glissée: [shaft.x, shaft.z + 0.6], nord: [shaft.x + shaft.width - 0.6, shaft.z], sud: [shaft.x + 0.6, shaft.z + shaft.depth], est: [shaft.x + shaft.width, shaft.z + shaft.depth / 2] }[where] as [number, number];
+      const next = moved(plan, x, z);
+      expect(checkFloorPlan(next)).toEqual([]);
+      const [low, high] = [next.doors.find(door => !door.storey)!, next.doors.find(door => door.storey === 1)!];
+      expect(Math.hypot(low.x - x, low.z - z)).toBeLessThan(kind === 'around' ? 1.1 : 0.2);
+      // On another wall: the other storey's opening went to the same place.
+      if (where !== 'glissée') expect([high.x, high.z]).toEqual([low.x, low.z]);
+      const points = route(next);
+      const world = play(next, 'compact', points[0]!);
+      walk(world, points);
+      expect(world.player[1]).toBeCloseTo(storeyElevation(next, 1), 2);
+      walk(world, [...points].reverse());
+      expect(world.player[1]).toBeCloseTo(0, 2);
+    });
+  }
+
+  it('déplacée à l’étage, celle du bas la suit ; une pièce tracée ensuite s’ouvre au même endroit', () => {
+    const { plan, shaft } = around('belt');
+    const next = moved(plan, shaft.x + shaft.width, shaft.z + 0.6, 1);
+    expect(next.doors.every(door => door.x === shaft.x + shaft.width)).toBe(true);
+    const way = coreWays(next).get(shaft.core!)!;
+    expect(way).toMatchObject({ axis: 'z', x: next.doors[0]!.x, z: next.doors[0]!.z });
+  });
+
+  it('glissée trop près d’un coin dans la vue, elle se pose au plus près ; l’escalier fait demi-tour', () => {
+    const { plan, shaft } = around('belt');
+    const made = moveOpening(plan, plan.doors.find(door => !door.storey)!.id, 0, [shaft.x + shaft.width - 0.2, shaft.z + shaft.depth], 0.05);
+    if ('reason' in made) throw new Error(made.reason);
+    const next = rebuiltByPlan(roomSchema.parse(floorPlanRoom(plan, 'tour', 'Tour')), made.plan).floorPlan! as FloorPlan;
+    expect(next.stairs[0]!.direction).toBe('-x');
+    expect(next.doors.map(door => door.x)).toEqual([next.doors[0]!.x, next.doors[0]!.x]);
+    expect(shaft.x + shaft.width - next.doors[0]!.x).toBeCloseTo(0.61, 2);
+  });
+
+  it.each([['landing', 'robot'], ['around', 'human'], ['belt', 'robot']] as const)('%s (%s) : monter plus haut après la pose donne la cage posée d’emblée à cette hauteur, et redescendre revient', (kind, climber) => {
+    const entities = (plan: FloorPlan) => floorPlanEntities(plan).map(item => JSON.stringify(item)).sort();
+    for (const storeys of [2, 4]) {
+      const low = laid(tower(storeys), kind, climber, 1);
+      const high = setCoreTop(low.plan, low.id, 3);
+      if ('reason' in high) throw new Error(high.reason);
+      expect(checkFloorPlan(high.plan)).toEqual([]);
+      expect(entities(high.plan)).toEqual(entities(laid(tower(storeys), kind, climber, 3).plan));
+      const back = setCoreTop(high.plan, low.id, 1);
+      if ('reason' in back) throw new Error(back.reason);
+      expect(entities(back.plan)).toEqual(entities(low.plan));
+    }
+  });
+
+  it('monter plus haut est refusé quand une pièce occupe la place, et dit laquelle', () => {
+    const { plan, id } = laid(tower(3), 'belt', 'robot', 1);
+    const shaft = plan.rooms.find(item => item.core === id)!;
+    const over = floorPlanSchema.parse({ ...plan, rooms: [...plan.rooms, { ...plan.rooms[0]!, id: 'bureau', label: 'Bureau', storey: 2, x: shaft.x, z: shaft.z, width: shaft.width, depth: shaft.depth }] });
+    expect(setCoreTop(over, id, 2)).toEqual({ reason: expect.stringContaining('Étage 2 occupe la place') as string });
+    expect(setCoreTop(plan, id, 0)).toHaveProperty('reason');
+  });
+
+  it('du bas de la cage, l’étage du dessus se dessine ; la pièce d’à côté aussi, par l’ouverture', () => {
+    const { plan, id } = laid(tower(3), 'belt', 'robot', 2);
+    const tops = viewTops(plan);
+    const of = (test: (room: FloorPlan['rooms'][number]) => boolean) => plan.rooms.flatMap((item, index) => (test(item) ? [tops[index]] : []));
+    expect(of(item => item.core === id)).toEqual([1, 2, 2]);
+    expect(of(item => !item.core && !item.storey)).toEqual([1]);
+  });
+
+  it('une deuxième ouverture sur les marches est refusée, en mots ; rien derrière à l’autre étage : pareil', () => {
+    const { plan, shaft } = around('landing');
+    const room = roomSchema.parse(floorPlanRoom(plan, 'tour', 'Tour'));
+    expect(() => rebuiltByPlan(room, { ...plan, doors: [...plan.doors, { ...plan.doors[0]!, id: 'seconde', x: shaft.x + shaft.width, z: shaft.z + shaft.depth / 2 }] })).toThrow(/tomberait sur les marches/);
+    const bare = { ...plan, rooms: plan.rooms.filter(item => item.id !== 'est-1') };
+    expect(() => moved(floorPlanSchema.parse(bare), shaft.x + shaft.width, shaft.z + shaft.depth / 2)).toThrow();
   });
 });
 

@@ -1478,6 +1478,12 @@ export const floorPlanSchema = z.strictObject({
      */
     sides: z.optional(z.tuple([z.enum(['auto', 'none', 'rail', 'wall']), z.enum(['auto', 'none', 'rail', 'wall'])])),
     closet: z.optional(z.literal(true)),
+    /**
+     * Where the closet's low door stands (docs/255; absent: in the middle of its high end): in a long
+     * side (left or right of the way up), `at` metres from the foot of the flight; or across its high
+     * `end`, from the low edge of the flight.
+     */
+    closetDoor: z.optional(z.strictObject({ side: z.enum(['left', 'right', 'end']), at: num(0, 40) })),
     camera: z.optional(z.literal(false)),
     /**
      * A stairwell for people (lot ESC-1, greg 2026-12-18, optional): `spiral` or `switchback` with

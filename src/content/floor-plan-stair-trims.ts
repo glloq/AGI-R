@@ -2,6 +2,7 @@ import { stairRailColliders } from '../geometry/stair-rail';
 import { numberedName } from './numbered-name';
 import type { Rect } from './plan-rects';
 import type { Entity, FloorPlan } from './room';
+import { underside, undersideReach, wallAlong } from './under-flight';
 
 /*
  * What goes round a flight of storey stairs (greg 2026-12-11, answers 283-286): on each long side
@@ -14,12 +15,9 @@ type Stairs = FloorPlan['stairs'][number];
 export type StairSide = 'auto' | 'none' | 'rail' | 'wall';
 type Finish = { readonly material: string; readonly tint?: string };
 
-/** Thickness under the nosing line of an open flight: the engine's `OPEN_UNDERSIDE` (runtime/terrain.ts, a test keeps them equal). */
-export const FLIGHT_UNDERSIDE = 0.12;
-
 const round = (value: number) => Math.round(value * 10000) / 10000;
 /** Height of a railing or handrail over the nosing line, thickness of a side wall, the closet's door. */
-export const TRIM = { rail: 0.9, railDepth: 0.04, handrail: 0.08, wall: 0.1, door: { width: 0.7, height: 1, approach: 0.9 } } as const;
+export const TRIM = { rail: 0.9, railDepth: 0.04, handrail: 0.08, wall: 0.1, door: { width: 0.7, height: 1, approach: 0.9 }, panel: 0.05 } as const;
 /** Gap between the edge of a flight and its railing, and the width a railing takes from it. */
 const RAIL_GAP = 0.005;
 export const RAIL_INSIDE = RAIL_GAP + TRIM.railDepth;
@@ -45,14 +43,14 @@ export function flightSides({ rect, alongX, sign }: Flight) {
 }
 
 /** Whether a side lies along a wall of a room of that storey (its line within 12 cm of a room's edge). */
-function alongWall(rooms: FloorPlan['rooms'], flight: Flight, side: { line: number; out: number }) {
+function alongWall(rooms: FloorPlan['rooms'], flight: Flight, side: { line: number; out: number }, reach = 0.12) {
   const { rect, alongX } = flight;
   return rooms.some(room => {
     const [from, to, edge] = alongX
       ? [room.x, room.x + room.width, side.out < 0 ? room.z : room.z + room.depth]
       : [room.z, room.z + room.depth, side.out < 0 ? room.x : room.x + room.width];
     const [a, b] = alongX ? [rect.x, rect.x + rect.width] : [rect.z, rect.z + rect.depth];
-    return Math.abs(edge - side.line) < 0.12 && a > from - 0.05 && b < to + 0.05;
+    return Math.abs(edge - side.line) < reach && a > from - 0.05 && b < to + 0.05;
   });
 }
 
@@ -148,7 +146,7 @@ export function stairTrims(stairs: Stairs, flight: Flight, rooms: FloorPlan['roo
       } as Entity);
     }
   });
-  if (stairs.closet) entities.push(...closet(stairs, flight, modes, finish));
+  if (stairs.closet) entities.push(...closet(stairs, flight, rooms, finish));
   return entities;
 }
 
@@ -159,62 +157,115 @@ function handrailKind(alongX: boolean, sign: number, out: number) {
   return plusZ === out ? 1 : 2;
 }
 
+/** Where the low door of a closet stands: across its high end, or in one of its long sides. */
+type ClosetDoor = NonNullable<Stairs['closetDoor']>;
+
+/** What the closet closes itself: each long side but one along a wall of the room or walled by the stairs. */
+function closetSides(stairs: Pick<Stairs, 'sides'>, rooms: FloorPlan['rooms'], flight: Flight): readonly [boolean, boolean] {
+  const modes = sideModes(stairs, rooms, flight);
+  const [left, right] = flightSides(flight).map((side, index) => modes[index] !== 'wall' && !alongWall(rooms, flight, side, 0.065));
+  return [left!, right!];
+}
+
+/** The door as it can stand, in the middle of the high end by default; its place measured from the flight's foot along a side, from the low edge of the flight across its end. */
+function closetDoor(stairs: Pick<Stairs, 'sides' | 'closetDoor'>, rooms: FloorPlan['rooms'], flight: Flight) {
+  const across = flight.alongX ? flight.rect.depth : flight.rect.width;
+  const height = round(Math.min(TRIM.door.height, underside(flight, flight.run) - 0.05));
+  const asked = stairs.closetDoor;
+  const clamp = (value: number, low: number, high: number) => round(Math.max(low, Math.min(high, value)));
+  if (asked && asked.side !== 'end' && closetSides(stairs, rooms, flight)[asked.side === 'left' ? 0 : 1]) {
+    // Where the underside is over it, and clear of the panel of the high end.
+    const half = TRIM.door.width / 2;
+    const [low, high] = [undersideReach(flight, height + 0.05) + half, flight.run - TRIM.panel - 0.05 - half];
+    if (high >= low) return { side: asked.side, at: clamp(asked.at, low, high), width: TRIM.door.width, height };
+  }
+  const width = Math.min(TRIM.door.width, across - 0.2);
+  return { side: 'end' as const, at: asked?.side === 'end' ? clamp(asked.at, width / 2 + 0.1, across - width / 2 - 0.1) : round(across / 2), width, height };
+}
+
+/** The place of the door of a closet moved to a point of the ground (greg 2027-01-01): in the nearest of its walls that can hold it. */
+export function closetDoorTo(stairs: Pick<Stairs, 'sides'>, rooms: FloorPlan['rooms'], flight: Flight, x: number, z: number): ClosetDoor {
+  const { rect, alongX, sign, run } = flight;
+  const [along, across] = alongX ? [x, z] : [z, x];
+  const [low, edge] = alongX ? [rect.x, rect.z] : [rect.z, rect.x];
+  const distance = sign > 0 ? along - low : low + run - along;
+  const closed = closetSides(stairs, rooms, flight);
+  const places = [
+    { far: Math.abs(run - distance), door: { side: 'end' as const, at: round(across - edge) } },
+    ...flightSides(flight).flatMap((side, index) => (closed[index] ? [{ far: Math.abs(across - side.line), door: { side: index ? 'right' as const : 'left' as const, at: round(distance) } }] : [])),
+  ];
+  const { door } = places.reduce((best, item) => (item.far < best.far - 1e-6 ? item : best));
+  const { side, at } = closetDoor({ ...stairs, closetDoor: door }, rooms, flight);
+  return { side, at };
+}
+
 /**
- * A closet under an open flight (284): side panels under it where no wall of the room stands, and
- * across its high end a panel with a low door (a leaf that swings open as R-01 comes).
+ * A closet under an open flight (284, docs/255): along each side no wall stands on, a wall whose top
+ * follows the underside of the flight; another across its high end; a low door in one of them (a
+ * leaf that swings open as R-01 comes), moved in the view like the other doors of the plan.
  */
-function closet(stairs: Stairs, flight: Flight, modes: readonly ('none' | 'rail' | 'wall')[], finish: Finish | undefined): Entity[] {
-  const { rect, alongX, sign, bottom, rise, run } = flight;
+function closet(stairs: Stairs, flight: Flight, rooms: FloorPlan['rooms'], finish: Finish | undefined): Entity[] {
+  const { rect, alongX, sign, bottom, run } = flight;
   const id = `plan-stairs-${stairs.id}`;
-  const paint = { color: finish?.tint ?? '#c9c4b8', ...(finish ? { surface: { material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) } } : {}) };
-  const [a0, a1] = alongX ? [rect.x, rect.x + rect.width] : [rect.z, rect.z + rect.depth];
-  const width = alongX ? rect.depth : rect.width;
-  const t = 0.05;
-  // Under the flight, the underside is at (distance from the foot) × slope − OPEN_UNDERSIDE.
-  const under = (distance: number) => Math.max(0, distance / run * rise - FLIGHT_UNDERSIDE);
-  const parts: { rect: Rect; low: number; high: number }[] = [];
-  const steps = Math.min(5, Math.max(1, Math.ceil(run / 1.2)));
+  const name = numberedName('escalier', stairs.id);
+  const paint = { color: finish?.tint ?? '#c9c4b8', surface: finish ? { material: finish.material, ...(finish.tint ? { tint: finish.tint } : {}) } : { material: 'panels', tint: '#c9c4b8' } };
+  const t = TRIM.panel;
+  const door = closetDoor(stairs, rooms, flight);
+  const [g0, g1] = [door.at - door.width / 2, door.at + door.width / 2];
+  const entities: Entity[] = [];
+  const closed = closetSides(stairs, rooms, flight);
+  const top = underside(flight, run);
   flightSides(flight).forEach((side, index) => {
-    // A wall of the room or of the stairs already closes this side.
-    if (modes[index] === 'wall') return;
-    for (let k = 0; k < steps; k++) {
-      // Each panel as high as the underside at its low end, from the foot towards the top.
-      const [d0, d1] = [run * k / steps, run * (k + 1) / steps];
-      const high = under(d0);
-      if (high < 0.05) continue;
-      const [p0, p1] = sign > 0 ? [a0 + d0, a0 + d1] : [a1 - d1, a1 - d0];
-      parts.push({ rect: sideBox(flight, side.line, -side.out * t, 0, p0, p1), low: 0, high });
-    }
+    if (!closed[index]) return;
+    const which = index ? 'right' : 'left';
+    // A hair inside the side of the flight, whose face stands over it.
+    const across = { at: round(side.line - side.out * (t / 2 + 0.002)), thick: t };
+    const pieces = door.side === which
+      ? [...wallAlong(flight, across, 0, g0, 0), ...wallAlong(flight, across, g0, g1, door.height), ...wallAlong(flight, across, g1, run, 0)]
+      : wallAlong(flight, across, 0, run, 0);
+    pieces.forEach((piece, part) => entities.push({
+      id: `${id}-placard-${index ? 'droite' : 'gauche'}${part ? `-${part + 1}` : ''}`, label: `Placard · ${name} · côté ${index ? 'droit' : 'gauche'}`, structure: 'wall', solid: true, ...paint, ...piece,
+    } as Entity));
   });
-  // The high end: a panel across, less the door in its middle (door, and the panel over it).
-  const top = under(run);
-  const end = sign > 0 ? a1 : a0;
+  // The high end, between the sides: a panel across, round the door when it is there.
+  const end = alongX ? (sign > 0 ? rect.x + rect.width : rect.x) : (sign > 0 ? rect.z + rect.depth : rect.z);
   const [e0, e1] = sign > 0 ? [end - t, end] : [end, end + t];
-  const across0 = alongX ? rect.z : rect.x;
-  const door = Math.min(TRIM.door.width, width - 0.1);
-  const doorHigh = Math.min(TRIM.door.height, top - 0.05);
-  const [g0, g1] = [across0 + (width - door) / 2, across0 + (width + door) / 2];
-  const endBox = (c0: number, c1: number): Rect => alongX ? { x: round(e0), z: round(c0), width: round(e1 - e0), depth: round(c1 - c0) } : { x: round(c0), z: round(e0), width: round(c1 - c0), depth: round(e1 - e0) };
-  parts.push({ rect: endBox(across0, g0), low: 0, high: top }, { rect: endBox(g1, across0 + width), low: 0, high: top });
-  if (top - doorHigh > 0.05) parts.push({ rect: endBox(g0, g1), low: doorHigh, high: top });
-  const entities: Entity[] = [boxes(`${id}-placard`, `Placard · ${numberedName('escalier', stairs.id)}`, paint, parts.slice(0, 12), bottom)];
+  const edge = alongX ? rect.z : rect.x;
+  const width = alongX ? rect.depth : rect.width;
+  const [lowSide, highSide] = flightSides(flight)[0]!.out < 0 ? closed : [closed[1], closed[0]];
+  const [s0, s1] = [lowSide ? t + 0.002 : 0, width - (highSide ? t + 0.002 : 0)];
+  const endBox = (c0: number, c1: number): Rect => alongX ? { x: round(e0), z: round(edge + c0), width: round(e1 - e0), depth: round(c1 - c0) } : { x: round(edge + c0), z: round(e0), width: round(c1 - c0), depth: round(e1 - e0) };
+  entities.push(boxes(`${id}-placard`, `Placard · ${name}`, paint, door.side === 'end'
+    ? [{ rect: endBox(s0, g0), low: 0, high: top }, { rect: endBox(g1, s1), low: 0, high: top }, { rect: endBox(g0, g1), low: door.height, high: top }]
+    : [{ rect: endBox(s0, s1), low: 0, high: top }], bottom));
   // The door: a leaf hinged at one side of its opening, swinging out of the closet.
-  const leaf = endBox(g0, g1);
-  const out = sign > 0 ? 1 : -1;
+  const reach = TRIM.door.approach;
+  const side = door.side === 'end' ? undefined : flightSides(flight)[door.side === 'left' ? 0 : 1];
+  const sideRect = (from: number, to: number) => {
+    const low = alongX ? rect.x : rect.z;
+    const [a0, a1] = sign > 0 ? [low + g0, low + g1] : [low + run - g1, low + run - g0];
+    return sideBox(flight, side!.line, side!.out * from, side!.out * to, a0, a1);
+  };
+  const leaf = side ? sideRect(-t, 0) : endBox(g0, g1);
+  const zone = side ? sideRect(-reach, reach) : alongX ? { x: end - reach, z: edge + g0, width: 2 * reach, depth: door.width } : { x: edge + g0, z: end - reach, width: door.width, depth: 2 * reach };
+  const out = (side ? side.out : sign) > 0 ? '+' : '-';
+  // Across X for a door at the end of a flight along X, or in the side of one along Z.
+  const facesX = alongX !== Boolean(side);
   entities.push({
-    id: `${id}-porte`, label: `Porte basse · placard de l’${numberedName('escalier', stairs.id)}`, structure: 'door', solid: true, color: '#7f8f99',
-    position: [round(leaf.x + leaf.width / 2), round(bottom + doorHigh / 2), round(leaf.z + leaf.depth / 2)], size: [leaf.width, round(doorHigh), leaf.depth],
-    mechanism: { type: 'door', travel: [0, 0, 0], swing: alongX ? { hinge: '+z', toward: out > 0 ? '+x' : '-x' } : { hinge: '+x', toward: out > 0 ? '+z' : '-z' }, seconds: 0.6 },
+    id: `${id}-porte`, label: `Porte basse · placard de l’${name}`, structure: 'door', solid: true, color: '#7f8f99',
+    position: [round(leaf.x + leaf.width / 2), round(bottom + door.height / 2), round(leaf.z + leaf.depth / 2)], size: [leaf.width, door.height, leaf.depth],
+    mechanism: { type: 'door', travel: [0, 0, 0], swing: facesX ? { hinge: '+z', toward: `${out}x` } : { hinge: '+x', toward: `${out}z` }, seconds: 0.6 },
   } as Entity);
   // Its approach: a volume on both sides of the door that opens it (wired in floorPlanLinks).
-  const reach = TRIM.door.approach;
-  const zone = alongX ? { x: end - reach, z: g0, width: 2 * reach, depth: door } : { x: g0, z: end - reach, width: door, depth: 2 * reach };
   entities.push({
-    id: `${id}-placard-zone`, label: `Approche · placard de l’${numberedName('escalier', stairs.id)}`, structure: 'trigger', solid: false, color: '#4cd9ff', mechanism: { type: 'zone' },
-    position: [round(zone.x + zone.width / 2), round(bottom + doorHigh / 2), round(zone.z + zone.depth / 2)], size: [round(zone.width), round(doorHigh), round(zone.depth)],
+    id: `${id}-placard-zone`, label: `Approche · placard de l’${name}`, structure: 'trigger', solid: false, color: '#4cd9ff', mechanism: { type: 'zone' },
+    position: [round(zone.x + zone.width / 2), round(bottom + door.height / 2), round(zone.z + zone.depth / 2)], size: [round(zone.width), door.height, round(zone.depth)],
   } as Entity);
   return entities;
 }
+
+/** The low door of a closet under stairs: free to be moved in the view, from one wall of the closet to another. */
+export const closetDoorOf = (entity: Pick<Entity, 'id' | 'structure'>) => (entity.structure === 'door' ? /^plan-stairs-(.+)-porte$/.exec(entity.id)?.[1] : undefined);
 
 /** One solid of several painted boxes (its colliders), from `bottom`. */
 function boxes(id: string, label: string, paint: Partial<Entity>, parts: readonly { rect: Rect; low: number; high: number }[], bottom: number): Entity {

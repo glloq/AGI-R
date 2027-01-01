@@ -1,5 +1,6 @@
 import { Box3, type BufferAttribute, type BufferGeometry, type InterleavedBufferAttribute, type Material, type Mesh, type PerspectiveCamera, type Scene } from 'three';
 import type { Entity } from '../content/room';
+import { subtractAll, type Rect } from '../content/plan-rects';
 import { INK_FAR, INK_FULL, inkWidth } from './ink-feet';
 
 /*
@@ -76,6 +77,50 @@ export function joinWalls(walls: readonly Wall[]): Wall[] {
     .map(wall => ({ ...wall, low: wall.low + EDGE, high: wall.high - EDGE, bottom: wall.bottom + EDGE, top: wall.top - EDGE }));
 }
 
+/** The slabs of one height (floors, or ceilings): the ground they cover, and the holes left in it. */
+export interface Slab { readonly bottom: number; readonly top: number; readonly bounds: Rect; readonly holes: readonly Rect[] }
+
+/**
+ * The floors and ceilings of a plan, height by height (ETAGE-VU-1): another storey is seen only through their
+ * holes (a stairwell, a well, a hatch, its leaf shut or not), or past their edge.
+ */
+export function fullSlabs(still: readonly Entity[]): Slab[] {
+  const levels = new Map<string, { bottom: number; top: number; rects: Rect[] }>();
+  for (const entity of still) {
+    const { id, structure, position: [x, y, z], size: [width, height, depth] } = entity;
+    if (!plain(entity) || entity.mechanism || entity.model || (structure !== 'floor' && structure !== 'ceiling') || !/^plan-(?:floor|ceiling)-/.test(id)) continue;
+    const bottom = y - height / 2, top = y + height / 2, key = `${bottom.toFixed(3)} ${top.toFixed(3)}`;
+    const level = levels.get(key) ?? { bottom, top, rects: [] };
+    level.rects.push({ x: x - width / 2, z: z - depth / 2, width, depth });
+    levels.set(key, level);
+  }
+  return [...levels.values()].map(({ bottom, top, rects }) => {
+    const x = Math.min(...rects.map(item => item.x)), z = Math.min(...rects.map(item => item.z));
+    const bounds = { x, z, width: Math.max(...rects.map(item => item.x + item.width)) - x, depth: Math.max(...rects.map(item => item.z + item.depth)) - z };
+    return { bottom, top, bounds, holes: subtractAll([bounds], rects) };
+  });
+}
+
+/**
+ * Whether a slab hides a whole box (`from`: from the eye to its middle) from an eye on its other side: the
+ * sight lines to the box cross the near face of the slab within a rectangle, and no hole is in it.
+ */
+export function slabHides({ bottom, top, bounds, holes }: Slab, eye: readonly number[], from: readonly number[], half: readonly number[], around: number): boolean {
+  const near = eye[1]! < bottom ? bottom : eye[1]! > top ? top : undefined;
+  if (near === undefined) return false;
+  const up = near - eye[1]!, side = Math.sign(up), tall = half[1]! + around;
+  // All of the box past that face.
+  if ((from[1]! - up) * side <= tall) return false;
+  const shares = [up / (from[1]! - tall), up / (from[1]! + tall)];
+  const span = (axis: 0 | 2) => {
+    const low = from[axis]! - half[axis]! - around, high = from[axis]! + half[axis]! + around;
+    return [eye[axis]! + Math.min(low * shares[0]!, low * shares[1]!) - EDGE, eye[axis]! + Math.max(high * shares[0]!, high * shares[1]!) + EDGE] as const;
+  };
+  const [x0, x1] = span(0), [z0, z1] = span(2);
+  return x0 > bounds.x && x1 < bounds.x + bounds.width && z0 > bounds.z && z1 < bounds.z + bounds.depth
+    && !holes.some(hole => x0 < hole.x + hole.width && x1 > hole.x && z0 < hole.z + hole.depth && z1 > hole.z);
+}
+
 /** A wall seen from one eye: how far (m), on which side, and the slope of each side of its cone with its length. */
 interface Cone { readonly axis: 0 | 2; readonly along: 0 | 2; readonly side: 1 | -1; readonly far: number; readonly slopes: readonly [number, number, number, number]; readonly lengths: readonly [number, number, number, number] }
 
@@ -113,6 +158,7 @@ export class WallShade {
   /** Left out of the last picture (diagnostics). */
   hidden = 0;
   private readonly pieces: readonly Wall[];
+  private readonly slabs: readonly Slab[];
   private walls: readonly Wall[] = [];
   private shut = 'none yet';
   private readonly bounds = new WeakMap<BufferGeometry, Bounds>();
@@ -121,6 +167,7 @@ export class WallShade {
   /** `still`: the merged decor, that nothing moves; `entities`: the whole level, for its doors. */
   constructor(still: readonly Entity[], entities: readonly Entity[]) {
     this.pieces = fullWalls(still, entities);
+    this.slabs = fullSlabs(still);
   }
 
   /** Follows the doors: `closed` says whether a leaf is drawn fully shut. */
@@ -155,6 +202,8 @@ export class WallShade {
     // A drawn pixel, one metre away (m).
     const pixel = 2 * Math.tan(camera.fov * Math.PI / 360) / camera.zoom / Math.max(1, lines);
     const cones = this.walls.flatMap(wall => coneOf(wall, eye, cut) ?? []);
+    // A floor over the cut is not drawn: it hides nothing.
+    const slabs = this.slabs.filter(slab => slab.top < cut);
     const from = [0, 0, 0], half = [0, 0, 0];
     scene.traverseVisible(object => {
       const mesh = object as Mesh & { isInstancedMesh?: boolean; isSkinnedMesh?: boolean; isBatchedMesh?: boolean };
@@ -183,7 +232,7 @@ export class WallShade {
       const around = AROUND + pixel * reach * (1 + Math.max(1, inkWidth.value * Math.min(1, Math.max(INK_FAR, INK_FULL / reach))));
       // The cut leaves alone the shaders that do not read the clip planes.
       const gone = eye[1]! + from[1]! - half[1]! - around > cut && !(material as Material & { isShaderMaterial?: boolean }).isShaderMaterial;
-      if (!gone && !cones.some(cone => inCone(cone, from, half, around))) return;
+      if (!gone && !cones.some(cone => inCone(cone, from, half, around)) && !slabs.some(slab => slabHides(slab, eye, from, half, around))) return;
       this.left.push({ mesh, mask: mesh.layers.mask });
       mesh.layers.mask = 0;
     });

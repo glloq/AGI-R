@@ -74,6 +74,7 @@ import { levelOptions } from '../content/duct-floors';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { isDuctBelt } from '../content/duct-belt';
+import { coreTops, planCores, setCoreTop } from '../content/stair-cores';
 import { planElementLabel, planElementOf, type PlanElement } from '../content/floor-plan-element';
 import { restyleDuct, setDuctLayout } from '../content/floor-plan-ops';
 import { lampPicker } from './plan/lamp-picker';
@@ -1168,6 +1169,17 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     // An opening and a lamp have all their settings in their own sheet: no empty « Pièce » frame above it.
     if (!open.hidden || (element.kind !== 'lamp' && element.kind !== 'door')) section.append(el('h3', {}, climb ? 'Entre les étages' : element.kind === 'duct' || element.kind === 'portal' ? 'Conduit' : 'Pièce'));
     section.append(open);
+    // A stairwell in its shaft: how high it climbs, from its flight, its floor or any of its walls (docs/252).
+    const coreOf = element.kind === 'stairs' ? plan.stairs.find(item => item.id === element.id)?.core
+      : plan.rooms.find(item => item.core && (element.kind === 'room' ? item.id === element.id : element.kind === 'wall' && element.rooms.includes(item.id)))?.core;
+    const shaft = coreOf !== undefined && plan.stairs.some(item => item.shaft && item.core === coreOf) ? planCores(plan).find(item => item.id === coreOf) : undefined;
+    if (shaft) {
+      const top = el('select', { title: 'Les étages qui manquent sont ajoutés ; un étage retiré garde ses autres pièces' });
+      top.dataset.planCoreTop = shaft.id;
+      for (const [value, label] of coreTops(plan, shaft.from)) top.add(new Option(label, String(value), false, value === shaft.to));
+      top.onchange = () => commitPlan(current => madePlan(setCoreTop(current, shaft.id, Number(top.value))), 'Étages de la cage changés');
+      section.append(el('label', {}, 'La cage monte jusqu’à ', top));
+    }
     // Walls, floors, ceilings: their place belongs to the plan; the lock opens it by hand.
     if (!climb && element.kind !== 'hatch' && (entity.structure === 'wall' || entity.structure === 'floor' || entity.structure === 'ceiling')) {
       const locked = editor.isLocked(entity.id);

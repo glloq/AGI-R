@@ -503,6 +503,8 @@ function topStorey(plan: Storeyed, room: FloorPlan['rooms'][number]) {
 }
 const reaches = (plan: Storeyed, room: FloorPlan['rooms'][number], storey: number) => roomStorey(room) <= storey && topStorey(plan, room) >= storey;
 type Storeyed = Pick<FloorPlan, 'rooms'> & Partial<Pick<FloorPlan, 'storeys' | 'height'>>;
+/** What tells which storeys a room sees. */
+type Viewed = Storeyed & Partial<Pick<FloorPlan, 'doors' | 'stairs' | 'wells' | 'hatches' | 'lifts'>>;
 
 /** The lowest and highest points of the inside of a box. */
 const lowest = (box: DuctDarkBox) => box.bottom - Math.abs(box.lean?.bottom ?? 0) * (box.axis === 'x' ? box.halfX : box.halfZ);
@@ -553,15 +555,30 @@ export function roomGrid(plan: Storeyed, ducts: readonly DuctDarkBox[] = []): Ro
 
 /**
  * The highest storey R-01 may see from each room (pure): the one its room goes up to (a tall room, or
- * open rooms over it), or that of a room an opening of its own gives on.
+ * open rooms over it), the one a hole of its ceiling opens on (a straight flight, a well, a hatch, a
+ * lift without a shaft: seen black from below until R-01 was up, greg 2027-01-01), or that of a room an opening of
+ * its own gives on. What the floors hide of that storey is left out of the picture (`wall-shade.ts`).
  */
-export function viewTops(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>>): number[] {
+export function viewTops(plan: Viewed): number[] {
   const tops = plan.rooms.map(room => topStorey(plan, room));
-  // Open rooms from the top down: the room under one sees as far as it does.
-  plan.rooms.map((room, index) => ({ room, index })).filter(({ room }) => room.open).sort((a, b) => roomStorey(b.room) - roomStorey(a.room)).forEach(({ room, index }) =>
-    plan.rooms.forEach((under, at) => {
-      if (roomStorey(under) === roomStorey(room) - 1 && roomRects(room).some(rect => inRoom(under, rect.x + rect.width / 2, rect.z + rect.depth / 2))) tops[at] = Math.max(tops[at]!, tops[index]!);
-    }));
+  // Every hole, by the storey it opens on, over the middles of its rectangles.
+  const holes = [
+    ...plan.rooms.flatMap(room => room.open ? [{ storey: roomStorey(room), at: roomRects(room).map(rect => [rect.x + rect.width / 2, rect.z + rect.depth / 2] as const) }] : []),
+    // A stairwell of the tank is walled from floor to ceiling: nothing shows through it from its room.
+    ...(plan.stairs ?? []).flatMap(({ storey = 0, x, z, steps }) => steps === 'spiral' || steps === 'switchback' ? [] : [{ storey: storey + 1, at: [[x, z] as const] }]),
+    ...[...plan.wells ?? [], ...plan.hatches ?? []].map(({ storey, x, z }) => ({ storey, at: [[x, z] as const] })),
+    ...(plan.lifts ?? []).flatMap(({ storey, from = storey - 1, x, z, core }) => core ? [] : Array.from({ length: storey - from }, (_, up) => ({ storey: from + up + 1, at: [[x, z] as const] }))),
+  ];
+  // From the top down: the room under a hole sees as far as the one over it.
+  for (const { storey, at } of holes.sort((a, b) => b.storey - a.storey)) {
+    const over = (index: number) => at.some(([x, z]) => inRoom(plan.rooms[index]!, x, z));
+    const top = Math.max(storey, ...tops.filter((_, index) => roomStorey(plan.rooms[index]!) === storey && over(index)));
+    plan.rooms.forEach((room, index) => { if (reaches(plan, room, storey - 1) && over(index)) tops[index] = Math.max(tops[index]!, top); });
+  }
+  // From inside the shaft of a stairwell, the storey its flight climbs to and no more: the next flight hides the rest (docs/252).
+  plan.rooms.forEach((room, index) => {
+    if (plan.stairs?.some(({ shaft, core, storey = 0 }) => shaft && core === room.core && storey === roomStorey(room))) tops[index] = Math.max(tops[index]!, topStorey(plan, room) + 1);
+  });
   const own = [...tops];
   for (const door of plan.doors ?? []) {
     const beside = plan.rooms.flatMap((room, index) => reaches(plan, room, roomStorey(door)) && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].some(([dx, dz]) => inRoom(room, door.x + dx!, door.z + dz!)) ? [index] : []);
@@ -1024,7 +1041,7 @@ export class RoomLightMask {
     return (this.grid?.fold.levels.length ?? 0) > 0;
   }
 
-  constructor(plan: Storeyed & Partial<Pick<FloorPlan, 'doors'>> | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = [], most = MAX_DUCT_BOXES) {
+  constructor(plan: Viewed | undefined, dark?: readonly boolean[], private readonly exact = false, entities: readonly Piece[] = [], most = MAX_DUCT_BOXES) {
     if (!plan) return;
     plan = litShafts(plan as typeof plan & { lifts?: FloorPlan['lifts'] });
     this.ducts = ductShells(entities).slice(0, most);
