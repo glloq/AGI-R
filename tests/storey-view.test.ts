@@ -2,7 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
-import { floorsOf, levelStoreys, otherStoreys, storeyOfEntity, storeyOfView } from '../src/content/storey-view';
+import { floorsOf, floorsUpTo, levelStoreys, otherStoreys, storeyOfEntity, storeyOfView } from '../src/content/storey-view';
 
 const room = roomSchema.parse(JSON.parse(readFileSync('tests/e2e/fixtures/salles/etages.json', 'utf8')));
 
@@ -58,6 +58,15 @@ describe('étage seul', () => {
     expect(floorsOf(room, 0)).toEqual(['plan-floor-piece-1']);
     expect(floorsOf(room, 1).every(id => id.startsWith('plan-floor-haut'))).toBe(true);
     expect(floorsOf(room, 1).length).toBe(4);
+  });
+
+  it('les sols montrés vont jusqu’à l’étage où l’on travaille, jamais au-dessus (ETAGES-VUS-1)', () => {
+    const up = levelStoreys(room)[1]!.elevation;
+    expect(floorsUpTo(room, 0)).toEqual([]);
+    expect(floorsUpTo(room, up)).toEqual(floorsOf(room, 1));
+    // A storey taken away leaves the height over the level: the last floors stay.
+    expect(floorsUpTo(room, up + 3)).toEqual(floorsOf(room, 1));
+    expect(floorsUpTo({ floorPlan: undefined, entities: [] }, 3)).toEqual([]);
   });
 
   it('ce qui traverse les étages est montré à chacun', () => {
