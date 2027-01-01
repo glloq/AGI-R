@@ -87,6 +87,7 @@ export function mountTilePlacing(stage: HTMLElement, editor: Editor, session: ()
     made.type = 'button';
     made.title = title;
     made.innerHTML = picture;
+    made.classList.toggle('has-icon', !!picture);
     made.append(text);
     made.onclick = go;
     return made;
