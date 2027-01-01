@@ -71,8 +71,8 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   // glowing lines; posed like the catalogue's (ceiling, wall, floor, on an object).
   light: {
     name: 'Lampes',
-    short: 'Cliquez une lampe pour la poser, ou glissez-la dans la vue.',
-    help: 'Toutes les lampes du jeu, rangées par endroit : un clic les pose au centre de la vue (celles du plafond au plafond au-dessus), ou glissez-les. Couleur, puissance, portée et état de départ se règlent dans l’inspecteur, sans recharger la vue.',
+    short: 'Cliquez une lampe, puis sa place dans la vue, ou glissez-la.',
+    help: 'Toutes les lampes du jeu, rangées par endroit : cliquez-en une, puis sa place dans la vue (celles du plafond vont au plafond au-dessus), ou glissez-la. Couleur, puissance, portée et état de départ se règlent dans l’inspecteur, sans recharger la vue.',
     types: ['light', 'lamp'],
     // Lot LAMPES-1 (greg 2026-12-18): every lamp of the kit, by where it goes.
     models: [
@@ -195,7 +195,7 @@ export const EQUIPMENT: Readonly<Record<EquipmentFamily, {
   furnishing: {
     name: 'Garniture',
     short: 'Meubles garnis ; leur garniture se choisit dans l’inspecteur.',
-    help: 'Meubles garnis d’objets du kit, rangés par pièce : glissez-en un dans la vue (ou cliquez pour le poser au centre), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi. Toute une pièce d’un coup : outil « Pièces », partie « Meubler ».',
+    help: 'Meubles garnis d’objets du kit, rangés par pièce : cliquez-en un, puis sa place dans la vue (ou glissez-le), puis choisissez sa garniture dans l’inspecteur (nue, rangée, clairsemée, en désordre). Un meuble nu du Catalogue se garnit aussi. Toute une pièce d’un coup : outil « Pièces », partie « Meubler ».',
     types: [],
     assets: Object.values(dressings).map(dressing => dressing.base).filter(base => !base.startsWith('form:')),
     models: DRESSING_ROOMS.flatMap(([group, keys]) => keys.map(key => ({ value: `prefab:${key}`, label: dressings[key]!.baseLabel, group }))),

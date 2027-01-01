@@ -46,7 +46,7 @@ export const LAB_GUIDE: readonly GuideChapter[] = [
     id: 'construire', atelier: 'construire', title: 'Construire', role: 'Le lieu et tout ce qui s’y trouve.',
     steps: [
       { id: 'outils', title: 'Outils : ce qui se trace ou se pose déjà réglé', text: 'Quatre familles : architecture, médias, interactions, déco. Une fois un outil ouvert, l’inspecteur dit comment poser, choisir et régler. Pour commencer un niveau : Archi., puis Pièces.', open: '[data-left-tab="tools"]', show: ['[data-left-tools]'] },
-      { id: 'catalogue', title: 'Catalogue : les objets à glisser', text: 'Un clic pose l’objet au centre de la vue, sur le sol, le mur ou le plafond qui lui convient. Glissé dans la vue, il va où vous le lâchez.', open: '[data-left-tab="catalog"]', show: ['[data-panel="left"]'] },
+      { id: 'catalogue', title: 'Catalogue : les objets à poser', text: 'Cliquez un objet : il suit la souris dans la vue. La molette le tourne, un clic le pose, autant de fois que voulu, et Échap arrête. On peut aussi le glisser dans la vue.', open: '[data-left-tab="catalog"]', show: ['[data-panel="left"]'] },
       { id: 'arborescence', title: 'Arborescence : tout ce qui est posé', text: 'Pièce par pièce, avec R-01, la lumière et les réglages du niveau. Pratique pour choisir un objet caché.', open: '[data-left-tab="tree"]', show: ['[data-panel="left"]'] },
       { id: 'vue', title: 'La vue 3D', text: 'Un clic choisit un objet. Clic molette tenu : tourner. Clic droit : glisser la vue. Molette : zoomer. Le cube remet la vue droite.', show: ['.studio-center'] },
       { id: 'gestes', title: 'Déplacer, tourner, agrandir', text: 'Ces outils agissent sur l’objet choisi. La barre au-dessus de la vue règle le pas de la grille et de l’angle, et porte copier, lier, cacher et bloquer.', show: ['.editor-tools', '.editor-topbar'] },
@@ -57,6 +57,7 @@ export const LAB_GUIDE: readonly GuideChapter[] = [
       ['[Z] [Q] [S] [D]', 'glisser la vue, quand rien n’est choisi'],
       ['Ctrl + clic droit', 'monter ou descendre la vue'],
       ['G, R, S', 'déplacer, tourner, agrandir au clavier (« G X 10 »)'],
+      ['Molette, un objet à poser en main', 'le tourner ; Maj : quart de tour ; Ctrl : zoomer'],
       ['Maj + R', 'quart de tour'],
       ['Flèches, Page↑ ↓', 'pousser l’objet d’un pas de grille'],
       ['Ctrl + C, Ctrl + V, Suppr', 'copier, coller, supprimer'],
@@ -65,7 +66,7 @@ export const LAB_GUIDE: readonly GuideChapter[] = [
       ['F, I', 'cadrer, isoler'],
       ['H, Alt + H, L', 'cacher, tout montrer, bloquer'],
       ['T', 'tracer une ligne'],
-      ['Échap', 'ne plus rien choisir'],
+      ['Échap', 'lâcher l’objet à poser, ne plus rien choisir'],
     ],
   },
   {

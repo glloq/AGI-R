@@ -55,6 +55,29 @@ export function turnEntity(entity: Entity, degrees: number): Entity {
   return turned;
 }
 
+/**
+ * An entity turned before it is placed (POSE-1, docs/250): by `degrees` when it turns freely, by the
+ * nearest quarter turn otherwise. Its route, written as offsets from its place, turns with it.
+ */
+export function turnPiece(entity: Entity, degrees: number): Entity {
+  const turn = freelyTurnable(entity) ? degrees : Math.round(degrees / 90) * 90;
+  const turned = turnEntity(entity, turn);
+  if (!turned.route || !turn) return turned;
+  const [cos, sin] = [Math.cos(turn * Math.PI / 180), Math.sin(turn * Math.PI / 180)];
+  const tidy = (value: number) => Math.round(value * 1000) / 1000 || 0;
+  return { ...turned, route: { ...turned.route, points: turned.route.points.map(([x, y, z]) => [tidy(x * cos + z * sin), y, tidy(z * cos - x * sin)] as Vec3) } };
+}
+
+/** A whole assembly turned by quarter turns about the vertical through `at`, each piece with its place. */
+export function turnAssembly(entities: readonly Entity[], at: readonly number[], degrees: number): Entity[] {
+  const quarters = ((Math.round(degrees / 90) % 4) + 4) % 4;
+  return entities.map(entity => {
+    let offset = entity.position.map((value, axis) => value - at[axis]!) as Vec3;
+    for (let step = 0; step < quarters; step++) offset = rotateVector(offset);
+    return { ...turnPiece(entity, quarters * 90), position: offset.map((value, axis) => Math.round((value + at[axis]!) * 10000) / 10000) as Vec3 };
+  });
+}
+
 // ---- Orientation on three axes (quarter turns): props without mechanism may lie on a side. ----
 
 /** Row-major 3×3 integer rotation matrices. */

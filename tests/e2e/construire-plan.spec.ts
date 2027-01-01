@@ -58,7 +58,7 @@ test('Construire sur le plan 2D : choisir, glisser, annuler, tourner, vue 3D pr√
   // PV-3b: the catalogue aims at the plan. A click adds a crate near the middle of the plan‚Ä¶
   const count = Number(await plan.getAttribute('data-plan-marks'));
   await page.getByLabel('Rechercher', { exact: true }).fill('caisse');
-  await page.locator('[data-catalog-item="kit:cargo-crate"]').click();
+  await page.locator('[data-catalog-item="kit:cargo-crate"]').press('Enter');
   await expect(plan).toHaveAttribute('data-plan-marks', String(count + 1));
   const added = (await plan.getAttribute('data-plan-selected'))!;
   expect(added).not.toBe('manivelle');

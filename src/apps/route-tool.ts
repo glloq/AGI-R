@@ -14,7 +14,7 @@ import { icon } from './icons';
 import { surfaceMaterials, type ProceduralMaterialId } from '../content/surface-materials';
 import { thumbnail } from './surface-preset-picker';
 import { mountTubeTool, SHAPE_NAMES, type TubeProfile } from './tube-tool';
-import { mountEquipmentSide, type EquipmentHost } from './equipment-side';
+import { clickTile, mountEquipmentSide, type EquipmentHost } from './equipment-side';
 import { EQUIPMENT, type EquipmentFamily } from '../content/equipment';
 import { mountDuctTool, type DuctHost, type PointHandle } from './duct-tool';
 import { mountDoorTool } from './door-tool';
@@ -363,7 +363,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
       <button type="button" class="route-leave" data-route-leave title="Ranger l’outil : les clics dans la vue choisissent de nouveau les objets (Échap deux fois)">Ranger l’outil</button>
       <section class="route-models"><h4 data-route-models-title>Modèles</h4><div class="route-presets" role="group" aria-label="Modèle" data-route-presets></div></section>
       <section class="route-models" data-route-decor-box hidden><h4>Décor mural</h4><div class="route-presets" role="group" aria-label="Décor mural">${WALL_DECOR.map(([value, label]) =>
-        `<button type="button" data-route-decor="${value}" title="${label} : décor seulement, ajouté au centre de la vue"><span class="route-preset-name">${label}</span></button>`).join('')}</div></section>
+        `<button type="button" data-route-decor="${value}" title="${label} : décor seulement ; cliquer, puis cliquer sa place dans la vue"><span class="route-preset-name">${label}</span></button>`).join('')}</div></section>
     </div></div>
     <section class="route-list"><h4 data-route-list-title>Tracés du niveau</h4><ul data-route-list></ul></section>`;
   const sq = <T extends Element>(selector: string) => side.querySelector<T>(selector)!;
@@ -676,7 +676,7 @@ export function mountRouteTool(stage: HTMLElement, host: RouteHost) {
   };
   const presetBox = sq<HTMLElement>('[data-route-presets]');
   const decorBox = sq<HTMLElement>('[data-route-decor-box]');
-  for (const button of decorBox.querySelectorAll<HTMLButtonElement>('[data-route-decor]')) button.onclick = () => host.add?.(button.dataset.routeDecor!);
+  for (const button of decorBox.querySelectorAll<HTMLButtonElement>('[data-route-decor]')) button.onclick = event => clickTile(host, event, button.dataset.routeDecor!, button.textContent ?? '');
   const steps = q<HTMLOListElement>('[data-route-steps]');
   const finishButton = q<HTMLButtonElement>('[data-route-finish]');
   const validateButton = q<HTMLButtonElement>('[data-route-validate]');

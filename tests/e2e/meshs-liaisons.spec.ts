@@ -62,7 +62,7 @@ test('bras articulé : liaisons réglées dans Meshs, curseurs d’articulations
   await page.locator('[data-catalog-family="models"]').click();
   const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Bras robotisé articulé' });
   await expect(item).toHaveCount(1);
-  await item.click();
+  await item.press('Enter');
   await expect(canvas).toHaveAttribute('data-imported-models', /[1-9]/);
   await expect(canvas).toHaveAttribute('data-edit-selection', /./);
   const placed = (await canvas.getAttribute('data-edit-selection'))!;

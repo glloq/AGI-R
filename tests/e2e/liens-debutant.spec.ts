@@ -30,7 +30,7 @@ test('du Lab vide au fichier rejoué : nommer, poser, relier, tester, annuler, e
   const at = page.locator('[data-edit-position]');
   const places: string[] = [];
   for (let count = 0; count < 2; count++) {
-    await page.locator('[data-equipment-model="plate"]').click();
+    await page.locator('[data-equipment-model="plate"]').press('Enter');
     if (!await at.first().isVisible()) await page.locator('summary', { hasText: 'Place et taille' }).click();
     places.push(await at.evaluateAll(fields => fields.map(field => (field as HTMLInputElement).value).join(' ')));
   }

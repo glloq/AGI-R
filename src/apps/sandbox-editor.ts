@@ -217,6 +217,8 @@ export interface EditorHost {
   routesOpened?(): void;
   /** Adds a catalogue item at the view centre (the rail's speakers and cameras, lots CO-7 and CO-8). */
   addItem?(value: string): void;
+  /** The same tile clicked with the pointer: its object follows it until a click in the view (POSE-1, docs/250). */
+  pickItem?(value: string, label: string): void;
   /** Opens a tool of « Outils » (« Créer et relier » a door: LIENS-4). */
   openTool?(key: string): void;
   /** A model of « Outils » dragged towards the view (lot PF-3), as from the catalogue. */
@@ -425,6 +427,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     opened: () => host.routesOpened?.(),
     // Speakers and cameras of the rail (lots CO-7, CO-8).
     add: value => host.addItem?.(value),
+    pick: (value, label) => host.pickItem?.(value, label),
     dragStart: value => host.dragItem?.start(value),
     dragEnd: () => host.dragItem?.end(),
     select: id => { setTool('select'); select(id); },
@@ -2022,7 +2025,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
 
   // Pointer: capture phase on the stage, before the session's orbit handler on the canvas.
   stage.addEventListener('pointerdown', event => {
-    if (!editing() || event.button !== 0 || !(event.target instanceof HTMLCanvasElement)) return;
+    // A tile's object follows the pointer: the press places it (`tile-placing.ts`) or moves the camera.
+    if (!editing() || event.button !== 0 || stage.dataset.placing !== undefined || !(event.target instanceof HTMLCanvasElement)) return;
     if (!savedTool && (boxTool.pointerDown(event) || wayTool.pointerDown(event))) {
       event.stopPropagation();
       event.preventDefault();
@@ -2419,6 +2423,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // docs/140): the button that made the change, a tab, a node, a box to tick. Dialogs keep their own.
     const history = (event.ctrlKey || event.metaKey) && !event.altKey && ['z', 'y'].includes(event.key.toLowerCase())
       && event.target instanceof Element && !!event.target.closest('.studio-shell') && !event.target.closest(`${TYPED_IN}, dialog, [role="dialog"], [data-mini-stage]`);
+    if (event.key === 'Escape' && stage.dataset.placing !== undefined) return;
     // The tile just clicked keeps the focus: Échap lets go of the object it placed (FINITION-2). So does « Éditer ».
     const letGo = event.key === 'Escape' && event.target instanceof Element && !!event.target.closest('[data-equipment-model], [data-catalog-item], [data-equipment-item], [data-edit-mode], [data-tools-open] button');
     if (!editing() || (event.target !== document.body && !(event.target instanceof HTMLCanvasElement) && !history && !letGo)) return;
@@ -2954,6 +2959,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     },
     /** Grid step in metres (0 = free), shared with the Studio tools. */
     get grid() { return Number(gridStep.value); },
+    /** Degrees of one turn (« Rotation » of the bar over the view). */
+    get turnStep() { return turnStep(); },
     /** Enters edit mode on a given room (a new room from a model) or on the running one. */
     edit(room?: Room) { return enter(room); },
     /** Validates and applies a whole document change (one undo step); selects `id` when given. */

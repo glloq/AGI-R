@@ -5,7 +5,7 @@ import { UPRIGHT_SUPPORTS } from '../content/room';
 import type { Face } from '../content/surface-materials';
 import { collisionBodies } from '../content/collision-bodies';
 import { rayBox, snap } from './editor-pick';
-import { rotateEntity } from '../content/room-edit';
+import { rotateEntity, turnPiece } from '../content/room-edit';
 
 type Vec3 = [number, number, number];
 
@@ -73,9 +73,10 @@ const turnsFor = (normal: Vec3) => (normal[2] > 0 ? 0 : normal[0] > 0 ? 1 : norm
  * Positions a new entity against the surface under the cursor, following its mount rule: on a
  * top face (floor, table…), against a wall (front turned along the normal), or under a ceiling.
  * Horizontal coordinates snap to the grid. The result is checked against solids: overlapping
- * a solid (beyond touching) is invalid.
+ * a solid (beyond touching) is invalid. `turn` (degrees about the vertical) is the author's, given
+ * before placing (POSE-1, docs/250): on a wall the element faces the room, it does not apply.
  */
-export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: SurfaceHit, mount: Mount, grid: number): Placement {
+export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: SurfaceHit, mount: Mount, grid: number, turn = 0): Placement {
   const kind = hit.normal[1] > 0.5 ? 'floor' : hit.normal[1] < -0.5 ? 'ceiling' : 'wall';
   if (mount !== 'any' && mount !== kind) {
     const where = { floor: 'sur une surface horizontale', wall: 'sur une paroi verticale', ceiling: 'au plafond' }[mount];
@@ -105,6 +106,7 @@ export function placeOn(room: Pick<Room, 'entities'>, entity: Entity, hit: Surfa
   // The grid applies in the surface plane; the distance to the surface follows the contact.
   for (let k = 0; k < 3; k++) if (k !== axis) position[k] = snap(position[k]!, grid);
   placed = { ...placed, position: position.map(value => Number(value.toFixed(3))) as Vec3 };
+  if (turn && kind !== 'wall') placed = turnPiece(placed, turn);
   // What the game never draws may cross a wall or a duct: nothing touches it.
   const blocker = unseen ? undefined : overlapping(room, placed);
   return blocker

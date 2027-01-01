@@ -6,9 +6,20 @@
 import { drawnPictures } from './drawn-pictures';
 import { EQUIPMENT, equipmentOf, equipmentTie, type EquipmentFamily } from '../content/equipment';
 
+/**
+ * A tile clicked (POSE-1, docs/250): with the pointer, its object follows it until a click in the
+ * view; with the keyboard (Entrée), which aims at nothing, it goes at the view centre.
+ */
+export function clickTile(host: Pick<EquipmentHost, 'add' | 'pick'>, event: MouseEvent, value: string, label: string) {
+  if (event.detail && host.pick) host.pick(value, label);
+  else host.add?.(value);
+}
+
 export interface EquipmentHost {
-  /** Adds a catalogue item at the view centre, as a click in the catalogue does. */
+  /** Adds a catalogue item at the view centre, as Entrée on a tile of the catalogue does. */
   add?(value: string): void;
+  /** Its object follows the pointer until a click in the view places it. */
+  pick?(value: string, label: string): void;
   /** A model dragged towards the 3D view (lot PF-3): dropped where the pointer lets go, as from the catalogue. */
   dragStart?(value: string): void;
   dragEnd?(): void;
@@ -53,7 +64,7 @@ export function mountEquipmentSide(host: EquipmentHost) {
     element.innerHTML = `
       <p class="route-equipment-help" title="${escape(spec.help)}">${spec.short}</p>
       ${[...new Set(spec.models.map(model => model.group ?? 'Modèles'))].map(group => `<section class="route-models"${group === 'Modèles' ? '' : ` data-equipment-group="${escape(group)}"`}><h4>${escape(group)}</h4><div class="route-presets route-model-tiles" role="group" aria-label="${escape(group)}">${spec.models.filter(model => (model.group ?? 'Modèles') === group).map(model =>
-        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)}${model.hint ? ` (${escape(model.hint)})` : ''} : glisser dans la vue, ou cliquer pour ajouter au centre"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}${model.detail ? `<small>${escape(model.detail)}</small>` : ''}</span></button>`).join('')}</div></section>`).join('')}${family === 'display' ? `
+        `<button type="button" draggable="true" data-equipment-model="${model.value}" title="${escape(model.label)}${model.hint ? ` (${escape(model.hint)})` : ''} : cliquer, puis cliquer sa place dans la vue ; ou glisser"><img alt="" width="${PICTURE_SIZE}" height="${PICTURE_SIZE}" draggable="false"${pictures.has(model.value) ? ` src="${pictures.get(model.value)}"` : ''}><span>${escape(model.label)}${model.detail ? `<small>${escape(model.detail)}</small>` : ''}</span></button>`).join('')}</div></section>`).join('')}${family === 'display' ? `
       <details class="route-posters" data-equipment-posters${postersOpen ? ' open' : ''}><summary>Affiches du jeu</summary><div class="route-poster-grid" role="group" aria-label="Affiches du jeu"></div></details>` : ''}
 ${family === 'light' ? `
       <section class="route-models"><h4>Tracés lumineux</h4><div class="route-presets" role="group" aria-label="Tracés lumineux">
@@ -76,9 +87,9 @@ ${family === 'light' ? `
       if (!library.open || grid.childElementCount) return;
       void import('../content/poster-library').then(({ posters, posterUrl }) => {
         library.querySelector('summary')!.textContent = `Affiches du jeu (${posters.length})`;
-        grid.innerHTML = posters.map(poster => `<button type="button" draggable="true" data-equipment-poster="poster:${poster.id.replace(/^img-poster-/, '')}:${poster.width}x${poster.height}" title="${escape(poster.label)} : glisser dans la vue, ou cliquer pour ajouter au centre"><img draggable="false" src="${posterUrl(poster.id) ?? ''}" alt="${escape(poster.label)}" loading="lazy" width="40" height="${Math.round(40 * poster.height / poster.width)}"></button>`).join('');
+        grid.innerHTML = posters.map(poster => `<button type="button" draggable="true" data-equipment-poster="poster:${poster.id.replace(/^img-poster-/, '')}:${poster.width}x${poster.height}" title="${escape(poster.label)} : cliquer, puis cliquer sa place dans la vue ; ou glisser"><img draggable="false" src="${posterUrl(poster.id) ?? ''}" alt="${escape(poster.label)}" loading="lazy" width="40" height="${Math.round(40 * poster.height / poster.width)}"></button>`).join('');
         for (const button of grid.querySelectorAll<HTMLButtonElement>('[data-equipment-poster]')) {
-          button.onclick = () => host.add?.(button.dataset.equipmentPoster!);
+          button.onclick = event => clickTile(host, event, button.dataset.equipmentPoster!, button.querySelector('img')!.alt);
           carry(button, button.dataset.equipmentPoster!);
         }
       });
@@ -86,7 +97,7 @@ ${family === 'light' ? `
     const models = [...element.querySelectorAll<HTMLButtonElement>('[data-equipment-model]')];
     for (const button of models) {
       const value = button.dataset.equipmentModel!;
-      button.onclick = () => host.add?.(value);
+      button.onclick = event => clickTile(host, event, value, spec.models.find(model => model.value === value)!.label);
       carry(button, value);
     }
     // The pictures the catalogue draws, for the models still without one (lazily, the Studio only).

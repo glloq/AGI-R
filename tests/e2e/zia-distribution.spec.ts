@@ -14,7 +14,7 @@ test('inspecteur : un écran du kit montre Roux, sans teinte de ZIA', async ({ p
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Écrans');
   const side = left.locator('[data-equipment-side]');
-  await side.locator('[data-equipment-model="zia:monitor"]').click();
+  await side.locator('[data-equipment-model="zia:monitor"]').press('Enter');
   await expect(view).toHaveAttribute('data-edit-selection', /^monitor-\d+$/);
   const id = await view.getAttribute('data-edit-selection');
   const section = page.locator('[data-zia-section]');

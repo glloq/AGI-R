@@ -14,7 +14,7 @@ test('chemin de plateformes : posé, prolongé plus haut, puis raccourci depuis 
   await openTool(left, 'Plateformes');
   const side = left.locator('[data-equipment-side]');
   const before = await side.locator('[data-equipment-item]').count();
-  await side.locator('[data-equipment-model="prefab:platform-path"]').click();
+  await side.locator('[data-equipment-model="prefab:platform-path"]').press('Enter');
   await expect(side.locator('[data-equipment-item]')).toHaveCount(before + 3);
   await side.locator('[data-equipment-item]').filter({ hasText: 'Chemin · 1' }).click();
   const path = page.locator('[data-platform-path]');

@@ -128,7 +128,7 @@ test('Meshs : créer, modeler, peindre, enregistrer, publier, réutiliser dans l
   const item = page.locator('[data-catalog-item^="model:"]').filter({ hasText: 'Caisse e2e' });
   await expect(item).toHaveCount(1);
   // Placed in the room like any imported model.
-  await item.click();
+  await item.press('Enter');
   await expect.poll(roomItems).not.toBe(before);
 });
 

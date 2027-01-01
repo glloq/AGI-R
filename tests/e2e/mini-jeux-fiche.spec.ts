@@ -18,7 +18,7 @@ import { TABLE_KINDS } from '../../src/content/tables/kinds';
 
 /** BORNES-1: poses a generation's cabinet from « Mini-jeux »; its sheet opens on its first game. */
 async function placeCabinet(page: import('@playwright/test').Page, id: Generation) {
-  await page.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"]`).click();
+  await page.locator(`[data-equipment-model="prefab:${cabinetKey(id)}"]`).press('Enter');
   await page.locator('[data-panel="left"] [data-equipment-item]').filter({ hasText: `Borne d’arcade ${id.toUpperCase()}` }).last().click();
   const sheet = page.locator('[data-grid-settings]');
   await expect(sheet).toHaveAttribute('data-grid-generation', id);
@@ -126,7 +126,7 @@ test('ARC-00 : Jouer ici conserve le dernier réglage et reste annulable pendant
   const blocked = new Promise<void>(resolve => { release = resolve; });
   await page.route(paddle, async route => { await blocked; await route.continue(); });
   const requested = page.waitForRequest(paddle);
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').click();
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet"]').press('Enter');
   await side.locator('[data-equipment-item]').filter({ hasText: 'Raquettes moyen' }).click();
   const sheet = page.locator('[data-grid-settings="paddle"]');
   const play = sheet.locator('[data-mini-play]');

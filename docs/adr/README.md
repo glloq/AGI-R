@@ -289,3 +289,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0317](0317-humeurs-debout-ecrites-en-gestes.md) | Les humeurs de R-01 debout sont écrites comme des gestes |
 | [0324](0324-aide-du-lab-en-visite.md) | L'aide du Lab est une visite sur le vrai Lab, une seule liste d'étapes |
 | [0325](0325-etapes-lues-dans-les-cles.md) | Les étapes d'une animation sont lues dans ses clés, pas enregistrées |
+| [0327](0327-tuile-en-main-puis-posee.md) | Une tuile cliquée est en main, puis posée d'un clic |

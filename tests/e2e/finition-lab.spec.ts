@@ -22,7 +22,7 @@ test('Construire : refus dit dans la vue, nom de la vignette, vue et choix gard�
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'actuator');
-  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  await left.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   const name = page.locator('[data-edit-label]');
   await expect(name).toHaveValue('Bouton mural');
 
@@ -90,7 +90,7 @@ test('Échap lâche l’objet posé d’une vignette ; un modèle publié depuis
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'actuator');
-  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  await left.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   await expect(page.locator('[data-edit-label]')).toHaveValue('Bouton mural');
   await page.keyboard.press('Escape');
   await expect(page.locator('[data-edit-label]')).toBeHidden();
@@ -251,12 +251,12 @@ test('Nouveau niveau : boutons posés d’un clic à portée de R-01, sur le mur
   await openTool(left, 'actuator');
   const name = page.locator('[data-edit-label]');
   const at = () => page.locator('[data-edit-position]').evaluateAll(fields => fields.map(field => Number((field as HTMLInputElement).value)));
-  await left.locator('[data-equipment-model="kit:wall-button"]').click();
+  await left.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
   await expect(name).toHaveValue('Bouton mural');
   const [x, y, z] = await at();
   expect(y).toBeGreaterThanOrEqual(0.35);
   expect(y).toBeLessThan(0.65);
-  await left.locator('[data-equipment-model="kit:wall-switch"]').click();
+  await left.locator('[data-equipment-model="kit:wall-switch"]').press('Enter');
   await expect(name).toHaveValue(/^Interrupteur mural/);
   const [x2, y2, z2] = await at();
   expect(Math.abs(y2! - y!)).toBeLessThanOrEqual(0.15);

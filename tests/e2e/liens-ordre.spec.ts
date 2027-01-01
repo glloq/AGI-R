@@ -15,11 +15,11 @@ test('trois clics posent trois boutons côte à côte ; « Trois boutons dans l�
   if (await tile.getAttribute('aria-pressed') !== 'true') await tile.click();
   const name = page.locator('[data-edit-label]');
   for (const label of ['Bouton mural', 'Bouton mural 2', 'Bouton mural 3']) {
-    await page.locator('[data-equipment-model="kit:wall-button"]').click();
+    await page.locator('[data-equipment-model="kit:wall-button"]').press('Enter');
     await expect(name).toHaveValue(label);
   }
   await page.locator('[data-tool-tile="level"]').click();
-  await page.locator('[data-equipment-model="exit"]').click();
+  await page.locator('[data-equipment-model="exit"]').press('Enter');
   // Beside each other on the wall, none carried by another.
   await page.locator('[data-left-tab="tree"]').click();
   const buttons = page.locator('[data-tree-item*="button"]');

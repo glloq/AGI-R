@@ -14,7 +14,7 @@ test('énigmes : le code se pose en un clic, la note près du clavier suit le no
   await left.locator(hooks.leftTab.catalogue).click();
   await left.getByRole('group', { name: 'Parties du catalogue' }).getByRole('button', { name: 'Assemblages' }).click();
   await left.locator('[data-catalog-section="assemblies/portes"] > summary').click();
-  await left.locator('[data-catalog-item="prefab:door-vault"]').click();
+  await left.locator('[data-catalog-item="prefab:door-vault"]').press('Enter');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'Actionneurs');
   await expect(left.locator('[data-route-family]')).toHaveText('Actionneurs');
@@ -50,7 +50,7 @@ test('énigmes : la récompense se choisit dans la fiche, la réussite se note d
   await openTool(left, 'Mini-jeux');
   const side = left.locator('[data-equipment-side]');
   // BORNES-1: the cabinet of a generation; its game is chosen by icon in the sheet.
-  await side.locator('[data-equipment-model="prefab:arcade-cabinet-g0"]').click();
+  await side.locator('[data-equipment-model="prefab:arcade-cabinet-g0"]').press('Enter');
   await side.locator('[data-equipment-item]').filter({ hasText: 'Borne d’arcade G0' }).click();
   const sheet = page.locator('[data-grid-settings]');
   await expect(sheet).toHaveAttribute('data-grid-generation', 'g0');

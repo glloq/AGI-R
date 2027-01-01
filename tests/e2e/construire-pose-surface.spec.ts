@@ -26,13 +26,13 @@ test('AF-1 : clic du catalogue sur la face visée, puis une affiche glisse d’u
   await left.locator('[data-catalog-family="displays"]').click();
   await left.locator('[data-catalog-section="displays/indices"] > summary').click();
   // The camera looks down at the floor from above: a marking (any face) clicked in the catalogue: upright on a wall, not lying on the floor.
-  await left.locator('[data-catalog-item="decal"]').first().click();
+  await left.locator('[data-catalog-item="decal"]').first().press('Enter');
   await expect(view).toHaveAttribute('data-edit-selection', /^decal-/);
   const size = await fields(page, 'size');
   expect(size[1]).toBeGreaterThan(0.1);
   expect(Math.min(size[0]!, size[2]!)).toBeLessThan(0.02);
   // A poster (walls only) clicked too: on a wall, at a height.
-  await left.locator('[data-catalog-item="poster"]').first().click();
+  await left.locator('[data-catalog-item="poster"]').first().press('Enter');
   await expect(view).toHaveAttribute('data-edit-selection', /^poster-/);
   const id = (await view.getAttribute('data-edit-selection'))!;
   const [x, y, z] = await fields(page, 'position');
