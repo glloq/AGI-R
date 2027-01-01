@@ -80,7 +80,7 @@ import { worldSnapshotSchema, type WorldAction, type WorldSnapshot } from './wor
 import { type Aim, CAPSULE_LOOK_DOWN, clampAimFor, HEAD, ROBOT_MODES, type Posture, RobotBody, type RobotDriveProfile } from './robot-body';
 import { driveShares, type DriveShares, type RobotDrive } from '../content/robot-drive';
 import { allowedRobotModes, DEFAULT_ROBOT_MODE, liftOf, openRobotModes, startRobotMode, type RobotModeId, type RobotModeOp } from '../content/robot-modes';
-import { BASE_FLOOR, curveNormal, curves, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
+import { BASE_FLOOR, curveNormal, curves, GRAVITY, groundAt, groundContact, groundNormal, isSlope, JUMP_ROOM, jumpHeight, rampTop, rampUnder, deckNormal, decks, slopeNormal, stairSteps, STEP_HEIGHT, surfaceUnder, type GroundContact } from './terrain';
 import { PHYSICS_MATERIALS, NEUTRAL_SURFACE, resolveSurface, STOPPED_BELT, type SurfacePhysics } from '../content/physics-materials';
 import { meshRegistry, type MeshRegistry, type SightLayer } from './mesh-registry';
 import { sampleTracks, type TrackSamples } from './suspension';
@@ -2620,6 +2620,13 @@ export class World {
     }
     const { radius } = this.size;
     if (!(Math.abs(x - at[0]) < radius + size[0] / 2 && Math.abs(z - at[2]) < radius + size[2] / 2)) return false;
+    // Overhead (the frame of a duct's mouth), the hull lying on a ramp is lower down the slope: coming
+    // back down fast, R-01 wedged its rear under the frame its front was clear of (greg 2027-01-01).
+    if (this.lying) {
+      const ramp = this.contact.entity!;
+      const lower = this.player[1] - rampUnder(ramp, this.where(ramp), x, z, radius, at, size);
+      if (lower > 0 && at[1] - size[1] / 2 >= floor - lower + this.body.height) return false;
+    }
     // One that an animation turns: its cells cover it from a little too far, its box itself decides.
     const turned = this.pivoting && turnedOf(entity);
     return !turned || this.meetsTurned(turned, this.barred?.has(entity) === true, x, z, floor);
