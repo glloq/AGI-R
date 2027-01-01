@@ -274,7 +274,7 @@ export function stairsShape(plan: Pick<FloorPlan, 'height' | 'rooms'> & Partial<
     const cage = cageShape(stairs, rise);
     const sign = stairs.direction[0] === '+' ? 1 : -1;
     const alongX = stairs.direction[1] === 'x';
-    return { storey, bottom, rise, run: alongX ? cage.rect.width : cage.rect.depth, rect: cage.rect, top: cage.top, alongX, sign, riser: undefined, cage };
+    return { storey, bottom, rise, run: alongX ? cage.rect.width : cage.rect.depth, rect: cage.rect, top: cage.inner ?? cage.top, alongX, sign, riser: undefined, cage };
   }
   // Human steps: as many as 17 cm allow, each 28 cm deep; robot steps: a slope of 1/2.
   const count = Math.ceil(rise / HUMAN_STEP.riser - 1e-6);
@@ -330,7 +330,8 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
       // A lid over it, unless another cage stands on it on the storey above (the climb goes on).
       const stacked = plan.stairs.some(other => other !== stairs && isCage(other) && (other.storey ?? 0) === shape.storey + 1
         && intersection(cageShape(other, shape.rise).rect, shape.cage.rect) !== undefined);
-      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, !stacked));
+      all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, !stacked,
+        (plan.rooms.find(item => item.core !== undefined && item.core === stairs.core && (item.storey ?? 0) === shape.storey + 1)?.height ?? plan.height) - 0.01));
       continue;
     }
     const { rect, alongX, sign } = shape;

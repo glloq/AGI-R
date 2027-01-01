@@ -185,6 +185,22 @@ export function linkRoom(plan: FloorPlan, roomId: string, link: RoomLink, among:
   return refused ? { plan: next, linked, refused } : { plan: next, linked };
 }
 
+/** The way into a stairwell in its shaft (docs/252): its middle on the wall, which runs along `axis`, and its width. */
+export interface CoreWay { readonly x: number; readonly z: number; readonly axis: 'x' | 'z'; readonly width: number }
+
+/** That way opened onto the room it gives on, if any (`roomId`: one of the two rooms it joins): right in front of the lane, whatever the grid. */
+export function linkWay(plan: FloorPlan, way: CoreWay, link: RoomLink, roomId: string): ReturnType<typeof linkRoom> {
+  if (link === 'none') return { plan, linked: [] };
+  const along = way[way.axis];
+  const wall = sharedWalls(plan, roomId).find(({ segment }) => segment.axis === way.axis && Math.abs(segment.line - way[way.axis === 'x' ? 'z' : 'x']) < 1e-3
+    && segment.from <= along - way.width / 2 + 1e-3 && segment.to >= along + way.width / 2 - 1e-3);
+  if (!wall) return { plan, linked: [] };
+  const at: Point = [way.x, way.z];
+  const made = interpretStroke(plan, at, at, { step: 0, reach: 0.05, click: 0.3, opening: link, width: way.width });
+  if (made.kind === 'invalid') return { plan, linked: [], refused: made.reason };
+  return made.kind === 'opening' ? { plan: made.plan, linked: [wall.other] } : { plan, linked: [] };
+}
+
 /** The doors `plan` has over `before`, as a lift's landing doors (ASC-1): two sliding leaves that open when the cabin is there. */
 export function withLandingDoors(before: FloorPlan, plan: FloorPlan): FloorPlan {
   const known = new Set(before.doors.map(door => door.id));
@@ -195,9 +211,18 @@ export function withLandingDoors(before: FloorPlan, plan: FloorPlan): FloorPlan 
  * LIENS-12 (docs/140): a stairwell or a lift is a way through, so a room drawn against it is always
  * joined to it, solid walls chosen or not. `lifts`: the cores that hold a lift (landing doors).
  */
-function joinCores(plan: FloorPlan, roomId: string, link: RoomLink, lifts: ReadonlySet<string>) {
+function joinCores(plan: FloorPlan, roomId: string, link: RoomLink, lifts: ReadonlySet<string>, ways: ReadonlyMap<string, CoreWay>) {
   const coreOf = (id: string) => plan.rooms.find(room => room.id === id)?.core;
-  const stairs = linkRoom(plan, roomId, link === 'none' ? 'passage' : link, id => { const core = coreOf(id); return core !== undefined && !lifts.has(core); });
+  const kind = link === 'none' ? 'passage' : link;
+  let stairs = linkRoom(plan, roomId, kind, id => { const core = coreOf(id); return core !== undefined && !lifts.has(core) && !ways.has(core); });
+  // A stairwell in its shaft opens in front of its lane only (docs/252).
+  for (const [core, way] of ways) {
+    const shaft = plan.rooms.find(room => room.core === core);
+    if (!shaft || !sharedWalls(stairs.plan, shaft.id).some(wall => wall.other === roomId)) continue;
+    const made = linkWay(stairs.plan, way, kind, shaft.id);
+    const refused = stairs.refused ?? made.refused;
+    stairs = { plan: made.plan, linked: [...stairs.linked, ...(made.linked.length ? [shaft.id] : [])], ...(refused ? { refused } : {}) };
+  }
   const landings = linkRoom(stairs.plan, roomId, 'door', id => { const core = coreOf(id); return core !== undefined && lifts.has(core); });
   const refused = stairs.refused ?? landings.refused;
   return { plan: landings.linked.length ? withLandingDoors(stairs.plan, landings.plan) : landings.plan, cores: [...stairs.linked, ...landings.linked], ...(refused ? { refused } : {}) };
@@ -211,7 +236,7 @@ const ON_WALL = 0.3;
  * its sides, then linked to the rooms it touches. Undefined when the rectangle still overlaps a
  * room (the pen of the plan decides then: a notch, a room grown…).
  */
-export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, link: RoomLink, lifts: ReadonlySet<string> = new Set()): { plan: FloorPlan; id: string; linked: string[]; cores: string[]; refused?: string; rect: Rect } | { reason: string; rect: Rect } | undefined {
+export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, link: RoomLink, lifts: ReadonlySet<string> = new Set(), ways: ReadonlyMap<string, CoreWay> = new Map()): { plan: FloorPlan; id: string; linked: string[]; cores: string[]; refused?: string; rect: Rect } | { reason: string; rect: Rect } | undefined {
   // Begun on a wall and drawn away from it: a room set against that wall, as if begun just behind it.
   const wall = roomAt(plan, b[0], b[1]) ? undefined : segmentAt(plan, a, ON_WALL);
   if (wall) a = wall.axis === 'x' ? [a[0], wall.line] : [wall.line, a[1]];
@@ -224,7 +249,7 @@ export function roomBeside(plan: FloorPlan, a: Point, b: Point, step: number, li
   if (rect.width < 1 - EPS || rect.depth < 1 - EPS) return { reason: 'Pièce trop petite : 1 m de côté au moins.', rect };
   const made = roomOfRects(plan, [rect]);
   if (made.kind !== 'room') return { reason: made.kind === 'invalid' ? made.reason : 'Pièce impossible ici.', rect };
-  const joined = joinCores(made.plan, made.id, link, lifts);
+  const joined = joinCores(made.plan, made.id, link, lifts, ways);
   const others = linkRoom(joined.plan, made.id, link, id => joined.plan.rooms.find(room => room.id === id)?.core === undefined);
   return { ...joined, ...others, id: made.id, rect };
 }

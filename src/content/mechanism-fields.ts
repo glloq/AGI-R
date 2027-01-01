@@ -276,6 +276,7 @@ export const mechanismFields: MechanismFields = {
     acceleration: { kind: 'number', label: 'Accélération', unit: 'm/s²', min: 0.1, max: 20, step: 0.1, fallback: 2, advanced: true, when: leads },
     on: { kind: 'toggle', label: 'En marche sans commande', fallback: true, help: 'Sans lien sur son entrée, le convoyeur tourne (ou non) dès le départ.', when: leads },
     approach: { kind: 'number', label: 'Démarre à l’approche', unit: 'm', min: 0.3, max: 5, step: 0.1, optional: true, help: 'Vide : il tourne tout le temps. Sinon il ne tourne que quand R-01 est à cette distance de lui, et s’arrête après son passage.', when: leads },
+    twoWay: { kind: 'toggle', label: 'Dans les deux sens', fallback: false, help: 'La bande part toujours dans le sens où R-01 arrive : elle monte s’il vient du bas, elle descend s’il vient du haut.' },
     lead: elsewhere('Outils › Interactions › Plateformes'),
     sides: elsewhere('Inspecteur › Convoyeur'),
     look: elsewhere('Inspecteur › Convoyeur'),

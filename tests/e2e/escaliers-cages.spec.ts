@@ -172,10 +172,10 @@ test('Escaliers : aperçu avant le clic, molette pour tourner, cage posée d’u
   const [[cx, cy]] = await screen(view, [[5.2, 0, -2]]) as [[number, number]];
   await page.mouse.move(cx - 20, cy);
   await page.mouse.move(cx, cy, { steps: 3 });
-  await expect(view).toHaveAttribute('data-room-preview', '+x ok');
+  // Turned by itself: its way in on the wall of the technical room (docs/252), the only wall near.
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok entrée');
   await page.mouse.wheel(0, 100);
-  await expect(view).toHaveAttribute('data-room-preview', /^\+z /);
-  await page.mouse.wheel(0, -100);
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok entrée');
   await page.mouse.click(cx, cy);
   await expect(view).toHaveAttribute('data-room-cores', /^cage-1 around robot 0 1$/);
   await page.screenshot({ path: test.info().outputPath('apercu-escaliers.png') });
@@ -202,4 +202,39 @@ test('un clic dans la pièce pose l’ascenseur derrière le mur ; la pièce tra
   const [a, b] = await screen(view, [[-0.5, elevation, 1.5], [2.95, elevation, 4.5]]) as [[number, number], [number, number]];
   await drag(page, a, b);
   await expect(side.locator('[data-room-message]')).toContainText('ouverte sur « Ascenseur (étage 1) »');
+});
+
+test('cage à tapis roulant collée au mur, comme l’ascenseur : aperçu, entrée du même côté, deux sens (docs/252)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'stairs');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
+  await side.locator('[data-room-core-preset="belt"]').click();
+  await expect(side.locator('[data-room-core-preset="belt"]')).toHaveAttribute('aria-pressed', 'true');
+  await expect(side.locator('[data-room-core-climber-box]')).toBeHidden();
+  // Inside the hall, near its east wall: shown on the other side of it, its way in on that wall.
+  const [[x, y]] = await screen(view, [[2.6, 0, 3]]) as [[number, number]];
+  await page.mouse.move(x - 20, y);
+  await page.mouse.move(x, y, { steps: 3 });
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok entrée');
+  await page.screenshot({ path: test.info().outputPath('zone-2d.png') });
+  await page.mouse.click(x, y);
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 belt robot 0 1$/);
+  await expect(side.locator('[data-room-message]')).toContainText('Pas encore d’entrée');
+  const both = side.locator('[data-room-core-two-way="cage-1"]');
+  await expect(both).toBeChecked();
+  await both.uncheck();
+  await expect(side.locator('[data-room-message]')).toContainText('vers le haut seulement');
+  await both.check();
+  // Upstairs, a room drawn against it opens in front of its way in, solid walls chosen.
+  await openTool(left, 'rooms');
+  await side.locator('[data-room-storey-pick="1"]').click();
+  await side.locator('[data-room-mode="room"]').click();
+  const [a, b] = await screen(view, [[-0.5, 2.76, 0.5], [2.95, 2.76, 5.5]]) as [[number, number], [number, number]];
+  await drag(page, a, b);
+  await expect(side.locator('[data-room-message]')).toContainText('ouverte sur « Cage d’escalier (étage 1) »');
+  await page.screenshot({ path: test.info().outputPath('cage-tapis.png') });
 });
