@@ -1,12 +1,14 @@
 # Meubler une pièce par thème
 
-30 décembre 2026. Demande de l'auteur : remplir une pièce avec les objets d'un thème, sans jamais obtenir deux fois la même. Thèmes : Bureau, Salle de pause, Réserve, Vestiaire, Atelier, Salle technique.
+30 décembre 2026. Demande de l'auteur : remplir une pièce avec les objets d'un thème, sans jamais obtenir deux fois la même. Thèmes : Bureau, Salle de pause, Réserve, Vestiaire, Atelier, Salle technique, Salle de réunion, Laboratoire, Robotique, Infirmerie, Archives, Sanitaires.
 
 ## Gestes
 
 Outils › Pièces, choisir une pièce, partie « Meubler » de l'inspecteur.
 
 - Un thème remplit la pièce ; un autre thème prend la place du premier. **Autre tirage** la dispose autrement. **Retirer ces meubles** la vide. Chaque clic s'annule d'un Ctrl+Z.
+- « Sol, murs et nom assortis », coché au départ : le thème donne aussi à la pièce un sol, des murs et un plafond, un de ses habillages au hasard, et son nom. Un nom écrit par l'auteur reste ; seuls « Pièce 2 » ou le nom d'un autre thème changent. Décoché : les meubles seulement.
+- Un autre tirage ne touche ni au sol, ni aux murs, ni au nom ; le retrait non plus.
 - Les meubles sont des objets ordinaires : déplacer, garnir, remplacer, supprimer un par un.
 - Un autre tirage, ou le retrait, garde ce que l'auteur a déplacé ou changé, et ce que la logique utilise.
 - Une pièce déjà occupée est complétée autour de ce qui s'y trouve : ses bureaux et rangements comptent dans la quantité.
@@ -22,9 +24,9 @@ Outils › Pièces, choisir une pièce, partie « Meubler » de l'inspecteur.
 
 ## Code
 
-`src/content/furnish-room.ts` (calcul pur : même niveau et même graine, même résultat), `src/content/furnish/` (un fichier par thème, des données seulement ; `unit.ts` : les pièces communes), `src/content/furnish-themes.ts` (leur liste), `src/apps/furnish-fields.ts`, `src/apps/furnish-marks.ts` (empreintes des meubles posés, gardées par le navigateur). Tests : `tests/furnish-room.test.ts`, `tests/furnish-hard-rooms.test.ts` (couloirs, pièce en L, huit portes, murs intérieurs, étage, conduit), `tests/e2e/construire-meubler.spec.ts`. Le jeu n'en charge rien.
+`src/content/furnish-room.ts` (calcul pur : même niveau et même graine, même résultat), `src/content/furnish/` (un fichier par thème, des données seulement ; `unit.ts` : les pièces communes), `src/content/furnish-themes.ts` (leur liste), `src/content/furnish-dress.ts` (sol, murs et nom), `src/apps/furnish-fields.ts`, `src/apps/furnish-marks.ts` (empreintes des meubles posés et dernier thème de la pièce, gardées par le navigateur). Tests : `tests/furnish-room.test.ts`, `tests/furnish-hard-rooms.test.ts` (couloirs, pièce en L, huit portes, murs intérieurs, étage, conduit), `tests/e2e/construire-meubler.spec.ts`. Le jeu n'en charge rien.
 
-Ajouter un thème : un fichier dans `furnish/` et sa ligne dans `FURNISH_THEMES`, avec ses groupes de meubles, leur nombre selon la surface et ses palettes.
+Ajouter un thème : un fichier dans `furnish/` et sa ligne dans `FURNISH_THEMES`, avec ses groupes de meubles, leur nombre selon la surface, ses palettes et ses habillages.
 
 ## Limites
 

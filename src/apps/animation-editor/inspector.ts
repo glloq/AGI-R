@@ -159,6 +159,8 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
     const steps = clip ? stepsOf(clip) : [], at = stepAt(steps, bench.time());
     return at >= 0 ? `Étape ${at + 1} sur ${steps.length} : sa pose` : `Sa pose à ${tidy(Math.round(bench.time() * 100) / 100).replace('.', ',')} s`;
   }
+  /** « Corps, penche » under « Corps »: « Penche ». */
+  const shortJoint = (name: string, group: string | undefined) => { const rest = group && name.startsWith(`${group}, `) ? name.slice(group.length + 2) : undefined; return rest ? rest[0]!.toUpperCase() + rest.slice(1) : name; };
   function articulations(entity: Entity, clip: AnimationClip | undefined) {
     const joints = (bench.modelMotions(entity) ?? []).filter(motion => motion.kind === 'part' && motion.range);
     if (!joints.length) return undefined;
@@ -209,7 +211,7 @@ export function mountInspector(root: HTMLElement, bench: Workbench): Panel {
       };
       slider.onchange = () => { bench.keyParts(entity.id, new Map([[joint.id, Number(slider.value)]])); };
       const axis = range.axis.toUpperCase();
-      const name = el('span', { className: 'anim-prop-name', title: joint.name ? joint.label : `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, joint.name ?? `${joint.id} · ${axis}`);
+      const name = el('span', { className: 'anim-prop-name', title: joint.name ? joint.label : `${joint.label}. Réglé dans Meshs › Mouvement › Pièces mobiles.` }, joint.name ? shortJoint(joint.name, joint.group) : `${joint.id} · ${axis}`);
       // ◆ as on every other property (ANIMER-8); filled when the joint has a key at the play head.
       const track = clip ? partTrack(clip, entity.id, joint.id) : undefined;
       const keyed = track?.keys.some(key => Math.abs(key.t - bench.time()) < 1e-3) === true;

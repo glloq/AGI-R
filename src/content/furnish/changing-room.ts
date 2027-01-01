@@ -1,4 +1,4 @@
-import { against, aside, clamp, clock, onWall, own, row, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
+import { against, aside, clamp, clock, onWall, own, row, surfaces, type FurnishTheme, type FurnishUnit, type UnitPart } from './unit';
 
 const LOCKER = { tint: 'metal' } as const;
 /** Lockers back to back, a bench on one side: large changing rooms only. */
@@ -26,6 +26,7 @@ export const changingRoom: FurnishTheme = {
   label: 'Vestiaire',
   help: 'Casiers, bancs, penderie, lave-mains, douche, chaussures et sacs',
   most: 100,
+  dress: [surfaces(['tiles', '#cfd6d8'], ['painted', '#c8d8dc']), surfaces(['linoleum', '#b3c2c8'], ['tiles', '#e0e6e4']), surfaces(['linoleum', '#a9b6a0'], ['painted', '#dfe2d2'])],
   palettes: [
     { wood: '#c8a878', metal: '#6f8796', seat: '#3d5a40', screen: '#d9dde0' },
     { wood: '#a67c52', metal: '#8a949c', seat: '#8c2f39', screen: '#cfd4d6' },

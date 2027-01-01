@@ -174,12 +174,12 @@ class BatchBuffer {
     if (inked) this.footed(count);
     if (inked || this.feet.length) {
       // The rim is measured on the face where it stands in the room.
-      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell, ceiling, shade) : undefined;
+      const rim = shell ? rimOf(patch.positions.map((value, index) => value + origin[index % 3]!), patch.normals.slice(0, 3), shell, ceiling, shade, patch.edges !== undefined) : undefined;
       const edges = patch.edges;
       for (let i = 0, v = 0; i < patch.positions.length; i += 3, v++) {
         if (edges) this.feet.push(height === undefined || Math.abs(patch.normals[i + 1]!) >= 0.5 ? 0 : edges[v * 2]! + 1);
         else {
-          const foot = height === undefined ? 0 : footOf(patch.positions[i + 1]!, patch.normals[i + 1]!, height);
+          const foot = height === undefined ? 0 : footOf(patch.positions[i + 1]! - (patch.base ?? 0), patch.normals[i + 1]!, height);
           this.feet.push(foot && shade?.foot ? foot - 1 + SHADE : foot);
         }
         if (rim) this.feet.push(edges && rim[v * 3] ? edges[v * 2 + 1]! + RIM : rim[v * 3]!, rim[v * 3 + 1]!, rim[v * 3 + 2]!);

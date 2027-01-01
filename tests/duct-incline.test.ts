@@ -30,7 +30,8 @@ describe('conduit en pente continue (CONDUITS-5)', () => {
     // Two walls, one piece each from the flat floor before the slope to the flat roof after it
     // (CONDUITS-20), the roof, the slab under it and its plate (the duct's own floor, CONDUITS-13).
     expect(slanted.map(item => item.label.split(' ·')[0]).sort()).toEqual(['Paroi en pente', 'Paroi en pente', 'Rampe intérieures', 'Socle en pente', 'Toit en pente']);
-    for (const item of slanted) expect(item.shear!.rise).toBeCloseTo(1, 6);
+    // The walls start on the ground and end over the edge of the slab, 5 cm under the floor (CONDUITS-28).
+    for (const item of slanted) expect(item.shear!.rise).toBeCloseTo(item.label.startsWith('Paroi') ? 0.95 : 1, 6);
     for (const wall of slanted.filter(item => item.label.startsWith('Paroi'))) {
       expect(wall.shear!.bends!.bottom).toHaveLength(1);
       expect(wall.shear!.bends!.top).toHaveLength(1);

@@ -32,7 +32,7 @@ export function trialPanel(host: TrialHost) {
     try { stage = new Stage({ room, entity, mode, trial: id }); } catch (error) { failed = `L’essai ne peut pas se jouer : ${error instanceof Error ? error.message : String(error)}`; return host.render(); }
     const travels = entity.slime !== undefined || entity.courier !== undefined, [x, y, z] = entity.position;
     const reach = Math.hypot(stage.far[0] - x, stage.far[1] - z);
-    animation.stage(stage, () => { now = undefined; host.sight(false); animation.reframe(); host.render(); }, { at: [(x + stage.near[0]) / 2, y, (z + stage.near[1]) / 2], wide: Math.max(2.4, Math.min(5.5, reach * 1.35 + entity.size[1])) });
+    animation.stage(stage, () => { now = undefined; host.sight(false); animation.reframe(); host.render(); }, { at: [(x + stage.near[0]) / 2, y, (z + stage.near[1]) / 2], wide: Math.max(2.2, Math.min(5.5, reach + entity.size[1])) });
     now = { stage, entity, id, mode };
     drawn = -1;
     ticks = 0;
