@@ -1,3 +1,4 @@
+import { offCorners } from './core-doors';
 import { checkFloorPlan, planSegments } from './floor-plan';
 import { interpretStroke, nextId } from './floor-plan-ops';
 import { storeyLabel, storeyPlan, tallRoomOf, withStorey } from './floor-plan-storeys';
@@ -97,7 +98,10 @@ export function moveOpening(whole: FloorPlan, id: string, storey: number, at: Po
   const door = whole.doors.find(item => item.id === id);
   if (!door) return { reason: 'Cette ouverture n’existe plus.' };
   const sp = storeyPlan({ ...whole, doors: whole.doors.filter(item => item.id !== id) }, storey);
-  const made = interpretStroke(sp, [at[0], at[1]], [at[0], at[1]], { step, reach: 0.4, click: 0.1, opening: door.kind, look: door.look, width: door.width });
+  // On the narrow walls of a stairwell (docs/252), as near its corner as an opening may be.
+  const spot = offCorners(whole, storey, at, door.width, 0.1);
+  const [x, z] = spot ?? at;
+  const made = interpretStroke(sp, [x, z], [x, z], { step: spot ? 0.002 : step, reach: 0.4, click: 0.1, opening: door.kind, look: door.look, width: door.width });
   if (made.kind === 'invalid') return { reason: made.reason };
   const placed = made.kind === 'opening' ? made.plan.doors.find(item => item.id === made.id) : undefined;
   if (!placed) return { reason: 'Lâchez l’ouverture sur un mur de pièce.' };

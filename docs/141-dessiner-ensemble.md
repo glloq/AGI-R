@@ -48,7 +48,10 @@ Three.js écarte ce qui sort du champ, pas ce qu'un mur cache. `rendering/wall-s
 
 - vu de la caméra, ce qui est derrière un rectangle forme un cône ; une boîte entièrement dedans est cachée à coup sûr ;
 - les morceaux d'un même mur qui se touchent n'en font qu'un, et une porte pleine fermée le prolonge jusqu'à ce qu'elle commence à s'ouvrir ;
+- les sols et plafonds d'un même étage font un plan percé de trous : un objet de l'autre côté n'est dessiné que si une ligne de vue vers lui passe par un trou (ETAGE-VU-1) ;
 - ce qui dépasse la coupe de l'étage du dessus n'est plus envoyé non plus ;
 - dans le doute, l'objet est dessiné : maillages à os ou instanciés, matières dessinées par-dessus, ombres de contact, objets qui projettent une ombre quand les ombres sont redessinées.
 
 Le module n'est chargé que pour un plan de plusieurs pièces, et ne sert pas dans l'éditeur. `data-wall-shade` dit combien de maillages ont été écartés. Une nouvelle porte du kit n'y compte que si son battant ne laisse aucun jour (`FULL_LEAVES`, vérifié par `tests/wall-shade.test.ts`).
+
+L'étage du dessus n'est coupé que si rien n'y donne (`viewTops`, `rendering/room-mask.ts`) : un escalier droit, une trémie, une trappe, un ascenseur sans gaine ou une pièce ouverte le laissent voir d'en bas, et des pièces voisines par une ouverture. Une cage d'escalier murée ne le montre pas.
