@@ -6,7 +6,7 @@
  * there is chosen by a click and taken elsewhere by a drag, on any storey (PIECES-24).
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
-import { floorPlanSchema } from '../content/room';
+import { parsedPlan } from '../content/parsed-plan';
 import { DOOR_LOOK_SPECS } from '../content/floor-plan-data';
 import { rebuiltByPlan, doorBase, doorRooms, planSegments, leadsNowhere, restyleDoor, DOOR_MOTION_LABELS, doorLook, doorMotion, OPENING_DEFAULTS, type OpeningKind } from '../content/floor-plan';
 import { interpretStroke } from '../content/floor-plan-ops';
@@ -98,7 +98,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
 
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
-    return current ? floorPlanSchema.parse(current) : undefined;
+    return current ? parsedPlan(current) : undefined;
   };
 
   function say(text: string | undefined, kind: 'error' | 'info' = 'error') {

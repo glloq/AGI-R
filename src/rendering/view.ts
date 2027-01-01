@@ -69,6 +69,7 @@ import { animatedEntities } from '../content/animation/validate';
 import { inkAssembly } from '../content/mesh-config';
 import type { AnimationEngine, CameraPose } from '../runtime/animation/engine';
 import type { DebugLayers } from './debug-layers';
+import { EditorAids } from './editor-aids';
 import { EditorPivot } from './editor-pivot';
 import { BASE_FLOOR, groundAt, isSlope, STEP_HEIGHT, stairSteps, surfaceUnder } from '../runtime/terrain';
 
@@ -137,7 +138,6 @@ const ROBOT_INK = 'robot';
 /** The robot's ground rules, handed to the floor lines. */
 const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } as const;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
-import { TransformGizmo } from './transform-gizmo';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
@@ -403,34 +403,17 @@ export class View {
   /** Lot PROJ-1 (docs/135): what each projector throws, once its module is there. */
   private readonly projections = new Map<string, ProjectorPicture>();
   private readonly ziaScreens = new Map<string, { entity: Entity; screen: ConsoleScreen; painted: boolean }>();
-  private readonly selection = new T.Box3Helper(new T.Box3(), 0xffd166);
-  /** Catalogue drop preview: green when the placement is valid, red otherwise. */
-  private readonly ghost = new T.Box3Helper(new T.Box3(), 0x4cd964);
-  /** Edit mode: signal links as wires, orange at the source fading to cyan at the destination. */
-  private readonly wires = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
-  /** Edit mode: helper lines of the animation mode (paths, pivots, ghost poses, virtual cameras). Never drawn in play. */
-  /** The see-through faces lit with the guides, shown with them. */
-  private readonly fills = new T.Mesh(new T.BufferGeometry(), new T.MeshBasicMaterial({ vertexColors: true, depthTest: false, depthWrite: false, transparent: true, opacity: 0.22, side: T.DoubleSide }));
-  private readonly guides = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.85 }));
-  /**
-   * Edit mode: the handles of a point editor (ducts, lot CD-6; the conveyors by points may share
-   * them): small balls drawn over everything, always shown while a tool sets them, whatever
-   * « Traits » says. One draw call. Never drawn in play.
-   */
-  private readonly handles = new T.InstancedMesh(new T.SphereGeometry(1, 12, 8), new T.MeshBasicMaterial({ depthTest: false, transparent: true, opacity: 0.95 }), 64);
-  /** Edit mode: jump aid of the selection (lot P-1): one coloured line per reachable surface. Never drawn in play. */
-  private readonly jumps = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.95 }));
-  /** Edit mode: lines of the chosen camera (lot CM-1): range, field, sweep, tilt. Never drawn in play. */
-  private readonly aims = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ vertexColors: true, depthTest: false, transparent: true, opacity: 0.9 }));
-  /** Edit mode: outlines of R-01 in the keys around the one shown (« pelure d'oignon » of a gesture). */
-  private readonly robotGhosts = new T.LineSegments(new T.BufferGeometry(), new T.LineBasicMaterial({ color: 0x8cc8ff, depthTest: false, transparent: true, opacity: 0.55 }));
+  /** Frames, wires, guides and handles of an edit view: see `aids`. */
+  private editorAids: EditorAids | undefined;
+  /** Made when first asked for. Drawn in an edit view only: a Lab tool may still set them while the level is tried. */
+  private get aids() {
+    return this.editorAids ??= new EditorAids();
+  }
   private ghostMoods: readonly MoodPose[] = [];
   private ghostKey = '';
   private focus: readonly [number, number, number] | undefined;
   private readonly smoothed = new T.Vector3();
   private readonly smoothedLook = new T.Vector3();
-  /** Edit mode transform gizmo: three arrows (move), three rings (turns) or three cube handles (scale). */
-  private readonly gizmo = new TransformGizmo();
   /** Pivot of the edit camera (editor only, made the first time it is shown). */
   private pivot: EditorPivot | undefined;
   private pivotShown = false;
@@ -879,36 +862,7 @@ export class View {
     }
     // Read by the browser tests: logic blocks kept out of the picture.
     if (!this.editable) this.renderer.domElement.dataset.backstage = String(backstage);
-    this.selection.visible = false;
-    this.selection.renderOrder = 2;
-    (this.selection.material as T.LineBasicMaterial).depthTest = false;
-    this.ghost.visible = false;
-    this.ghost.renderOrder = 2;
-    (this.ghost.material as T.LineBasicMaterial).depthTest = false;
-    this.wires.visible = false;
-    this.wires.renderOrder = 2;
-    this.wires.frustumCulled = false;
-    this.guides.visible = false;
-    this.guides.renderOrder = 2;
-    this.guides.frustumCulled = false;
-    this.fills.renderOrder = 1;
-    this.fills.frustumCulled = false;
-    this.guides.add(this.fills);
-    this.handles.visible = false;
-    this.handles.count = 0;
-    this.handles.renderOrder = 3;
-    this.handles.frustumCulled = false;
-    this.jumps.visible = false;
-    this.jumps.renderOrder = 2;
-    this.jumps.frustumCulled = false;
-    this.aims.visible = false;
-    this.aims.renderOrder = 2;
-    this.aims.frustumCulled = false;
-    this.robotGhosts.visible = false;
-    this.robotGhosts.renderOrder = 2;
-    this.robotGhosts.frustumCulled = false;
-    // The editor's aids: in play they would be walked at every image, and their programs linked with the room's, for nothing.
-    if (this.editable) this.scene.add(this.selection, this.ghost, this.gizmo.group, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts);
+    if (this.editable) this.scene.add(...this.aids.objects);
     this.statics = statics;
     this.followSight(world.room);
     if (models) this.dressStatics(entity => modelVisual(models, entity), true);
@@ -1640,7 +1594,7 @@ export class View {
     if (this.roomMask.glowDucts(duct => this.roomLights.ductGlow(duct))) this.changes++;
     // Glows follow their lamps (switched, dimmed, tinted): a frame only when one changed.
     this.syncIndicatorGlows();
-    if (this.lampGlows?.update()) {
+    if (this.editable && this.lampGlows?.update()) {
       this.changes++;
       this.expose('lampGlows', String(this.lampGlows.lit));
       this.expose('indicatorGlows', String(this.lampGlows.indicators));
@@ -1772,13 +1726,13 @@ export class View {
         }
         this.rig.setPose(pose);
         this.rig.crouch(look.charge ?? 0);
-        this.robotGhosts.geometry.dispose();
-        this.robotGhosts.geometry = new T.BufferGeometry();
-        this.robotGhosts.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
+        this.aids.robotGhosts.geometry.dispose();
+        this.aids.robotGhosts.geometry = new T.BufferGeometry();
+        this.aids.robotGhosts.geometry.setAttribute('position', new T.Float32BufferAttribute(points, 3));
         this.renderer.domElement.dataset.robotGhosts = String(this.ghostMoods.length);
       }
     }
-    this.robotGhosts.visible = this.editable && this.ghostMoods.length > 0;
+    if (this.editable) this.aids.robotGhosts.visible = this.ghostMoods.length > 0;
     express(look.mood ?? NEUTRAL_MOOD);
     // RIG-18: each leg to its own foot, once everything else has posed the robot.
     this.rig.walkLegs?.();
@@ -1926,7 +1880,7 @@ export class View {
       if (tilt) this.camera.rotateX(tilt);
       if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
-      this.gizmo.fit(this.camera.position);
+      if (this.editable) this.aids.gizmo.fit(this.camera.position);
       this.expose('orbitDistance', placed.distance.toFixed(2));
     }
     if (this.transition) {
@@ -2996,13 +2950,13 @@ export class View {
   /** Edit mode: outlines the selected box (world-axis collision box), or hides the outline. */
   setSelection(box: { position: readonly number[]; size: readonly number[] } | undefined) {
     if (!box) {
-      this.selection.visible = false;
+      this.aids.selection.visible = false;
     } else {
       const [x, y, z] = box.position as [number, number, number];
       const [w, h, d] = box.size as [number, number, number];
-      this.selection.box.min.set(x - w / 2, y - h / 2, z - d / 2);
-      this.selection.box.max.set(x + w / 2, y + h / 2, z + d / 2);
-      this.selection.visible = true;
+      this.aids.selection.box.min.set(x - w / 2, y - h / 2, z - d / 2);
+      this.aids.selection.box.max.set(x + w / 2, y + h / 2, z + d / 2);
+      this.aids.selection.visible = true;
     }
     this.changes++;
   }
@@ -3017,9 +2971,9 @@ export class View {
 
   /** Edit mode: shows the move arrows, rotation rings or scale handles at `center` (undefined hides them); `hot` is highlighted. */
   setGizmo(mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) {
-    this.gizmo.set(mode, center, hot, flat);
+    this.aids.gizmo.set(mode, center, hot, flat);
     // Read by the browser tests: the tool shown and the handle under the pointer.
-    this.expose('editGizmo', this.gizmo.mode ? `${this.gizmo.mode}${hot ? `:${hot}` : ''}` : 'off');
+    this.expose('editGizmo', this.aids.gizmo.mode ? `${this.aids.gizmo.mode}${hot ? `:${hot}` : ''}` : 'off');
     this.changes++;
   }
 
@@ -3115,10 +3069,10 @@ export class View {
       }
     }
     // Replaced attributes keep their GPU buffers until the geometry is disposed (as for the beams).
-    this.wires.geometry.dispose();
-    this.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    this.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.wires.visible = this.still && this.editLines && segments.length > 0;
+    this.aids.wires.geometry.dispose();
+    this.aids.wires.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.aids.wires.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.aids.wires.visible = this.still && this.editLines && segments.length > 0;
     this.changes++;
   }
 
@@ -3127,10 +3081,10 @@ export class View {
   setEditLines(on: boolean) {
     this.editLines = on;
     const drawn = (lines: T.LineSegments) => (lines.geometry.getAttribute('position')?.count ?? 0) > 0;
-    this.wires.visible = this.still && on && drawn(this.wires);
-    this.jumps.visible = this.still && on && drawn(this.jumps);
-    this.aims.visible = this.still && on && drawn(this.aims);
-    this.guides.visible = this.still && (on || this.toolGuides) && (drawn(this.guides) || this.fills.visible);
+    this.aids.wires.visible = this.still && on && drawn(this.aids.wires);
+    this.aids.jumps.visible = this.still && on && drawn(this.aids.jumps);
+    this.aids.aims.visible = this.still && on && drawn(this.aids.aims);
+    this.aids.guides.visible = this.still && (on || this.toolGuides) && (drawn(this.aids.guides) || this.aids.fills.visible);
     this.renderer.domElement.dataset.editLines = String(on);
     this.changes++;
   }
@@ -3150,10 +3104,10 @@ export class View {
       positions.push(ax, ay, az, bx, by, bz, ax, ay + 0.01, az, bx, by + 0.01, bz, ax, ay, az, ax, ay + TICK, az, bx, by, bz, bx, by + TICK, bz);
       for (let k = 0; k < 8; k++) colors.push(color[0], color[1], color[2]);
     }
-    this.jumps.geometry.dispose();
-    this.jumps.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    this.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.jumps.visible = this.still && this.editLines && positions.length > 0;
+    this.aids.jumps.geometry.dispose();
+    this.aids.jumps.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.aids.jumps.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.aids.jumps.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.jumpGuides = String(links.length);
     this.changes++;
   }
@@ -3168,10 +3122,10 @@ export class View {
         colors.push(color[0], color[1], color[2]);
       }
     }
-    this.aims.geometry.dispose();
-    this.aims.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
-    this.aims.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
-    this.aims.visible = this.still && this.editLines && positions.length > 0;
+    this.aids.aims.geometry.dispose();
+    this.aids.aims.geometry.setAttribute('position', new T.Float32BufferAttribute(positions, 3));
+    this.aids.aims.geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    this.aids.aims.visible = this.still && this.editLines && positions.length > 0;
     this.renderer.domElement.dataset.cameraAims = String(positions.length / 6);
     this.changes++;
   }
@@ -3197,17 +3151,17 @@ export class View {
       }
       return [positions, colors] as const;
     });
-    [this.guides, this.fills].forEach(({ geometry }, at) => {
+    [this.aids.guides, this.aids.fills].forEach(({ geometry }, at) => {
       geometry.dispose();
       geometry.setAttribute('position', new T.Float32BufferAttribute(lists[at]![0], 3));
       geometry.setAttribute('color', new T.Float32BufferAttribute(lists[at]![1], 3));
     });
     const count = lists[0]![0].length;
     this.toolGuides = tool;
-    this.fills.visible = lists[1]![0].length > 0;
+    this.aids.fills.visible = lists[1]![0].length > 0;
     // The triangles hang from the lines: both show together.
-    this.guides.visible = this.still && (this.editLines || tool) && (count > 0 || this.fills.visible);
-    this.renderer.domElement.dataset.guideFills = String(this.guides.visible ? lists[1]![0].length / 9 : 0);
+    this.aids.guides.visible = this.still && (this.editLines || tool) && (count > 0 || this.aids.fills.visible);
+    this.renderer.domElement.dataset.guideFills = String(this.aids.guides.visible ? lists[1]![0].length / 9 : 0);
     this.renderer.domElement.dataset.animationGuides = String(count / 6);
     this.changes++;
   }
@@ -3241,7 +3195,7 @@ export class View {
     camera.lookAt(...pose.target);
     if (pose.roll) camera.rotateZ(pose.roll * Math.PI / 180);
     camera.updateMatrixWorld();
-    const marks: T.Object3D[] = [this.gizmo.group, this.selection, this.ghost, this.wires, this.guides, this.handles, this.jumps, this.aims, this.robotGhosts, ...(this.pivot ? [this.pivot.group] : []),
+    const marks: T.Object3D[] = [...this.aids.objects, ...(this.pivot ? [this.pivot.group] : []),
       // The volumes only the editor shows: trigger zones, hidden teleports.
       ...this.dynamic.filter(({ entity }) => unseenVolume(entity)).map(({ object }) => object)];
     const shown = marks.filter(mark => mark.visible);
@@ -3272,18 +3226,18 @@ export class View {
    * in its colour, over everything. At most 64; an empty list hides them.
    */
   setHandles(list: readonly { readonly at: readonly [number, number, number]; readonly color: readonly [number, number, number]; readonly size: number }[]) {
-    const shown = list.slice(0, this.handles.instanceMatrix.count);
+    const shown = list.slice(0, this.aids.handles.instanceMatrix.count);
     const matrix = new T.Matrix4();
     const color = new T.Color();
     shown.forEach(({ at, color: [r, g, b], size }, index) => {
       matrix.makeScale(size, size, size).setPosition(at[0], at[1], at[2]);
-      this.handles.setMatrixAt(index, matrix);
-      this.handles.setColorAt(index, color.setRGB(r, g, b));
+      this.aids.handles.setMatrixAt(index, matrix);
+      this.aids.handles.setColorAt(index, color.setRGB(r, g, b));
     });
-    this.handles.count = shown.length;
-    this.handles.instanceMatrix.needsUpdate = true;
-    if (this.handles.instanceColor) this.handles.instanceColor.needsUpdate = true;
-    this.handles.visible = this.editable && shown.length > 0;
+    this.aids.handles.count = shown.length;
+    this.aids.handles.instanceMatrix.needsUpdate = true;
+    if (this.aids.handles.instanceColor) this.aids.handles.instanceColor.needsUpdate = true;
+    this.aids.handles.visible = this.editable && shown.length > 0;
     this.renderer.domElement.dataset.editHandles = String(shown.length);
     this.changes++;
   }
@@ -3296,7 +3250,7 @@ export class View {
     this.ghostMoods = moods;
     this.ghostKey = '';
     if (!moods.length) {
-      this.robotGhosts.visible = false;
+      this.aids.robotGhosts.visible = false;
       this.renderer.domElement.dataset.robotGhosts = '0';
     }
     this.changes++;
@@ -3336,14 +3290,14 @@ export class View {
 
   /** Edit mode: shows where a dragged catalogue element would land (or hides the preview). */
   setGhost(box: { position: readonly number[]; size: readonly number[] } | undefined, valid = true) {
-    if (!box) this.ghost.visible = false;
+    if (!box) this.aids.ghost.visible = false;
     else {
       const [x, y, z] = box.position as [number, number, number];
       const [w, h, d] = box.size as [number, number, number];
-      this.ghost.box.min.set(x - w / 2, y - h / 2, z - d / 2);
-      this.ghost.box.max.set(x + w / 2, y + h / 2, z + d / 2);
-      (this.ghost.material as T.LineBasicMaterial).color.set(valid ? 0x4cd964 : 0xff4d4d);
-      this.ghost.visible = true;
+      this.aids.ghost.box.min.set(x - w / 2, y - h / 2, z - d / 2);
+      this.aids.ghost.box.max.set(x + w / 2, y + h / 2, z + d / 2);
+      (this.aids.ghost.material as T.LineBasicMaterial).color.set(valid ? 0x4cd964 : 0xff4d4d);
+      this.aids.ghost.visible = true;
     }
     this.changes++;
   }
@@ -4000,9 +3954,9 @@ export class View {
 
   /** The glows again, from the lamps and the lit indicators; none while they are hidden. */
   private buildGlows() {
-    this.lampGlows?.dispose();
+    if (this.editable) this.lampGlows?.dispose();
     this.lampGlows = undefined;
-    if (this.glowsShown) {
+    if (this.editable && this.glowsShown) {
       this.lampGlows = new LampGlows([...this.baseGlows, ...this.glowing.map(item => indicatorGlow(item))]);
       this.scene.add(this.lampGlows.mesh);
     } else {
@@ -4030,7 +3984,11 @@ export class View {
     keepPrograms(this.renderer);
     this.outlines.dispose();
     this.debug?.overlay.dispose();
-    this.pivot?.dispose();
+    if (this.editable) {
+      this.pivot?.dispose();
+      this.aids.dispose();
+      this.lampGlows?.dispose();
+    }
     this.disposed = true;
     for (const faces of this.arcadeFaces.values()) faces.dispose();
     this.arcadeFaces.clear();
@@ -4055,7 +4013,6 @@ export class View {
     this.capsuleMaterials?.dispose();
     this.binder?.dispose();
     this.roomLights.dispose();
-    this.lampGlows?.dispose();
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
     this.laserShow?.dispose();
@@ -4067,26 +4024,9 @@ export class View {
     this.lamp.shadow.dispose();
     this.beam.geometry.dispose();
     this.beam.material.dispose();
-    this.selection.dispose();
-    this.ghost.dispose();
-    this.wires.geometry.dispose();
-    this.gizmo.dispose();
     this.moved.dispose();
     this.contact.dispose();
-    this.wires.material.dispose();
-    this.guides.geometry.dispose();
-    this.guides.material.dispose();
-    this.fills.geometry.dispose();
-    this.fills.material.dispose();
-    this.handles.geometry.dispose();
-    this.handles.material.dispose();
-    this.jumps.geometry.dispose();
-    this.jumps.material.dispose();
-    this.aims.geometry.dispose();
-    this.aims.material.dispose();
     if (this.lines) visuals.loaded('lines')?.disposeFloorLines(this.lines);
-    this.robotGhosts.geometry.dispose();
-    this.robotGhosts.material.dispose();
     this.pieces?.dispose();
     for (const resource of this.zoneResources) resource.dispose();
     for (const { screen } of this.screens.values()) screen.dispose();

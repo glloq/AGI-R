@@ -50,3 +50,23 @@ Le script total du jeu baisse de 2 à 6 % (247 → 241 ms, 186 → 175 ms) : c'e
 ## 4. Reste
 
 Les réductions fortes par image demandent de dessiner moins de pixels, donc de toucher à ce que le joueur voit : c'est le rôle du profil Éco.
+
+## 5. RESSOURCES-1 (2027-01-01)
+
+Nouvelle demande de greg : mieux utiliser les ressources, Lab et joueur. Tout a été remesuré (rendu logiciel, rien sur le PC de greg) avant de choisir.
+
+| Mesure | Résultat | Suite |
+|---|---|---|
+| Ouverture du jeu | première image de la salle 2,6 à 4,7 s selon le niveau | pas de régression |
+| Ouverture du Lab | 1,3 à 2,6 s | pas de régression |
+| Mémoire du Lab après un, puis deux tours d'onglets | 36 à 37 Mo les deux fois | pas de fuite |
+| Mémoire du jeu | 25 à 31 Mo de script, 17 à 58 Mo de textures | rien à reprendre sans toucher à l'image |
+| Script du jeu | environ 100 ms par seconde | le coût reste dans les pixels |
+| Mouvement de souris, outil Conduits | le plus lourd des outils | **corrigé** |
+| Poids du jeu au démarrage | 451,3 ko | **446 ko** ([docs/153](153-demarrage-en-peu-de-fichiers.md)) |
+
+**Outil Conduits** : chaque mouvement de souris relisait tout le plan plusieurs fois. `content/parsed-plan.ts` garde la lecture d'un plan tant que le document ne change pas ; Pièces, Portes, Téléportation et Lampes en profitent. Calcul par mouvement dans Complexe, deux passages : 5,9 et 6,1 ms → **2,8 et 3,0 ms** (le dessin, 3 à 3,6 ms, ne change pas).
+
+**Règle** : un plan rendu par `parsedPlan` est partagé, on ne l'écrit jamais. Les tests et le serveur de développement le figent et refusent un plan modifié sur place ; le site publié ne fait pas ce contrôle.
+
+**Écarté** : découper les outils du Lab en fichiers chargés un par un. Gain estimé à 0,2 s sur une connexion à 10 Mbit/s, pour un gros remaniement.

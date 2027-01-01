@@ -17,6 +17,7 @@ import { FLOOR_ZONE, newFloorZone } from '../content/floor-zones';
 import { partLengths } from '../content/wall-openings';
 import { mountOpenings } from './wall-openings-panel';
 import type { Entity, FloorPlan, Room } from '../content/room';
+import { parsedPlan } from '../content/parsed-plan';
 import { numberedName } from '../content/numbered-name';
 import { OPENING_DEFAULTS, type PillarShape } from '../content/floor-plan-data';
 import { floorPlanSchema } from '../content/room';
@@ -613,7 +614,7 @@ export function mountRoomTool(stage: HTMLElement, host: RoomHost) {
 
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
-    return current ? floorPlanSchema.parse(current) : undefined;
+    return current ? parsedPlan(current) : undefined;
   };
   // The drawing grid (plan 2D's « Grille », now here): the view's step, or one chosen, kept for next time.
   let grid = Number(storedGrid()) || 0;

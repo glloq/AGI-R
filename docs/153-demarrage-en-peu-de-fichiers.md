@@ -199,3 +199,12 @@ Le jeu était remonté à 451,7 ko (ombres des objets mobiles, pentes des petits
 - `marks` : trous, points de reprise et fins de niveau dessinés au sol (`rendering/floor-markers.ts`).
 
 Démarrage hors Neural Boot : 451,7 → **447,6 ko** gz. Un niveau qui s'en sert télécharge les deux petits fichiers avec ses autres systèmes, avant sa première salle : son poids total ne baisse pas. Test : `tests/level-systems.test.ts`.
+
+## RESSOURCES-1 : ce qui ne sert qu'à une vue d'édition (2027-01-01)
+
+Le jeu était remonté à 451,3 ko. Deux changements :
+
+- `rendering/editor-aids.ts` réunit ce que seul le Lab dessine par-dessus la pièce (cadres, fils, guides, poignées, flèches de déplacement). Le jeu ne le crée plus et ne le télécharge plus.
+- `tools/lab-only.ts` retire d'abord les branches que la vue d'édition seule emprunte (`if (this.editable) …`), puis cherche les noms que personne ne lit : ce que ces branches étaient seules à appeler part aussi. Écrire `this.editable` en toutes lettres dans `view.ts` et `options.editable` dans `session.ts` ; passé par une variable, le tri ne le voit pas.
+
+Démarrage hors Neural Boot : 451,3 → **446 ko** gz. Test : `tests/lab-only.test.ts`.

@@ -41,3 +41,7 @@ Sur un plan d'au moins 6 pièces à un étage, le décor fixe est fusionné par 
 ## Animation et repères au sol à la demande (OPTIM-11, 2026-12-31)
 
 451,7 → 447,6 ko gz au démarrage hors boot ([docs/153](../153-demarrage-en-peu-de-fichiers.md)). Piste restante : ombres des objets mobiles (0,9 ko), mais presque tous les niveaux s'en servent.
+
+## Aides de l'éditeur hors du jeu (RESSOURCES-1, 2027-01-01)
+
+451,3 → 446 ko gz au démarrage hors boot : `rendering/editor-aids.ts` n'est créé que pour une vue d'édition ([docs/153](../153-demarrage-en-peu-de-fichiers.md)). Le jeu ne crée plus ces objets ; l'image est la même.

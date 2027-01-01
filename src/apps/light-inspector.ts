@@ -14,7 +14,8 @@
 import './light-inspector.css';
 import type { EditLight } from '../rendering/view';
 import { applyFloorPlan, planLighting, ROOM_LIGHT_MODES, type RoomLightMode } from '../content/floor-plan';
-import { floorPlanSchema, type Entity, type FloorPlan, type Room } from '../content/room';
+import { type Entity, type FloorPlan, type Room } from '../content/room';
+import { parsedPlan } from '../content/parsed-plan';
 import { ROOM_LIGHT_TINTS } from '../content/room-rects';
 import { planRoomGroups } from '../content/room-groups';
 import { storeyLabel } from '../content/floor-plan-storeys';
@@ -112,7 +113,7 @@ function viewChoice(host: LightInspectorHost) {
 function editRoom(editor: Editor, id: string, patch: (room: PlanRoom) => PlanRoom, done: string) {
   const level = editor.document;
   if (!level?.floorPlan) return;
-  const whole = floorPlanSchema.parse(level.floorPlan);
+  const whole = parsedPlan(level.floorPlan);
   const plan = { ...whole, rooms: whole.rooms.map(item => (item.id === id ? patch(item) : item)) };
   try {
     if (editor.commitPlan(applyFloorPlan(level, plan))) editor.report(`${done} (Ctrl+Z pour revenir)`);
@@ -155,7 +156,7 @@ export function levelLightSettings(level: Room, host: LightInspectorHost): HTMLE
   more.dataset.lightMore = '';
   root.append(el('h3', {}, 'Force'), presets, el('h3', {}, 'Ciel et sol'), ambient!, more, ...(viewChoice(host) ?? []));
 
-  const plan = level.floorPlan ? floorPlanSchema.parse(level.floorPlan) : undefined;
+  const plan = level.floorPlan ? parsedPlan(level.floorPlan) : undefined;
   if (plan?.rooms.length) {
     const list = el('ul', { className: 'light-inspector-rooms' });
     const storeys = new Set(plan.rooms.map(item => item.storey ?? 0)).size > 1;
@@ -186,7 +187,7 @@ export function roomLightSettings(level: Room, id: string, host: LightInspectorH
   const back = el('button', { type: 'button', className: 'link-button', title: 'La lumière de base, et toutes les pièces' }, '← Lumière du niveau');
   back.dataset.lightBack = '';
   back.onclick = () => host.show('');
-  const plan = level.floorPlan ? floorPlanSchema.parse(level.floorPlan) : undefined;
+  const plan = level.floorPlan ? parsedPlan(level.floorPlan) : undefined;
   const room = plan?.rooms.find(item => item.id === id);
   if (!plan || !room) {
     root.append(back, hint('Cette pièce n’existe plus.'));
