@@ -377,7 +377,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     see.className = 'char-see';
     name.className = 'char-row';
     name.setAttribute('aria-pressed', String(chosen));
-    name.append(el('strong', {}, label), el('small', {}, tag));
+    name.append(el('strong', {}, label), ...(tag ? [el('small', {}, tag)] : []));
     return { line: el('div', { className: 'char-line' }, see, name), name };
   }
   const robot = robotBody({
@@ -477,7 +477,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
       const lines: Node[] = [];
       for (const item of built.filter(other => groupOf(other) === group)) {
         const mine = ownOf(entity!, item.id);
-        const { line, name } = row(item.label, entity!.variants?.[item.id] ? `${entity!.variants[item.id]!.length + 1} au hasard` : mine ? 'modifié' : 'd’origine', move === item.id, () => chooseMove(entity!, item.id), () => void tryMove(entity!, item.id), `${item.label}\n${item.when}`);
+        const { line, name } = row(item.label, entity!.variants?.[item.id] ? `${entity!.variants[item.id]!.length + 1} au hasard` : mine ? 'modifié' : '', move === item.id, () => chooseMove(entity!, item.id), () => void tryMove(entity!, item.id), `${item.label}\n${item.when}`);
         name.dataset.characterBuilt = item.id;
         if (mine) name.dataset.own = mine;
         lines.push(line);
@@ -915,7 +915,7 @@ export function mountCharacterEditor({ host, editor, openLogic, animate: openAni
     if (senses) sections.unshift(senses);
     const tempers = nature ? tempersOf(entity) : [];
     if (tempers.length) {
-      const now = temperOf(room, entity.id), pick = el('select', {}, new Option(now ? 'À votre façon' : 'À votre façon (choisir un modèle…)', ''), ...tempers.map(([id, { label, title }]) => { const option = new Option(label, id); option.title = title; return option; }));
+      const now = temperOf(room, entity.id), pick = el('select', {}, new Option(now ? 'À votre façon' : 'Choisir un modèle…', ''), ...tempers.map(([id, { label, title }]) => { const option = new Option(label, id); option.title = title; return option; }));
       pick.value = now ?? '';
       pick.dataset.characterTemper = '';
       pick.setAttribute('aria-label', 'Modèle de caractère');

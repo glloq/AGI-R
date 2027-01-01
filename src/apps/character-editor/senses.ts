@@ -47,13 +47,14 @@ export function sensesSection(entity: Entity, room: Room, host: Pick<LifeHost, '
     // A counter sees who stands before it, as wide as it is.
     ? shape('rect', { class: 'senses-sight', x: -half - 0.2, y: 0, width: entity.size[0] + 0.4, height: sight, transform: `rotate(${degrees})` })
     : shape('circle', { class: 'senses-sight', r: sight });
-  const body = Math.max(half, entity.size[2] / 2);
+  // A wide counter seen from near would hide what it sees.
+  const body = Math.min(reach * 0.14, Math.max(half, entity.size[2] / 2));
   const drawing = shape('svg', { viewBox: `${-reach} ${-reach} ${2 * reach} ${2 * reach}`, 'stroke-width': line, role: 'img', 'aria-label': `Vu de dessus : il voit à ${metres(sight)}${hears === undefined ? '' : `, il entend à ${metres(hears)}`}` },
     ...around, ...(hears === undefined ? [] : [shape('circle', { class: 'senses-hearing', r: hears, 'stroke-dasharray': `${line * 4} ${line * 3}` })]), seen,
     shape('circle', { class: 'senses-body', r: body }), ...(entity.slime ? [] : [shape('path', { class: 'senses-front', d: `M ${-body * 0.5} ${body * 0.55} L 0 ${body * 1.5} L ${body * 0.5} ${body * 0.55} Z`, transform: `rotate(${degrees})` })]));
   const key = el('p', { className: 'senses-key' }, el('span', { className: 'key-sight' }, `voit à ${metres(sight)}`), ...(hears === undefined ? [] : [el('span', { className: 'key-hearing' }, `entend à ${metres(hears)}`)]), el('span', { className: 'key-solid' }, 'ce qui cache R-01'));
   box.append(drawing, key);
-  if (canHear(entity)) box.append(host.figure('Entend à', 'hears', [0, 15, 0.5], entity.hears ?? 0, value => (value < 1 ? 'n’entend rien' : metres(value)), value => host.update(entity.id, item => {
+  if (canHear(entity)) box.append(host.figure('Entend à', 'hears', [0, 15, 0.5], entity.hears ?? 0, value => (value < 1 ? 'rien' : metres(value)), value => host.update(entity.id, item => {
     const { hears: _old, ...rest } = item;
     void _old;
     return value < 1 ? rest : { ...rest, hears: value };

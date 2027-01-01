@@ -333,7 +333,7 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   const list = page.locator('[data-character-moves]'), sheet = page.locator('[data-character-sheet]'), steps = page.locator('[data-anim-steps="gesture"]');
   // One of its own reactions: the original, then the author's version, its steps and the pose of one.
   const victory = list.locator('[data-character-built="victory"]');
-  await expect(victory).toContainText('d’origine');
+  await expect(victory).not.toContainText('modifié');
   await victory.click();
   await expect(steps).toBeHidden();
   await sheet.locator('[data-character-modify]').click();
@@ -349,7 +349,7 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await sheet.locator('[data-character-figure="length"]').fill('3');
   await expect(steps.locator('[data-anim-step]').last()).toContainText('3 s');
   await sheet.locator('[data-character-move-remove]').click();
-  await expect(victory).toContainText('d’origine');
+  await expect(victory).not.toContainText('modifié');
   // A ready-made gesture, added, then played in place of a reaction.
   await list.locator('[data-character-template="coucou"]').click();
   await sheet.locator('[data-character-modify]').click();
@@ -367,7 +367,7 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await sheet.locator('[data-character-modify]').click();
   await expect(list.locator('[data-character-built="no"]')).toContainText('modifié');
   await page.locator('[data-character-mode="tall"]').click();
-  await expect(list.locator('[data-character-built="no"]')).toContainText('d’origine');
+  await expect(list.locator('[data-character-built="no"]')).not.toContainText('modifié');
   await expect(list.locator('[data-character-built="stretch"]')).toHaveCount(0);
   // Its settings are one click away, and another character has its own movements.
   await sheet.locator('[data-character-robot-settings]').click();
