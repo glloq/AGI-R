@@ -85,7 +85,9 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
 test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await openTestRoom(page, fixtureRoom('salles/noir'));
+  // La salle s'ouvre maintenant dans le Lab : une petite vue, pour tenir le délai sur une machine lente.
+  await page.setViewportSize({ width: 640, height: 360 });
+  await openTestRoom(page, fixtureRoom('salles/noir'), { start: 'sandbox' });
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(500);
