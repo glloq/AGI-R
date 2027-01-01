@@ -108,6 +108,18 @@ greg (2027-01-01) : « ça bloque et n'ouvre pas la porte de l'ascenseur quand j
   changer la hauteur d'un étage ensuite emmène la gaine.
 - L'ascenseur posé dans une pièce (sans gaine) perce aussi le plafond d'une pièce plus basse que son étage.
 
+## ASC-5 : l'entrée de plain-pied
+
+greg (2027-01-01) : « il y a un trou entre l'entrée et la cage d'ascenseur et le sol n'est pas au même
+niveau, l'ascenseur est légèrement plus haut ».
+
+- Le sol de la cabine est exactement celui de chaque étage (il était 6 cm plus haut). Au départ, la
+  plateforme se pose dans une fosse (`withPit`) ; au-dessus d'une pièce, le plafond de cette pièce
+  continue sous la fosse, dans son aspect.
+- Un seuil de métal à chaque porte palière (`landingSill`) et un autre porté par la cabine, sous ses
+  vantaux : il reste une fente de 5 mm, le jeu dont la cabine a besoin pour passer.
+- L'ascenseur posé dans une pièce (sans gaine) reste une plateforme de 6 cm sur le sol.
+
 ## Limites
 
 - Deux portes au plus par palier. Le bouton du palier est toujours du même côté de la porte (+x ou +z).
