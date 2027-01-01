@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAB_SHOWCASE, findLabScene, groupedLabEntries, inShowcase, labCatalog, labEntries, labShowcase } from '../src/content/lab-catalog';
+import { LAB_SHOWCASE, LAB_START, findLabScene, groupedLabEntries, inShowcase, labCatalog, labEntries, labShowcase } from '../src/content/lab-catalog';
 import { createClosedRoom } from '../src/content/room-builder';
 import { readRoom, roomSchema } from '../src/content/room-migrations';
 import { isLevelContainer, levelFile, unpackLevelContainer } from '../src/content/level-container';
@@ -8,14 +8,15 @@ describe('« Charger » : les cartes d’exemple (docs/63)', () => {
   it('liste les trois niveaux et les cartes d’exemple dans l’ordre du Lab', () => {
     const groups = labShowcase();
     expect(groups.map(group => group.label)).toEqual(['Cartes d’exemple']);
-    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'conduits', 'personnages', 'sons-r01', 'acoustic-lab', 'n1', 'vide']);
+    expect(groups[0]!.scenes.map(scene => scene.key)).toEqual(['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'camisole', 'conduits', 'personnages', 'sons-r01']);
     for (const key of LAB_SHOWCASE.levels.keys) expect(findLabScene(key)!.stations, key).toBeUndefined();
-    expect(labCatalog.every(scene => inShowcase(scene.key))).toBe(true);
+    // The empty room the Lab opens on is no map to load (greg, 2027-01-01).
+    expect(labCatalog.filter(scene => !inShowcase(scene.key)).map(scene => scene.key)).toEqual([LAB_START]);
   });
 
-  it('la liste « Exemple » donne les mêmes entrées, sans groupe de développement vide', () => {
+  it('la liste « Exemple » donne les mêmes entrées, sans la pièce vide ni groupe de développement vide', () => {
     const listed = groupedLabEntries().flatMap(group => group.scenes.map(entry => entry.key));
-    expect([...listed].sort()).toEqual(labEntries.map(entry => entry.key).sort());
+    expect([...listed].sort()).toEqual(labEntries.map(entry => entry.key).filter(key => key !== LAB_START).sort());
     expect(groupedLabEntries().map(group => group.label)).toEqual(['Cartes d’exemple']);
   });
 });

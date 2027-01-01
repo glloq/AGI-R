@@ -137,7 +137,7 @@ test('un objet posé sur un mur y reste quand une pièce est tracée à côté',
 
 // A level made from a model has no plan of rooms yet: its walls become a room when the tool is taken (PIECES-24).
 test('un niveau tiré d’un modèle : ses murs deviennent une pièce dès que l’outil « Pièces » s’ouvre', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(d => { (d as HTMLDetailsElement).open = true; });

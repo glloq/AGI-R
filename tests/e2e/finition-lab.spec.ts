@@ -239,7 +239,7 @@ test('Sons : « Ajouter » s’ouvre par-dessus le plan, la préécoute s’effa
 // FINITION-6: a button placed in one click was out of R-01's reach, or stuck to the approach zone of the door.
 test('Nouveau niveau : boutons posés d’un clic à portée de R-01, sur le mur ; un clic à côté rend le panneau du niveau', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.locator(hooks.open.nouvelleScene).click();
   const dialog = page.locator(hooks.dialog.nouvelleScene);

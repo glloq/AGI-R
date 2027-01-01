@@ -20,7 +20,7 @@ function wav() {
 
 test('Sons : un WAV importé, traité, encodé en Opus, relu, gardé avec sa licence (audio v2, A4)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');

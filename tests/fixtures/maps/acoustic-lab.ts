@@ -1,8 +1,8 @@
-import { ROOM_THEMES, type RoomTheme } from '../floor-plan-data';
-import { floorPlanSchema, type Entity, type FloorPlanInput, type Room } from '../room';
-import { storeyElevation } from '../floor-plan-storeys';
-import type { SoundLoopKind } from '../sound-loops';
-import { board, content, demoRoom, say } from '../demos/demo-kit';
+import { ROOM_THEMES, type RoomTheme } from '../../../src/content/floor-plan-data';
+import { floorPlanSchema, type Entity, type FloorPlanInput, type Room } from '../../../src/content/room';
+import { storeyElevation } from '../../../src/content/floor-plan-storeys';
+import type { SoundLoopKind } from '../../../src/content/sound-loops';
+import { board, content, demoRoom, say } from '../../../src/content/demos/demo-kit';
 
 /**
  * « Z Industries — Acoustic Lab » (chantier audio v2, lot A1): the reproducible scene of the audio

@@ -26,7 +26,7 @@ const records = <T>(page: Page, store: string) => page.evaluate(name => new Prom
 test('Meshs : un modèle de Blender garde ses images, jusque dans le modèle publié', async ({ page }) => {
   test.slow();
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   await page.locator('[data-mesh-welcome-close]').click();
   const message = page.locator('[data-mesh-message]');
   const open = async (file: Parameters<FileChooser['setFiles']>[0]) => {

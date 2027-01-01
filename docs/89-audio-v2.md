@@ -9,7 +9,7 @@ Questions à greg : 620 à 639.
 - Sons synthétisés en couches (ADR 0156, SO-V5), variantes de la bibliothèque du niveau, sons continus
   des objets (SO-U6), mélodies des haut-parleurs (SO-M), transmission par les murs (SO-U9/U10).
 - Défauts relevés et mesurés sur la scène **« Z Industries — Acoustic Lab »**
-  (`src/content/maps/acoustic-lab.ts`, ouverte dans le Lab comme les autres cartes ; banc `npm run bench:audio`) :
+  (`tests/fixtures/maps/acoustic-lab.ts`, retirée du Lab le 1er janvier 2027 et gardée pour les tests ; banc `npm run bench:audio`) :
   - les boucles en fondu dépassaient le plafond : **9 voix** pour un plafond de 4 ;
   - les mises à jour allouaient des objets ;
   - un contexte audio par lecteur (Lab, aperçus, mini-jeux) ;

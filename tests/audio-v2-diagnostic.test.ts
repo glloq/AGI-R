@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { soundsForPlay } from '../src/content/sound-export';
 import { optimizeSounds, soundReport } from '../src/apps/sound-editor/sound-diagnostic';
 

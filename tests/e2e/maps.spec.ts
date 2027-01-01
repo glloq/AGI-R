@@ -1,14 +1,14 @@
 // Cartes d'exemple (docs/63) : chacune s'ouvre sur la page joueur ; « Complexe » se joue au clavier,
-// « Noir » n'a aucune lumière en dehors de la lampe du robot.
+// la salle de test « Noir » n'a aucune lumière en dehors de la lampe du robot.
 import { expect, test } from '@playwright/test';
-import { face, faceTowards, goTo, openSettings, robotPosition, untilPlayable } from './helpers';
+import { face, faceTowards, fixtureRoom, goTo, openSettings, openTestRoom, robotPosition, untilPlayable } from './helpers';
 
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(String(error)));
   // A shader of the room mask that does not compile (halos of the openings, RENDU-3) only logs.
   page.on('console', message => { if (message.type() === 'error' && /shader|WebGLProgram/i.test(message.text())) errors.push(message.text().slice(0, 300)); });
-  for (const [key, title] of [['complexe', 'Complexe'], ['usine', 'Usine'], ['cubes', 'Atelier des cubes'], ['noir', 'Noir']]) {
+  for (const [key, title] of [['complexe', 'Complexe'], ['usine', 'Usine'], ['cubes', 'Atelier des cubes']]) {
     await page.goto(`./?page=jouer&scene=${key}`);
     await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!);
@@ -97,8 +97,7 @@ test('Complexe : replié, R-01 passe de l’accueil à la pièce sombre par le c
 test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-12-05T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-12-05T12:00:01Z'));
-  await page.goto('./?page=jouer&scene=noir');
-  await untilPlayable(page);
+  await openTestRoom(page, fixtureRoom('salles/noir'));
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
   await page.clock.runFor(500);
@@ -122,7 +121,7 @@ test('Noir : la lampe du robot révèle le code au mur de la salle des pompes', 
 test('le Lab joue aussi le démarrage de R-01 quand « Réglages du Lab » le garde coché (q. 613), et plus une fois décoché', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   await page.addInitScript(() => { if (!sessionStorage.getItem('rb-set')) { localStorage.setItem('agi-r-lab-robot-boot', 'on'); sessionStorage.setItem('rb-set', '1'); } });
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-boot', /wait|on|done/);
   await expect(canvas).toHaveAttribute('data-robot-boot', 'done', { timeout: 30_000 });

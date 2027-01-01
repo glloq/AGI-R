@@ -6,7 +6,7 @@ import { hooks } from './ui';
 
 test('assemblage animé : de Construire vers Meshs, puis depuis la bibliothèque', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
@@ -60,7 +60,7 @@ test('assemblage animé : de Construire vers Meshs, puis depuis la bibliothèque
 // Lot BRAS-JAUNE (greg 2026-12-21) : le bras jaune des animations du jeu, ouvert avec ses liaisons.
 test('bras robotique jaune : depuis la bibliothèque de Meshs, six liaisons', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 120_000);
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=meshs');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=meshs');
   await page.locator('[data-mesh-filter="kit"]').click();
   await page.locator('[data-mesh-type="animated"]').click();
   const section = page.locator('[data-mesh-section="assemblies"]');

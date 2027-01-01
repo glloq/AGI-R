@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { acousticLabPlan, acousticLabRoom, ACOUSTIC_LAB_COUNTS } from '../src/content/maps/acoustic-lab';
+import { acousticLabPlan, acousticLabRoom, ACOUSTIC_LAB_COUNTS } from './fixtures/maps/acoustic-lab';
 import { checkFloorPlan } from '../src/content/floor-plan';
 
 it('Acoustic Lab (audio v2) : plan sans problème, toutes les sources du banc', () => {

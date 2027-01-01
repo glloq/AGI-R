@@ -45,7 +45,7 @@ test('le jeu exporté se joue dans la page d’un autre site, avec la ligne copi
   const game = await site(path => (path.startsWith('/un/dossier/') ? files.get(path.slice('/un/dossier/'.length)) : undefined));
   const host = await site(path => (path === '/index.html' ? `<!doctype html><body style="margin:0;height:3000px"><h1>Mon site</h1><div>${line}</div></body>` : undefined));
   try {
-    const exported = await exportScene(page, 'n1', `http://127.0.0.1:${game.port}/un/dossier`);
+    const exported = await exportScene(page, 'vide', `http://127.0.0.1:${game.port}/un/dossier`);
     await exported.dialog.locator('[data-campaign-copy]').click();
     await expect(exported.dialog.locator('[data-campaign-status]')).toHaveText('Ligne copiée.');
     line = await page.evaluate(() => navigator.clipboard.readText());

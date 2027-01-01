@@ -32,7 +32,7 @@ test('en vue robot, un clic suffit', async ({ page }) => {
 test.describe('téléphone', () => {
   test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 } });
   test('le bouton « Tir » n’est là que si le niveau donne le laser', async ({ page }) => {
-    await page.goto('./?page=jouer&scene=noir');
+    await page.goto('./?page=jouer&scene=vide');
     await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
     await expect(page.locator('[data-touch-button="laser"]')).toBeHidden();
     await openTestRoom(page, fixtureRoom('salles/tir-laser'));

@@ -7,7 +7,7 @@ import { expect, test } from '@playwright/test';
 
 test('Un atelier qui ne peut plus se charger le dit, et un nouveau clic réessaie', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./?page=studio&scene=noir&edit=1');
+  await page.goto('./?page=studio&scene=vide&edit=1');
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: process.env.CI ? 25_000 : 10_000 });
   const animer = page.locator('[data-animate-mode]');
   const notice = page.locator('[data-lab-outdated]');

@@ -5,10 +5,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { hooks } from './ui';
 
 async function openEditor(page: Page) {
-  await page.goto('./?page=sandbox');
+  await page.goto('./?page=sandbox&scene=complexe');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.editer).click();
-  // The default map (Complexe, the crash test map) is rebuilt for editing: on a slow CI runner
+  // Complexe, the crash test map, is rebuilt for editing: on a slow CI runner
   // that reload takes more than the usual 10 s (two storeys, 235 objects, 2026-12-10).
   await expect(page.locator('[data-edit-mode]')).toHaveAttribute('aria-pressed', 'true', { timeout: process.env.CI ? 25_000 : 10_000 });
 }
@@ -49,7 +49,7 @@ test('Sans sélection, l’inspecteur résume le niveau et choisit un mécanisme
   const overview = page.locator('[data-room-summary]');
   await expect(overview).toBeVisible();
   await expect(overview.locator('[data-room-checks]')).toBeVisible();
-  // A room with many mechanisms (the default map) folds their list: one click unfolds it.
+  // A room with many mechanisms (Complexe) folds their list: one click unfolds it.
   const mechanisms = overview.locator('[data-room-mechanisms]');
   if (!await mechanisms.evaluate(element => (element as HTMLDetailsElement).open)) await mechanisms.locator('summary').click();
   const pick = overview.locator('[data-room-pick]').first();

@@ -107,11 +107,11 @@ test('vérifie une somme angulaire, puis un lien direct du Lab repart de ses don
   await page.reload();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Complexe');
   await expect(trace).not.toContainText('sum · 4');
-  await selectStation(page, 'noir');
+  await selectStation(page, 'cubes');
   // The location bar keeps the direct link to the scene.
-  await expect(page).toHaveURL(/[?&]page=sandbox&scene=noir$/);
+  await expect(page).toHaveURL(/[?&]page=sandbox&scene=cubes$/);
   await page.reload();
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Noir');
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('Atelier des cubes');
 });
 
 test('utilise un indice puis valide une réponse de terminal', async ({ page }) => {
@@ -246,8 +246,8 @@ test('règle le levier sur le cran qui aligne la transmission', async ({ page })
 test('pivote progressivement sur place en vue robot puis stabilise le cap', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
-  // Noir: R-01 free on the floor, heading 0 (Complexe starts it in its capsule, CX-1).
-  await page.goto('./?scene=noir#/lab');
+  // The empty room: R-01 free on the floor, heading 0 (Complexe starts it in its capsule, CX-1).
+  await page.goto('./?scene=vide#/lab');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
@@ -277,7 +277,7 @@ test('pivote progressivement sur place en vue robot puis stabilise le cap', asyn
 test('pilote les chenilles indépendamment de la caméra et braque en roulant', async ({ page }) => {
   await page.clock.install({ time: new Date('2026-11-30T12:00:00Z') });
   await page.clock.pauseAt(new Date('2026-11-30T12:00:01Z'));
-  await page.goto('./?scene=noir#/lab');
+  await page.goto('./?scene=vide#/lab');
   await untilPlayable(page);
   const canvas = page.locator('canvas[data-robot-model]');
   await canvas.focus();
@@ -350,7 +350,7 @@ test('n’applique que la dernière scène choisie quand les chargements se chev
   await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
   const select = page.getByLabel('Scène', { exact: true });
   await select.evaluate((element: HTMLSelectElement) => {
-    for (const key of ['noir', 'complexe', 'noir', 'complexe']) {
+    for (const key of ['cubes', 'complexe', 'cubes', 'complexe']) {
       element.value = key;
       element.dispatchEvent(new Event('change'));
     }

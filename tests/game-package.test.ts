@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { campaignManifest, campaignRooms } from '../src/content/campaign';
 import { levelReach } from '../src/content/level-reach';
 import { niveau1Room } from '../src/content/maps/niveau-1';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import { niveau2Manifest, niveau2Rooms, niveau3Manifest, niveau3Rooms, publishedManifest, publishedRooms } from '../src/content/published-game';
 import { bundledModel } from '../src/content/bundled-models';
 import { labCatalog } from '../src/content/lab-catalog';

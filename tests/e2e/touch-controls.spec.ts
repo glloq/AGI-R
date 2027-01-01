@@ -7,8 +7,8 @@ test.use({ hasTouch: true, isMobile: true, viewport: { width: 844, height: 390 }
 
 const canvas = 'canvas[data-robot-model]';
 
-async function play(page: Page) {
-  await page.goto('./?page=jouer&scene=noir');
+async function play(page: Page, scene = 'vide') {
+  await page.goto(`./?page=jouer&scene=${scene}`);
   await expect(page.locator('[data-touch-controls]')).toBeVisible({ timeout: 25_000 });
 }
 
@@ -99,7 +99,7 @@ test('cou au doigt : sous les formes, un cran par appui, maintenu jusqu’au bou
 });
 
 test('replié, le manche reste en main quand une autre commande change (REJEU-1)', async ({ page }) => {
-  await play(page);
+  await play(page, 'sons-r01');
   await page.locator('[data-robot-mode="compact"]').tap();
   await expect(page.locator('.touch-neck')).toBeHidden();
   const lamp = page.locator('[data-touch-button="lamp"]'), knob = page.locator('[data-touch-stick] > *').first();

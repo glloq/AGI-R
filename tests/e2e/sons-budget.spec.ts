@@ -3,7 +3,7 @@ import { hooks } from './ui';
 
 test('Sons : budget des lectures, refus sans perte et réouverture', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const left = page.locator('[data-panel="left"] .sound-left');
   await left.locator(hooks.sons.tab.creation).click({ timeout: 25_000 });
   await left.getByRole('button', { name: 'Composer un son' }).click();
