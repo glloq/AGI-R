@@ -44,3 +44,7 @@ La liste des objets, la vue (elle reste en haut pendant qu'on défile), les éta
 - Les images montrent l'objet dans son niveau, sous un seul angle.
 - Une animation faite dans la timeline avec des clés très décalées d'une pièce à l'autre donne beaucoup d'étapes.
 - Personnages garde sa propre bande d'étapes.
+
+## Dans l'aide du Lab
+
+Le chapitre « Animer » de l'aide ([docs/247](247-aide-du-lab.md)) suit les étapes et trouve sa zone dans les deux présentations. Il n'ouvre jamais la timeline lui-même : ce choix appartient à l'auteur et il est mémorisé. `tests/e2e/aide-du-lab.spec.ts` joue le chapitre à la première ouverture et avec la timeline ouverte.
