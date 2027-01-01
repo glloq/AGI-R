@@ -1,7 +1,7 @@
 // Cartes d'exemple (docs/63) : chacune s'ouvre sur la page joueur ; « Complexe » se joue au clavier,
 // « Noir » n'a aucune lumière en dehors de la lampe du robot.
 import { expect, test } from '@playwright/test';
-import { face, faceTowards, goTo, openSettings, robotPosition, untilPlayable } from './helpers';
+import { faceTowards, goTo, openSettings, robotPosition, untilPlayable } from './helpers';
 
 test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab', async ({ page }) => {
   const errors: string[] = [];
