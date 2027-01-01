@@ -2,11 +2,11 @@
 // across it, in sight of the capsule. When R-01 comes near it waits, looks at it and gives its paw; it sulks when
 // R-01 leaves (docs/238 § 4), and refuses with its head when R-01 stands in its way. Ordinary reactions: its
 // sheet (« Avec R-01 ») and « Orchestrer » show the same.
-import { jointShare, jointTitle, QUADRUPED_JOINTS } from '../../../kit-joints';
-import { travelling } from '../../../mobile-robots';
-import { createPiece } from '../../../pieces';
-import type { Entity } from '../../../room';
-import type { ComplexePart } from '../commun';
+import { jointShare, jointTitle, QUADRUPED_JOINTS } from '../../../../src/content/kit-joints';
+import { travelling } from '../../../../src/content/mobile-robots';
+import { createPiece } from '../../../../src/content/pieces';
+import type { Entity } from '../../../../src/content/room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const DOG_TEST = { dog: 'chien-hall', from: [5.9, 3], to: [4.2, 3], turn: 'chien-ecoute', modes: 'chien-modes', sulks: 'chien-boude', cross: 'Vexé' } as const;
 /** « Vexé », and every mode but that one, as its sheet writes them (docs/238 § 4). */

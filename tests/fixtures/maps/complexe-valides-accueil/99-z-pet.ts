@@ -2,8 +2,8 @@
 // capsule. It wakes up and greets R-01, answers E, sulks when it is touched too much, calls R-01 when
 // it goes and falls asleep. Its goodbye is an animation of « Animer » under the voice of its
 // « Appeler »: a reaction of the level, seen in Orchestrer.
-import { jointShare, jointTitle, Z_PET_JOINTS } from '../../../kit-joints';
-import type { ComplexePart } from '../commun';
+import { jointShare, jointTitle, Z_PET_JOINTS } from '../../../../src/content/kit-joints';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const Z_PET_TEST = { pet: 'z-pet-accueil', bye: 'z-pet-au-revoir', clip: 'z-pet-au-revoir-anime' } as const;
 export const Z_PET_AT: [number, number] = [3.3, 3.25];

@@ -3,8 +3,8 @@
 // the north. Lab: tree, « Tapis 1 », « Virages »: « Courbe » without the lean, and R-01 slips outwards.
 // Its pieces are written as conveyor-line.ts lays them (checked by tests/complexe-tapis-courbe.test.ts):
 // the game does not load the drawing of lines.
-import type { Entity, Room } from '../../../room';
-import type { ComplexePart } from '../commun';
+import type { Entity, Room } from '../../../../src/content/room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 const LINE: NonNullable<Room['conveyorLines']>[number] = {
   id: 'convoyeur-1', points: [[5.6, 0.06, 11.1], [2.1, 0.06, 11.1], [2.1, 0.06, 8.7]],

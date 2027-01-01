@@ -1,11 +1,11 @@
 // Complexe, lot PORTER-1 (greg 2026-12-25, docs/193): a dressed table R-01 drags or pushes, everything
 // laid on it going along. It is set exactly as the Lab does it (« Porter, traîner, pousser › Traîner »).
 // Lot PORTER-2: its lamp, the switch of that lamp and a small sign go along too, and still work.
-import type { ComplexePart } from '../commun';
-import { dressedEntities } from '../../../dressed-prefabs';
-import { withHandling, withRiders } from '../../../handling';
-import { createPiece } from '../../../pieces';
-import type { Entity } from '../../../room';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
+import { dressedEntities } from '../../../../src/content/dressed-prefabs';
+import { withHandling, withRiders } from '../../../../src/content/handling';
+import { createPiece } from '../../../../src/content/pieces';
+import type { Entity } from '../../../../src/content/room';
 
 export const DRAGGED_TABLE = 'trainer-table';
 export const DRAGGED_LAMP = 'trainer-lampe';

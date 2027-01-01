@@ -41,6 +41,8 @@ export const musicSchema = z.strictObject({
     /** It enters once the player is this far (absent: from the start), and leaves from there on (absent: never). */
     from: z.optional(z.int().check(z.gte(-9999), z.lte(9999))),
     until: z.optional(z.int().check(z.gte(-9999), z.lte(9999))),
+    /** MUSIQUE-7: a yes/no memory of the level; the track is heard while it is yes (a button turns it over). */
+    flag: z.optional(z.string().check(z.regex(/^[a-z][a-z0-9-]{0,63}$/))),
     /** The notes, written by `content/music-notes.ts`. */
     notes: z.string().check(z.regex(/^[\w-]*$/), z.maxLength(MAX_TRACK_TEXT)),
   })).check(z.minLength(1), z.maxLength(MAX_MUSIC_TRACKS)),

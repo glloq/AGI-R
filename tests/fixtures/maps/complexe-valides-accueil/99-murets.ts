@@ -2,7 +2,7 @@
 // walls on ZIA's storey, between the exit and the duct. The brick one, 1 m high, turns a corner; the
 // wooden one, 50 cm high, runs askew (materials: lot MURET-2, greg 2026-12-26). R-01 stops against both, neither counts as an object.
 // Question 3192 (docs/206): the brick one has a slot in its first part and a low passage in the second.
-import { UP, type ComplexePart } from '../commun';
+import { UP, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export default {
   routes: [

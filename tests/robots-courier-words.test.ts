@@ -1,7 +1,7 @@
 // ROBOTS-3 (docs/229): what the Lab says and does of a robot that follows or carries.
 import { describe, expect, it } from 'vitest';
 import { builtinBehaviours } from '../src/content/builtin-logic';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
 import { CARRIER_TEST } from '../src/content/maps/complexe/parties/99-robot-porteur';
 import { carriable, carryPlaces, placeWords, storeyWords } from '../src/content/couriers';
 import { entityUses, withoutEntities } from '../src/content/entity-uses';
@@ -11,7 +11,7 @@ import { roomSchema } from '../src/content/room-migrations';
 import { staticEntity } from '../src/content/static-entity';
 
 const { robot, crate, plate } = CARRIER_TEST;
-const room = complexeRoom();
+const room = complexeAccueilRoom();
 const own = room.entities.find(entity => entity.id === robot)!;
 
 describe('robot porteur, en mots', () => {

@@ -117,6 +117,7 @@ export class WorldEars {
     const heard = this.musics[Math.max(0, best)]!;
     const { entity: { id }, music } = heard;
     const stage = evolves(music) ? this.world.musicStage(music) : undefined;
-    return best < 0 ? { id, music, gain: 0, muffled: false, at: 0, stage, light } : { id, music, gain: gains[best]!, muffled: muffled[best] === 1, at: this.world.seconds - heard.since, stage, light };
+    const on = this.world.musicTracks(music);
+    return best < 0 ? { id, music, gain: 0, muffled: false, at: 0, stage, on, light } : { id, music, gain: gains[best]!, muffled: muffled[best] === 1, at: this.world.seconds - heard.since, stage, on, light };
   }
 }

@@ -35,6 +35,8 @@ CLERK et le Z-PET passent par la même liste, `content/puppets.ts` : un personna
 
 ## 5. Dans Complexe et au niveau 2
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 - **Complexe** : au sol de l'accueil, devant la capsule. Son au revoir est une animation d'Animer lancée par une réaction.
 - **Niveau 2** : posé dans la réserve facultative par le fil du niveau 2. Pour qu'il se taise pendant que SIMONE joue ses notes, relier son entrée à une condition, ou l'endormir par une réaction.
 

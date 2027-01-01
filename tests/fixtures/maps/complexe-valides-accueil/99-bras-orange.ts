@@ -1,12 +1,12 @@
 // Complexe, the orange arm (lot JOINTS-1, docs/201 § 7): on ZIA's storey, a pedal starts an animation
 // of « Animer » that moves its joints straight in the kit's model, without a copy made in Meshs: it
 // turns, bends down, closes its fingers and brings back what it did not find.
-import type { DrawnCurve } from '../../../animation/easing';
-import { jointShare } from '../../../kit-joints';
-import { MACHINE_JOINTS } from '../../../machine-joints';
-import { createPiece } from '../../../pieces';
-import type { Entity } from '../../../room';
-import { up, type ComplexePart } from '../commun';
+import type { DrawnCurve } from '../../../../src/content/animation/easing';
+import { jointShare } from '../../../../src/content/kit-joints';
+import { MACHINE_JOINTS } from '../../../../src/content/machine-joints';
+import { createPiece } from '../../../../src/content/pieces';
+import type { Entity } from '../../../../src/content/room';
+import { up, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const ORANGE_ARM = { arm: 'bras-orange', pedal: 'bras-orange-pedale', clip: 'bras-orange-prend' } as const;
 const LABEL = 'Bras orange';

@@ -1,0 +1,573 @@
+{
+ "schemaVersion": 100,
+ "id": "bras-orange",
+ "title": "Bras orange",
+ "spawn": [
+  -2,
+  0,
+  1
+ ],
+ "lighting": {
+  "ambient": 1.2,
+  "ambientColor": "#eef2f8",
+  "sun": false,
+  "ground": "#5a5450",
+  "fill": {
+   "intensity": 1.8,
+   "color": "#e4ecff",
+   "azimuth": 15,
+   "elevation": 35
+  },
+  "contact": true
+ },
+ "entities": [
+  {
+   "id": "floor",
+   "label": "Sol",
+   "position": [
+    0,
+    -0.075,
+    0
+   ],
+   "size": [
+    9.3,
+    0.15,
+    7.3
+   ],
+   "color": "#354953",
+   "solid": true
+  },
+  {
+   "id": "ceiling",
+   "label": "Plafond",
+   "position": [
+    0,
+    2.875,
+    0
+   ],
+   "size": [
+    9.3,
+    0.15,
+    7.3
+   ],
+   "color": "#405964",
+   "solid": true,
+   "castShadow": false
+  },
+  {
+   "id": "west",
+   "label": "Mur ouest",
+   "position": [
+    -4.575,
+    1.4,
+    0
+   ],
+   "size": [
+    0.15,
+    2.8,
+    7
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "east",
+   "label": "Mur est",
+   "position": [
+    4.575,
+    1.4,
+    0
+   ],
+   "size": [
+    0.15,
+    2.8,
+    7
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "north",
+   "label": "Mur nord",
+   "position": [
+    0,
+    1.4,
+    -3.575
+   ],
+   "size": [
+    9.3,
+    2.8,
+    0.15
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "south",
+   "label": "Mur sud",
+   "position": [
+    0,
+    1.4,
+    3.575
+   ],
+   "size": [
+    9.3,
+    2.8,
+    0.15
+   ],
+   "color": "#536a76",
+   "solid": true,
+   "finish": "industrial-wall"
+  },
+  {
+   "id": "bras-orange",
+   "label": "Bras orange (animé dans Animer)",
+   "position": [
+    3.75,
+    0.6000000000000001,
+    1.0999999999999996
+   ],
+   "size": [
+    0.6,
+    1.2,
+    0.5
+   ],
+   "color": "#e07b24",
+   "solid": true,
+   "colliders": [
+    {
+     "min": [
+      0.1427,
+      0.2311,
+      0.4376
+     ],
+     "max": [
+      0.6073,
+      0.8089,
+      0.5624
+     ]
+    },
+    {
+     "min": [
+      0.5074,
+      0.5489,
+      0.4501
+     ],
+     "max": [
+      0.8426,
+      0.8111,
+      0.5499
+     ]
+    },
+    {
+     "min": [
+      0.4835,
+      0.7667,
+      0.3848
+     ],
+     "max": [
+      0.6165,
+      0.8333,
+      0.6152
+     ]
+    },
+    {
+     "min": [
+      0,
+      0,
+      0.2717
+     ],
+     "max": [
+      0.4,
+      0.08,
+      0.7283
+     ]
+    },
+    {
+     "min": [
+      0.7446,
+      0.407,
+      0.3848
+     ],
+     "max": [
+      0.8554,
+      0.5877,
+      0.6152
+     ]
+    },
+    {
+     "min": [
+      0.06,
+      0.08,
+      0.3402
+     ],
+     "max": [
+      0.3552,
+      0.3099,
+      0.6598
+     ]
+    }
+   ],
+   "model": "robot-arm"
+  },
+  {
+   "id": "bras-orange-pedale",
+   "label": "Pédale du bras orange",
+   "position": [
+    3.5,
+    0.040000000000000036,
+    2.05
+   ],
+   "size": [
+    0.26,
+    0.08,
+    0.3
+   ],
+   "color": "#e2b13c",
+   "solid": false,
+   "model": "foot-pedal",
+   "mechanism": {
+    "type": "plate"
+   }
+  }
+ ],
+ "links": [],
+ "animations": {
+  "clips": [
+   {
+    "id": "bras-orange-prend",
+    "label": "Bras orange : prendre et ramener",
+    "duration": 6,
+    "delay": 0,
+    "speed": 1,
+    "loop": "none",
+    "end": "reset",
+    "autoplay": false,
+    "phase": 0,
+    "priority": 0,
+    "tracks": [
+     {
+      "id": "bras-orange-tourelle",
+      "label": "Tourelle",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "keys",
+      "targets": [
+       "bras-orange"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.5,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1,
+        "v": 0.306,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 3,
+        "v": 0.306,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 4.2,
+        "v": 0.667,
+        "ease": [
+         [
+          0.25,
+          0.08
+         ],
+         [
+          0.5,
+          0.7
+         ],
+         [
+          0.68,
+          1.12
+         ],
+         [
+          0.84,
+          0.97
+         ]
+        ]
+       },
+       {
+        "t": 5,
+        "v": 0.667,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 6,
+        "v": 0.5,
+        "ease": "smoothstep"
+       }
+      ],
+      "part": "tourelle"
+     },
+     {
+      "id": "bras-orange-bruits",
+      "label": "Bruits",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "events",
+      "events": [
+       {
+        "t": 3.85,
+        "do": "sound",
+        "cue": "thud"
+       }
+      ]
+     },
+     {
+      "id": "bras-orange-bras",
+      "label": "Bras",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "keys",
+      "targets": [
+       "bras-orange"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.364,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1,
+        "v": 0.364,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1.8,
+        "v": 0.109,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 2.4,
+        "v": 0.109,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 3,
+        "v": 0.364,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 6,
+        "v": 0.364,
+        "ease": "smoothstep"
+       }
+      ],
+      "part": "bras"
+     },
+     {
+      "id": "bras-orange-avant-bras",
+      "label": "Avant-bras",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "keys",
+      "targets": [
+       "bras-orange"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.6,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1,
+        "v": 0.767,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1.8,
+        "v": 0.633,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 2.4,
+        "v": 0.633,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 3,
+        "v": 0.767,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 5,
+        "v": 0.767,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 6,
+        "v": 0.6,
+        "ease": "smoothstep"
+       }
+      ],
+      "part": "avant-bras"
+     },
+     {
+      "id": "bras-orange-poignet",
+      "label": "Poignet",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "keys",
+      "targets": [
+       "bras-orange"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0.5,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1,
+        "v": 0.361,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1.8,
+        "v": 0.628,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 2.4,
+        "v": 0.628,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 3,
+        "v": 0.361,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 5,
+        "v": 0.361,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 6,
+        "v": 0.5,
+        "ease": "smoothstep"
+       }
+      ],
+      "part": "poignet"
+     },
+     {
+      "id": "bras-orange-doigt-gauche",
+      "label": "Doigt gauche",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "keys",
+      "targets": [
+       "bras-orange"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 1,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1,
+        "v": 0,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1.9,
+        "v": 0,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 2.3,
+        "v": 1,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 6,
+        "v": 1,
+        "ease": "smoothstep"
+       }
+      ],
+      "part": "doigt-gauche"
+     },
+     {
+      "id": "bras-orange-doigt-droit",
+      "label": "Doigt droit",
+      "enabled": true,
+      "group": "Bras orange",
+      "type": "keys",
+      "targets": [
+       "bras-orange"
+      ],
+      "property": "model.part",
+      "keys": [
+       {
+        "t": 0,
+        "v": 0,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1,
+        "v": 1,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 1.9,
+        "v": 1,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 2.3,
+        "v": 0,
+        "ease": "smoothstep"
+       },
+       {
+        "t": 6,
+        "v": 0,
+        "ease": "smoothstep"
+       }
+      ],
+      "part": "doigt-droit"
+     }
+    ]
+   }
+  ],
+  "cameras": []
+ },
+ "memories": [],
+ "reactions": [
+  {
+   "id": "bras-orange-lance",
+   "label": "Pédale : le bras orange cherche une pièce",
+   "group": "Commandes d’essai",
+   "when": [
+    {
+     "on": "turns-on",
+     "entity": "bras-orange-pedale"
+    }
+   ],
+   "do": [
+    {
+     "do": "play",
+     "clip": "bras-orange-prend"
+    }
+   ],
+   "rerun": "ignore"
+  }
+ ]
+}

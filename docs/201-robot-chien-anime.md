@@ -39,6 +39,8 @@ Chaque geste choisi est une réaction ordinaire, visible dans Orchestrer. On y t
 
 ## 4. Dans Complexe
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 `parties/99-chien.ts` : dans le hall, le robot chien va et vient au nord du passage vers les portes. Il attend R-01, lui donne la patte, remue l'antenne quand il s'en va et refuse de la tête si R-01 lui barre la route.
 
 ## 5. Où c'est
@@ -63,6 +65,8 @@ Demande de greg (2026-12-27) : les mêmes curseurs directs pour le reste du kit.
 - Une pièce portée suit celle qui la porte : tourner la tourelle emmène tout le bras.
 - Une pièce que le jeu cache au repos se voit tant qu'une animation la tient.
 - Le bras orange a son propre lot de décor (42) : un niveau sans lui ne le charge pas.
+
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
 
 **Dans Complexe** (`parties/99-bras-orange.ts`) : à l'étage de ZIA, une pédale lance l'animation « Bras orange : prendre et ramener », modifiable dans Animer ; la réaction est dans Orchestrer.
 

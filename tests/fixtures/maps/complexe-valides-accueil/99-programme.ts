@@ -3,10 +3,10 @@
 // and lights no lamp, one or both by cases; for both, a block makes them blink until it has counted enough.
 // To try it: drive onto the pedal, set the lever higher (E), drive onto the pedal again. The sign and the messages
 // show the numbers (VALEURS-1). The lamps flash in turn while it draws: one block with parameters (BLOCS-1). In Orchestrer: the puzzle « Programme ».
-import type { Entity } from '../../../room';
-import { turnGroup, turnOff, turnOn } from '../../../demos/demo-kit';
+import type { Entity } from '../../../../src/content/room';
+import { turnGroup, turnOff, turnOn } from '../../../../src/content/demos/demo-kit';
 import { onWestWall, ACTUATOR_WALL } from './99-actionneurs';
-import { WALL, type ComplexePart } from '../commun';
+import { WALL, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const PROGRAMME = { sign: 'programme-affiche', lamps: ['programme-voyant-1', 'programme-voyant-2'], draw: 'programme-tirage', total: 'programme-total', blinks: 'programme-eclats' } as const;
 const [one, two] = PROGRAMME.lamps;

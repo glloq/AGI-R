@@ -34,6 +34,8 @@ Limites : 128 réactions, 64 mémoires, 8 déclencheurs, 8 conditions, 64 action
 
 ## Essayer
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Complexe, mur ouest de l'accueil, énigme « Programme » : rouler sur la pédale. Un nombre est tiré, le cran du levier s'y ajoute, et zéro, un ou deux voyants s'allument. Levier au plus haut : les deux voyants clignotent quatre fois, puis restent allumés. Levier et sélecteur montés, R-01 replié : « Combinaison trouvée ».
 
 Modèles ajoutés : « Une surprise au hasard », « Un nombre secret », « Un bloc réutilisable ». Palette des feuilles : « Hasard » et « Bloc ».

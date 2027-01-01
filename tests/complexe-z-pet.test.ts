@@ -1,11 +1,11 @@
 import { expect, it } from 'vitest';
-import { Z_PET_AT, Z_PET_TEST } from '../src/content/maps/complexe/parties/99-z-pet';
+import { Z_PET_AT, Z_PET_TEST } from './fixtures/maps/complexe-valides-accueil/99-z-pet';
 import { World } from '../src/runtime/world';
-import { direct, drive, settle } from './complexe-kit';
+import { directAccueil, drive, settle } from './complexe-kit';
 
 // Complexe, lot Z-PET-1 (docs/199): the toy of the hall, a few steps from the capsule.
 it('joué : le Z-PET se réveille, répond à E, dit au revoir avec son animation puis s’endort', () => {
-  const world = new World(direct());
+  const world = new World(directAccueil());
   const pet = () => world.zPet(Z_PET_TEST.pet)!;
   world.placeRobot(1.2, 4, 0);
   settle(world, 1);

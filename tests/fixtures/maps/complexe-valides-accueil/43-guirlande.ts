@@ -1,6 +1,6 @@
 // Complexe, a garland in the tall hall (docs/209): eighteen lamps of their own colour round the walls,
 // all lit at once. With the others of the level that is more than the sixteen the engine used to light.
-import type { ComplexePart } from '../commun';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 const COLORS = ['#ff5a4a', '#ffa63d', '#ffe45c', '#6fe08a', '#4fb8ff', '#b987ff'];
 const HEIGHT = 0.7;

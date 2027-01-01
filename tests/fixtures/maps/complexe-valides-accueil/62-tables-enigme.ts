@@ -1,11 +1,11 @@
 // Complexe, the puzzle tables (lot TABLES-1, docs/194): the eleven of them, to play in turn, all « Facile ».
 // Eight round the red room, empty since the components table was validated (docs/178), three in the
 // hall against the south wall behind the armchairs. E opens a table; its board right, it gives its signal.
-import type { Room } from '../../../room';
-import { insertPrefab } from '../../../prefabs';
-import { puzzleTablePrefab } from '../../../puzzles';
-import type { TableKind } from '../../../tables/kinds';
-import type { ComplexePart } from '../commun';
+import type { Room } from '../../../../src/content/room';
+import { insertPrefab } from '../../../../src/content/prefabs';
+import { puzzleTablePrefab } from '../../../../src/content/puzzles';
+import type { TableKind } from '../../../../src/content/tables/kinds';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 /** Quarter turns of a bench: its player stands south of it, west of it, north of it. */
 const SOUTH = 0, WEST = 3, NORTH = 2;

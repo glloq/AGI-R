@@ -14,6 +14,8 @@ export interface MusicLevel {
   readonly at: number;
   /** How far the player is (MUSIQUE-5): the tracks that wait for more are silent. Absent: all play. */
   readonly stage?: number | undefined;
+  /** Which tracks the level lets play (MUSIQUE-7). Absent: all. */
+  readonly on?: readonly boolean[] | undefined;
   /** Lighter instruments and fewer voices. */
   readonly light?: boolean;
 }
@@ -35,14 +37,15 @@ interface Playing {
   handed: number;
   /** The progress it is played at. */
   stage: number | undefined;
+  on: readonly boolean[] | undefined;
   over: boolean;
 }
 
 /** Notes sounding at once at most. */
 export const MUSIC_VOICES = 16;
 export const LIGHT_MUSIC_VOICES = 8;
-/** Loudness of a music against the other sounds, at gain 1. */
-const LOUDNESS = 0.4;
+/** Loudness of a music against the other sounds, at gain 1 (0.4 was too low for greg, 2027-01-01). */
+const LOUDNESS = 0.65;
 /** Notes are given to the browser this long before they sound (s), so a slow frame never delays one. */
 const AHEAD = 0.9;
 const EVERY = 250;
@@ -199,12 +202,13 @@ export class MusicEngine {
         nodes.push(echo);
       }
       nodes.push(lane);
-      lane.gain.value = trackHeard(track, level.stage) ? track.gain ?? 1 : 0;
-      return { instrument: track.instrument, notes: readNotes(track.notes), out: lane, next: 0, heard: trackHeard(track, level.stage), turn: -Infinity };
+      const heard = trackHeard(track, level.stage) && level.on?.[index] !== false;
+      lane.gain.value = heard ? track.gain ?? 1 : 0;
+      return { instrument: track.instrument, notes: readNotes(track.notes), out: lane, next: 0, heard, turn: -Infinity };
     });
     const length = musicSeconds(music);
     const at = music.loop ? level.at % length : level.at;
-    const playing: Playing = { music, key, lanes, nodes, send, out, muffled: level.muffled, origin: context.currentTime + 0.08 - at, handed: 0, stage: level.stage, over: false };
+    const playing: Playing = { music, key, lanes, nodes, send, out, muffled: level.muffled, origin: context.currentTime + 0.08 - at, handed: 0, stage: level.stage, on: level.on, over: false };
     const beat = at * music.tempo / 60 - 0.01;
     for (const lane of lanes) while (lane.next < lane.notes.length && lane.notes[lane.next]!.at < beat) lane.next++;
     const schedule = () => this.schedule(playing, context.currentTime + AHEAD);
@@ -220,18 +224,21 @@ export class MusicEngine {
     playing.send.gain.setTargetAtTime(level.music.echo ?? 1, now, 0.05);
     // A track follows the player at the start of a measure; the author's own changes are heard at once.
     const moved = playing.stage !== level.stage;
+    const were = playing.on;
     playing.stage = level.stage;
+    playing.on = level.on;
     level.music.tracks.forEach((track, index) => {
       const lane = playing.lanes[index];
       if (!lane) return;
-      const heard = trackHeard(track, level.stage);
+      const heard = trackHeard(track, level.stage) && level.on?.[index] !== false;
+      const asked = moved || were?.[index] !== level.on?.[index];
       if (heard !== lane.heard) {
         // Back before its measure came: nothing changes.
-        lane.turn = moved && now >= lane.turn ? this.measure(playing) : -Infinity;
+        lane.turn = asked && now >= lane.turn ? this.measure(playing) : -Infinity;
         lane.heard = heard;
       }
       // One that enters is open before its first note; one that leaves stays until its measure ends.
-      const layered = level.stage !== undefined && (track.from !== undefined || track.until !== undefined);
+      const layered = (level.on !== undefined && track.flag !== undefined) || (level.stage !== undefined && (track.from !== undefined || track.until !== undefined));
       lane.out.gain.setTargetAtTime(heard || now < lane.turn ? track.gain ?? 1 : 0, now, layered && !heard ? LAYER : 0.02);
     });
     if (playing.muffled !== level.muffled) {

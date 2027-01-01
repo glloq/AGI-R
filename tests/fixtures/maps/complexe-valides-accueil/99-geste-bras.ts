@@ -1,7 +1,7 @@
 // Complexe, the arms and legs in a gesture of R-01 (docs/202, greg 2026-12-27): CLERK stamps its
 // file, R-01 bends its knees then throws both arms up. In the tall tank and standing; compact, it
 // only looks up. Lab: « Animer » › Robot › Gestes de R-01, « Dossier tamponné ».
-import type { ComplexePart } from '../commun';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 import { CLERK_TEST } from './99-clerk';
 
 export const GESTURE_TEST = { gesture: 'dossier-tamponne', reaction: 'dossier-tamponne-geste' } as const;

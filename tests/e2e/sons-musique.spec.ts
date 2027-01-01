@@ -223,12 +223,22 @@ test('Sons › Musique : une musique par couches, ses pistes entrent avec un ava
   // « noir » has three objectives: one more track at each.
   await panel.locator('[data-music-follow]').selectOption('objectives');
   await expect(panel.locator('[data-music-from]')).toHaveCount(4);
-  await expect(panel.locator('[data-music-from="0"]')).toHaveValue('');
+  // The bass waits: small speakers hardly play it alone.
+  await expect(panel.locator('[data-music-from="0"]')).toHaveValue('1');
+  await expect(panel.locator('[data-music-from="1"]')).toHaveValue('');
   await expect(panel.locator('[data-music-from="3"]')).toHaveValue('3');
   await expect(panel.locator('[data-music-warning]')).toHaveCount(0);
   await panel.locator('[data-music-stage="1"]').click();
   await expect(panel.locator('[data-music-stage="1"]')).toHaveAttribute('aria-pressed', 'true');
   await expect(panel.locator('[data-music-play]')).toHaveAttribute('aria-pressed', 'true');
+
+  // A switch of the level turns a track on and off: its memory and its reaction are written at once.
+  const plays = panel.locator('[data-music-flag="2"]');
+  const button = await plays.locator('option[value^="switch:"]').first().getAttribute('value');
+  await plays.selectOption(button!);
+  await expect(plays).toHaveValue(/^flag:piste-1$/);
+  await plays.selectOption('');
+  await expect(plays).toHaveValue('');
 
   // The other levels of the game may count too, and the measure is the author's.
   await panel.locator('[data-music-follow]').selectOption('whole');

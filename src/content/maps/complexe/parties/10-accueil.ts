@@ -26,15 +26,12 @@ export default {
     put('kit:coffee-table', 'accueil-table', 'Table basse', [4.5, 5.3]);
     // What is still to judge on the ground floor (docs/178), nearest first.
     add(board('panneau-accueil', 'À essayer', [
-      'Passage au sud : le grand hall.',
-      'Salle rouge et mur sud : 11 tables [E].',
-      'Mur ouest : levier, manivelle [E].',
-      'Mur sud : CLERK. Au sol : Z-PET [E].',
-      'Pédale à l’ouest : le « Programme ».',
-      'Boîtes et cônes : [R], puis [G].',
-      '[3] humanoïde : la grande boîte.',
       'Mur nord : la plateforme à vérins.',
+      'Mur est : la musique par couches [E].',
+      'Passage au sud : le grand hall.',
+      'Porte rouge : son liseré lumineux.',
       'La cage du tank monte à l’étage.',
+      'Boîtes et cartons à porter : [R], [G].',
       'Là-haut : ZIA, Bleu, le terminal',
       'et le tableau des scores.',
     ], [7.4, 1.3, 6.92], '-z', 1.4));

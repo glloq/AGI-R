@@ -1,11 +1,11 @@
 // Complexe, la barrière et la pale du local perché (docs/224) : leurs obstacles tournent avec elles.
 import { describe, expect, it } from 'vitest';
 import { World } from '../src/runtime/world';
-import { TURNING } from '../src/content/maps/complexe/parties/99-obstacles-tournants';
-import { at, direct } from './complexe-kit';
+import { TURNING } from './fixtures/maps/complexe-valides-accueil/99-obstacles-tournants';
+import { at, directAccueil } from './complexe-kit';
 
 const inRoom = (x: number, z: number) => {
-  const world = new World(direct());
+  const world = new World(directAccueil());
   at(world, x, z, -Math.PI / 2);
   world.player[1] = 1.5;
   return world;
@@ -52,7 +52,7 @@ describe('Complexe, les obstacles qui tournent', () => {
   });
 
   it('joué : la dalle de l’étage de ZIA lève R-01 et le repose', () => {
-    const world = new World(direct());
+    const world = new World(directAccueil());
     at(world, 7.7, 3.3, 0);
     world.player[1] = 3.03;
     let highest = 0;

@@ -4,10 +4,10 @@
 // came with its card, which lies on the floor in front of it: take the card (E), bring it to the
 // slot (E), the reader lights. A foot pedal (ACT-4) lies on the floor before the lever. The switch of ZIA's storey, the red room's weight plate and the
 // lift's call buttons already wear their new look.
-import { createPiece } from '../../../pieces';
-import { rotateEntity } from '../../../room-edit';
-import type { Entity } from '../../../room';
-import { WALL, type ComplexePart } from '../commun';
+import { createPiece } from '../../../../src/content/pieces';
+import { rotateEntity } from '../../../../src/content/room-edit';
+import type { Entity } from '../../../../src/content/room';
+import { WALL, type ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const ACTUATOR_WALL = { lever: 'act-levier', crank: 'act-manivelle', selector: 'act-selecteur', reader: 'act-lecteur', card: 'act-carte', pedal: 'act-pedale' } as const;
 

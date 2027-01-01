@@ -11,7 +11,7 @@ export default {
   entities: ({ structure, add }) => {
     add(up(piece(structure, 'kit:projection-screen', 'scores-toile', 'Toile des scores', [5.9, 6.88], { position: [5.9, 1.95, 6.88], size: [4.4, 2.5, 0.06] }, 2)));
     add(up(piece(structure, 'projector:ceiling-projector', SCORES, 'Vidéoprojecteur des scores', [5.9, 1], {
-      position: [5.9, 3.7, 1], screen: { show: 'scores', scores: { title: 'Résultats de R-01' } }, projection: { width: 4, pitch: 16.5, format: '16:9', beam: true },
+      position: [5.9, 3.7, 1], screen: { show: 'scores', scores: { title: 'Scores' } }, projection: { width: 4, pitch: 16.5, format: '16:9', beam: true },
     })));
   },
   reactions: [

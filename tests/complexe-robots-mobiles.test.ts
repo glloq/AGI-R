@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { ROBOTS } from './fixtures/maps/complexe-valides/99-robots-mobiles';
 import { VALIDATED_ROBOTS } from './fixtures/maps/complexe-valides/99-chien-drone';
 import { AGV } from './fixtures/maps/complexe-valides/41-plateformes-etage';
-import { DETOUR_TEST } from '../src/content/maps/complexe/parties/99-robot-detour';
+import { DETOUR_TEST } from './fixtures/maps/complexe-valides-accueil/99-robot-detour';
 import { UP } from '../src/content/maps/complexe/commun';
 import { World } from '../src/runtime/world';
-import { at, direct, directValides, drive, settle } from './complexe-kit';
+import { at, directAccueil, directValides, drive, settle } from './complexe-kit';
 
 // Complexe, lot ROBOTS-1 (greg 2026-12-21): the four mobile robots travel (the AGV on ZIA's storey, docs/178).
 describe('Complexe, robots mobiles (ROBOTS-1)', () => {
@@ -31,7 +31,7 @@ describe('Complexe, robots mobiles (ROBOTS-1)', () => {
   });
 
   it('l’aspirateur du hall contourne R-01 arrêté sur son tour, et fait un tour entier (ROBOTS-2)', () => {
-    const world = new World(direct());
+    const world = new World(directAccueil());
     at(world, 3, 1.85);
     let off = 0;
     const corners = new Set<string>();
@@ -63,7 +63,7 @@ describe('Complexe, robots mobiles (ROBOTS-1)', () => {
   });
 
   it.each([0, 5, 10, 15, 20])('après %i s, aucun robot ne barre le chemin des portes ni du conduit, le long des marches', wait => {
-    const world = new World(direct());
+    const world = new World(directAccueil());
     settle(world, wait);
     for (const route of [[[2.2, 4], [4.8, 3.55], [6.2, 3.6], [8.3, 2.65]], [[2.2, 4], [5.2, 3.85], [8.3, 3.85], [8.3, 2.65]], [[2.2, 4], [5.2, 3.85], [8.3, 3.85], [8.4, 5.25]], [[2.2, 4], [2.9, 5.83], [5.8, 5.83], [6.5, 6.3]]] as const) {
       at(world, 1.7, 4);

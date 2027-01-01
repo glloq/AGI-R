@@ -28,8 +28,7 @@ const room = (id: string, label: string, [x, z, width, depth]: Rect, theme: Room
 const ROOMS = [
   // The hall's whole ceiling as a LED panel (MS-3): no lamp, no live light more.
   // The rug of its armchairs: a zone of its floor (question 3193), tree › Accueil › « Zones de sol ».
-  // The tread plate under two of the three traffic cones: pushed, they sound of metal, the third of carpet (docs/228).
-  room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2, floorZones: [{ x: 3.2, z: 4.3, width: 2.7, depth: 1.7, finish: { material: 'carpet', tint: '#4f7f8f' } }, { x: 2.95, z: 1.5, width: 1, depth: 1.3, finish: { material: 'tread-plate' } }] }),
+  room('accueil', 'Accueil', [0, 0, 9, 7], 'office', 'warm', { fixtures: { kind: 'glow' }, ziaNetwork: 2, floorZones: [{ x: 3.2, z: 4.3, width: 2.7, depth: 1.7, finish: { material: 'carpet', tint: '#4f7f8f' } }] }),
   // Its own light at 130 % (LUMIERE-PIECE): tree › Salle rouge › « Lumière de la pièce ».
   room('rouge', 'Salle rouge', [9, 0, 4, 3.5], 'technical', 'emergency', { ziaNetwork: 1, lightLevel: 1.3 }),
   room('sombre', 'Pièce sombre', [9, 3.5, 4, 3.5], 'storage', 'dark', { ziaNetwork: 0, ziaZones: [{ x: 11.75, z: 3.5, width: 1.25, depth: 1.25, network: 2 }] }),
@@ -78,13 +77,11 @@ export function complexePlan(): FloorPlanInput {
     ],
     stairs: [CAGE],
     ducts: [
-      // From the hall through the east wall into the dark room; CLERK opens its hatch in the hall (docs/197).
-      { id: 'conduit-sombre', points: [[7.2, 6.3], [12.2, 6.3]], hatch: [true, false] },
+      // From the hall through the east wall into the dark room; its hatch opens as R-01 comes (CLERK held it until greg validated it, docs/178).
+      { id: 'conduit-sombre', points: [[7.2, 6.3], [12.2, 6.3]], hatch: [true, false], hatchAuto: [true, false] },
       // Upstairs: out through the east wall, up 40 cm in one continuous slope (PL-19, CONDUITS-5: walls
       // and roof slanted, no ramp in the middle), closed over the dark room (a fall, PL-6c).
       { id: 'conduit-chute', storey: 1, points: [[5.4, 6.3], [8.2, 6.3], [10.6, 6.3]], levels: [0, 0.4, 0.4], incline: true, capped: [false, true] },
-      // CONDUITS-15 (docs/212): from the floor of the tall hall up to ZIA's storey, flat through its wall.
-      { id: 'conduit-etage', points: [[0.9, 8.3], [0.9, 11], [3.9, 11], [3.9, 7.45], [3.9, 5.9]], levels: [0, 0.8, 1.74, 2.96, 2.96], incline: true },
     ],
     portals: [{ id: 'chute-sombre', from: 'conduit-chute', fromEnd: 1, to: 'conduit-sombre' }],
     lamps: [{ id: 'rouge-1', x: 11, z: 1.75 }],

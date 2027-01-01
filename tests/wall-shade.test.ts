@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Raycaster, Scene, Vector3 } from 'three';
-import { complexeRoom } from '../src/content/maps/complexe';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
 import { behind, FULL_LEAVES, fullWalls, joinWalls, WallShade } from '../src/rendering/wall-shade';
 import { buildKitAsset } from '../src/rendering/kit/build';
 import { loadKitAssets } from '../src/rendering/kit/decor-lots';
 
-const room = complexeRoom();
+const room = complexeAccueilRoom();
 const walls = joinWalls(fullWalls(room.entities).filter(wall => !wall.leaves));
 const hides = (eye: number[], centre: readonly number[], half: number | number[], cut?: number) => walls.some(wall => behind(wall, eye, centre, typeof half === 'number' ? [half, half, half] : half, cut));
 

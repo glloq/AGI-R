@@ -781,7 +781,8 @@
 .music-track select:last-child:nth-child(5) { grid-column: 1 / -1; }
 .music-track input[type="range"] { width: 90px; }
 .music-track button { justify-content: center; }
-.music-track > :is(.music-layer, .hint) { grid-column: 1 / -1; margin: 0; }
+.music-track > :is(.music-layer, .music-flag, .hint) { grid-column: 1 / -1; margin: 0; }
+.music-flag { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px; align-items: center; }
 .music-layer { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .music-layer label { display: flex; align-items: center; gap: 6px; }
 .music-layer input { width: 64px; }

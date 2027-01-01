@@ -2,14 +2,18 @@ import { evolves, trackHeard, type Music, type MusicTrack } from '../../content/
 import type { Room } from '../../content/room';
 import { el, field } from '../dom';
 
-/** What a music may follow in the level (MUSIQUE-5): its objectives, and its counters. */
+/** What a music may follow in the level (MUSIQUE-5): its objectives and its counters; for one track (MUSIQUE-7), its yes/no memories and its switches. */
 export interface Progress {
   readonly objectives: number;
   readonly counters: readonly { readonly id: string; readonly label: string; readonly min: number; readonly max: number }[];
+  readonly flags?: readonly { readonly id: string; readonly label: string }[];
+  readonly switches?: readonly { readonly id: string; readonly label: string }[];
 }
-export const progressOf = (room: Pick<Room, 'objectives' | 'memories'>): Progress => ({
+export const progressOf = (room: Pick<Room, 'objectives' | 'memories' | 'entities'>): Progress => ({
   objectives: room.objectives?.steps.length ?? 0,
   counters: (room.memories ?? []).flatMap(memory => (memory.kind === 'counter' ? [{ id: memory.id, label: memory.label, min: memory.min, max: memory.max }] : [])),
+  flags: (room.memories ?? []).filter(memory => memory.kind === 'flag').map(({ id, label }) => ({ id, label })),
+  switches: room.entities.filter(entity => entity.mechanism?.type === 'switch' && !entity.backstage).map(({ id, label }) => ({ id, label })),
 });
 
 const bare = (track: MusicTrack): MusicTrack => { const next = { ...track }; delete next.from; delete next.until; return next; };
@@ -20,19 +24,23 @@ export const steady = (music: Music): Music => ({ ...without(music), tracks: mus
 
 /**
  * The music follows the objectives (no `follow`; `whole`: of every level of the game) or a counter. The first time, its tracks enter one
- * by one, spread over the objectives of the level; the steps already chosen are kept afterwards.
+ * by one, a melody first (small speakers hardly play a bass alone), spread over the objectives of the level; the steps already chosen are kept afterwards.
  */
 export function following(music: Music, follow: string | undefined, progress: Progress, whole = false): Music {
   const counter = progress.counters.find(item => item.id === follow);
   const span = follow === undefined ? progress.objectives : 0;
   const pace = Math.max(1, Math.floor(span / Math.max(1, music.tracks.length - 1)));
-  const tracks = evolves(music) ? music.tracks : music.tracks.map((track, index) => (index ? { ...track, from: (counter?.min ?? 0) + index * pace } : track));
+  const first = Math.max(0, music.tracks.findIndex(track => !track.muted && !/^basse|triangle|batterie/.test(track.instrument)));
+  let order = 0;
+  const tracks = evolves(music) ? music.tracks : music.tracks.map((track, index) => (index === first ? track : { ...track, from: (counter?.min ?? 0) + ++order * pace }));
   return { ...without(music), ...(follow !== undefined ? { follow } : whole ? { whole: true as const } : {}), tracks };
 }
 
 /** Another music in the same speaker: what it follows and when its tracks enter stay. */
 export function sameSteps(next: Music, before: Music | undefined): Music {
-  if (!before || !evolves(before) || evolves(next)) return next;
+  const flagged = before?.tracks.some(track => track.flag) ? { ...next, tracks: next.tracks.map((track, index) => ({ ...track, ...(before.tracks[index]?.flag ? { flag: before.tracks[index].flag } : {}) })) } : next;
+  if (!before || !evolves(before) || evolves(next)) return flagged;
+  next = flagged;
   return { ...next, ...(before.follow ? { follow: before.follow } : before.whole ? { whole: true as const } : {}), tracks: next.tracks.map((track, index) => {
     const { from, until } = before.tracks[index] ?? {};
     return { ...track, ...(from === undefined ? {} : { from }), ...(until === undefined ? {} : { until }) };
@@ -108,6 +116,52 @@ export function evolutionFields(music: Music, progress: Progress, set: (next: Mu
   box.append(el('div', { className: 'music-steps', role: 'group', ariaLabel: 'Écouter à cet avancement' },
     el('span', {}, 'Écouter à'), ...steps.map(step => hear(step, String(step))), hear(undefined, 'Tout')));
   return box;
+}
+
+/**
+ * A switch of the level turns a track on and off (MUSIQUE-7): a yes/no memory the track follows, and
+ * the reaction by which the switch turns it over, both seen in Orchestrer. One already made is used again.
+ */
+export function withTrackSwitch(room: Room, speaker: string, index: number, source: string): Room {
+  const button = room.entities.find(entity => entity.id === source);
+  const entity = room.entities.find(item => item.id === speaker);
+  const music = entity?.mechanism?.type === 'speaker' ? entity.mechanism.music : undefined;
+  const track = music?.tracks[index];
+  if (button?.mechanism?.type !== 'switch' || !entity || !music || !track) return room;
+  const made = (room.reactions ?? []).find(reaction => reaction.id.startsWith('piste-') && reaction.when.length === 1 && reaction.when[0]!.on === 'activated' && reaction.when[0]!.entity === source);
+  const known = made?.do.find(step => step.do === 'toggle-memory')?.memory;
+  const taken = new Set([...(room.memories ?? []).map(item => item.id), ...(room.reactions ?? []).map(item => item.id), ...room.entities.map(item => item.id)]);
+  let n = 1;
+  while (taken.has(`piste-${n}`) || taken.has(`piste-${n}-bouton`)) n++;
+  const flag = known ?? `piste-${n}`;
+  const label = `Piste ${track.name ?? index + 1}`.slice(0, 40);
+  return { ...room,
+    entities: room.entities.map(item => item === entity ? { ...entity, mechanism: { ...entity.mechanism!, music: { ...music, tracks: music.tracks.map((other, k) => k === index ? { ...other, flag } : other) } } } as typeof item : item),
+    ...(known ? {} : {
+      memories: [...(room.memories ?? []), { id: flag, label, kind: 'flag' as const, initial: button.mechanism.initial }],
+      reactions: [...(room.reactions ?? []), { id: `${flag}-bouton`, label, when: [{ on: 'activated' as const, entity: source }], do: [{ do: 'toggle-memory' as const, memory: flag }] }] as NonNullable<Room['reactions']>,
+    }) };
+}
+
+/** « Joue » of a track: always, while a memory is yes, or with a switch of the level. */
+export function trackFlagField(music: Music, index: number, progress: Progress, set: (next: Music) => void, useSwitch: (index: number, source: string) => void, keyed: Keyed): HTMLElement[] {
+  const { flags = [], switches = [] } = progress;
+  const track = music.tracks[index]!;
+  if (!flags.length && !switches.length && !track.flag) return [];
+  const choice = keyed(el('select', { ariaLabel: `Joue : ${track.name ?? `Piste ${index + 1}`}` },
+    el('option', { value: '' }, 'Toujours'),
+    ...flags.map(item => el('option', { value: `flag:${item.id}` }, `Si « ${item.label} » est oui`)),
+    ...switches.map(item => el('option', { value: `switch:${item.id}` }, `Avec le bouton « ${item.label} »`))), `music-flag-${index}`);
+  if (track.flag && !flags.some(item => item.id === track.flag)) choice.append(el('option', { value: `flag:${track.flag}` }, 'Mémoire supprimée'));
+  choice.value = track.flag ? `flag:${track.flag}` : '';
+  choice.dataset.musicFlag = String(index);
+  choice.onchange = () => {
+    if (choice.value.startsWith('switch:')) { useSwitch(index, choice.value.slice(7)); return; }
+    const next: MusicTrack = { ...track };
+    if (choice.value) next.flag = choice.value.slice(5); else delete next.flag;
+    set({ ...music, tracks: music.tracks.map((item, k) => (k === index ? next : item)) });
+  };
+  return [el('label', { className: 'music-flag' }, 'Joue', choice)];
 }
 
 /** When a track enters and leaves, under its name. */

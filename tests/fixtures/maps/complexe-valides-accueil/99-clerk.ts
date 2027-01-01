@@ -4,8 +4,8 @@
 // CLERK-2: seen from as far as the capsule, where the player sees its gestures over the counter;
 // R-01 presents itself (E), the refusal says what is missing, and an animation of « Animer »
 // moves its chest, its head and an arm when R-01 leaves: it looks for the next in line.
-import { CLERK_JOINTS, jointShare, jointTitle } from '../../../kit-joints';
-import type { ComplexePart } from '../commun';
+import { CLERK_JOINTS, jointShare, jointTitle } from '../../../../src/content/kit-joints';
+import type { ComplexePart } from '../../../../src/content/maps/complexe/commun';
 
 export const CLERK_TEST = { clerk: 'clerk-guichet', form: 'clerk-formulaire', hatch: 'plan-duct-conduit-sombre-hatch-1', clip: 'clerk-au-suivant', reaction: 'clerk-au-suivant-lance' } as const;
 export const CLERK_AT: [number, number] = [1.43, 6.0];

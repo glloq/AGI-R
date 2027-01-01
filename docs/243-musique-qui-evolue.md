@@ -1,6 +1,6 @@
 # 243 — Une musique qui évolue avec le joueur
 
-Lots MUSIQUE-5 et MUSIQUE-6, demandes de greg du 2026-12-30. Décisions : ADR 0315, ADR 0320. Suite de [136](136-musique-midi.md) et de [185](185-musiques-pretes.md).
+Lots MUSIQUE-5 et MUSIQUE-6, demandes de greg du 2026-12-30, et MUSIQUE-7, du 2027-01-01. Décisions : ADR 0315, ADR 0320. Suite de [136](136-musique-midi.md) et de [185](185-musiques-pretes.md).
 
 ## Dans le Lab
 
@@ -35,14 +35,22 @@ Groupe **Évolutives, par couches** de « Choisir une musique prête » : Contre
 
 Une piste qui attend ne prend aucune voix. Les instruments de toutes les pistes sont fabriqués au début : rien à fabriquer quand une piste entre.
 
+## Un bouton par piste (MUSIQUE-7)
+
+Sous chaque piste, **Joue** dit quand elle est entendue : toujours, si une mémoire oui/non du niveau est à oui, ou avec un interrupteur du niveau. Choisir un interrupteur écrit la mémoire « Piste … » et la réaction qui l'inverse : les deux se voient et se changent dans Orchestrer. Se combine avec l'avancement.
+
+La première répartition fait commencer une mélodie, pas la basse : de petits haut-parleurs ne font presque pas entendre une basse seule.
+
 ## Complexe
 
-Accueil, mur est : l'interrupteur `musique-couches-interrupteur` lance « Quart de nuit » avec la basse seule. Chaque objectif accompli (bouton rouge, bouton de la pièce sombre, code) ajoute une piste.
+Accueil, mur est : l'interrupteur « Musique » lance « Quart de nuit ». À sa gauche, un bouton, un voyant et une plaque par piste : Clavinet (joue dès le départ), Basse, Batterie, Cuivre.
 
 ## Mesures
 
 - Jeu au démarrage : 454,2 → 454,4 ko gzip. Rien d'autre à charger pour un niveau sans musique.
 - « Quart de nuit » : 2,3 ko dans le niveau.
+
+- Volume (MUSIQUE-7) : toutes les musiques montent de 4 dB (`LOUDNESS` 0,4 → 0,65). Dans Complexe, devant l'interrupteur, le clavinet seul mesure -21 dBFS dans le navigateur, pour un fond à -41.
 
 ## Limites
 

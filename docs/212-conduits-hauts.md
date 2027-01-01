@@ -29,6 +29,8 @@ Code : `src/content/duct-floors.ts` (sols visés, montée répartie, hauteurs no
 
 ## Dans Complexe
 
+*Validé par greg le 2027-01-01 et sorti de Complexe ([docs/178](178-complexe-a-juger.md)) : ce qui suit décrit la carte de test `complexe-valides-accueil`.*
+
 Grand hall : le conduit part du sol, côté ouest, fait deux coins et débouche à l'étage de ZIA. `tests/complexe-grand-hall.test.ts` y fait monter R-01 replié.
 
 ## Limites

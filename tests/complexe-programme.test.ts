@@ -1,21 +1,21 @@
 import { expect, test } from 'vitest';
 import { roomSchema } from '../src/content/room-migrations';
 import { reactionWarnings } from '../src/content/reaction-words';
-import { PROGRAMME } from '../src/content/maps/complexe/parties/99-programme';
+import { PROGRAMME } from './fixtures/maps/complexe-valides-accueil/99-programme';
 import { World } from '../src/runtime/world';
-import { complexeRoom } from '../src/content/maps/complexe';
-import { at, direct, settle } from './complexe-kit';
+import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
+import { at, directAccueil, settle } from './complexe-kit';
 
 const lit = (world: World) => PROGRAMME.lamps.filter(id => world.signalValue(id) === true).length;
 /** R-01 drives onto the pedal, coming from beside it. */
 const press = (world: World) => { at(world, 2, 2.6); settle(world, 0.3); at(world, 1.1, 2.6); };
 
 test('Complexe ORCH-M : tirage + levier, voyants par cas, bloc qui clignote jusqu’au compte', () => {
-  const room = roomSchema.parse(complexeRoom());
+  const room = roomSchema.parse(complexeAccueilRoom());
   const ids = new Set(room.reactions!.filter(item => item.group === 'Programme').map(item => item.id));
   expect(ids.size).toBe(4);
   expect(reactionWarnings(room).filter(item => item.reaction && ids.has(item.reaction))).toEqual([]);
-  const world = new World(direct());
+  const world = new World(directAccueil());
   settle(world, 1);
   expect(lit(world)).toBe(0);
   press(world); settle(world, 5);
