@@ -45,7 +45,7 @@ export function personnagesRoom(): Room {
   const room = demoRoom(personnagesPlan(), 'personnages', 'Personnages', {
     spawn: [1.2, 0, 6],
     settings: { capabilities: { lamp: 'start', jump: 'start', laser: 'start' } },
-    // Its life bar: each hit of the boss takes a quarter of it.
+    // Its life bar: each hit of the boss takes 5 % of it.
     battery: { ...CAPSULE_BATTERY },
     entities: structure => {
       const { put, add, entities } = content(structure);
@@ -55,7 +55,7 @@ export function personnagesRoom(): Room {
       put('kit:robot-vacuum', CAST.vacuum, 'Robot aspirateur', [4, 6.9], { companion: { range: 1 }, route: { points: [[3, 0, 0]], speed: 0.4, dwell: 1, mode: 'cycle' } });
       add(
         slime(CAST.slime, 'Slime', [7.6, 2.6], 0.5, { temper: 'curious', sight: 3 }),
-        slime(CAST.boss, 'Boss', [WIDTH + 6.5, 3], 1, { temper: 'curious', laser: 'stun', damage: 25 }, '#8d3cc9'),
+        slime(CAST.boss, 'Boss', [WIDTH + 6.5, 3], 1, { temper: 'curious', laser: 'stun' }, '#8d3cc9'),
         board('panneau-boss', 'BOSS', ['TROIS PHASES :', 'UN TIR LASER', 'PAR PHASE'], [WIDTH + 0.09, 1.4, 4], '+x'),
       );
       return entities;
