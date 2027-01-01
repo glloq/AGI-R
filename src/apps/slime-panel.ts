@@ -1,6 +1,7 @@
 import { laserDamage, LASER_DAMAGE, touchDamage } from '../content/laser-damage';
 import { ROUTE_POINTS, type Room } from '../content/room';
 import { el } from './dom';
+import { wayTracing } from './way-tool';
 
 type Entity = Room['entities'][number];
 type Slime = NonNullable<Entity['slime']>;
@@ -98,6 +99,13 @@ export function slimeSection(entity: Entity, update: Update, part: 'all' | 'natu
     ['back', 'Aller-retour', 'Va de point en point, puis revient par les mêmes', () => write({ patrol: { points } })],
     ['closed', 'En boucle', 'Va de point en point, puis revient droit chez lui', () => write({ patrol: { points, closed: true } })],
   ]));
+  // TRAJETS-3: its points clicked in the view, as those of the mobile robots.
+  if (wayTracing.start) {
+    const trace = el('button', { type: 'button', className: 'platform-choice platform-trace', title: 'Un clic par point dans la vue ; Entrée pour finir, Échap pour annuler' }, patrol ? 'Retracer le trajet' : 'Tracer le trajet');
+    trace.dataset.routeTrace = entity.id;
+    trace.onclick = () => wayTracing.start?.(entity.id);
+    section.append(trace);
+  }
   if (!patrol) return section;
   const place = (next: typeof patrol.points) => write({ patrol: { ...patrol, points: next } });
   const within = (value: number) => Math.max(-20, Math.min(20, Math.round((Number.isFinite(value) ? value : 0) * 100) / 100));

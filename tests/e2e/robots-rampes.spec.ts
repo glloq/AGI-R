@@ -6,7 +6,7 @@ test.use({ viewport: { width: 1440, height: 900 } });
 
 const box = (id: string, position: number[], size: number[], more: object = {}) => ({ id, label: id, solid: true, color: '#7a8088', position, size, ...more });
 
-test('trajet sur une rampe : un seul nom par partie, ses points se choisissent', async ({ page }) => {
+test('trajet sur une rampe : une flèche par partie, ses points se choisissent', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
   const room = { schemaVersion: fixtureRoom('salles/parcours').schemaVersion, id: 'pente', title: 'Pente', spawn: [-1, 0, -3], links: [], entities: [
     box('sol', [0, -0.1, 0], [16, 0.2, 8]), box('dalle', [5.75, 1.9, 0], [4.5, 0.2, 8]),
@@ -20,8 +20,8 @@ test('trajet sur une rampe : un seul nom par partie, ses points se choisissent',
   const sheet = page.locator('[data-mobile-robot="agv"]');
   await expect(sheet).toContainText('Une rampe ou un escalier sur son chemin');
   await expect(page.locator('[data-route-handle]')).toHaveCount(2);
-  // One name for the whole part, however many lines draw it over the ramp.
-  await expect(page.locator('[data-jump-label^="route-1"]')).toHaveCount(1);
+  // One part for each point, however many lines draw it over the ramp.
+  await expect(page.locator('.way-own')).toHaveAttribute('data-way-parts', '2');
   // A press on a point chooses it, and moves nothing.
   await page.locator('[data-route-handle="1"]').dispatchEvent('pointerdown', { button: 0 });
   await page.mouse.up();
