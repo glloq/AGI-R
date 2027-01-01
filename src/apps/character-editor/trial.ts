@@ -55,9 +55,10 @@ export function trialPanel(host: TrialHost) {
     get on() { return now !== undefined || failed !== undefined; },
     stop: () => { failed = undefined; host.animation()?.stage(undefined); now = undefined; },
     start,
-    /** The buttons of the list. */
+    /** The buttons under the view. */
     line(entity: Entity, room: Room, mode: string | undefined): HTMLElement {
-      const box = el('div', { className: 'char-trials' });
+      const box = el('div', { className: 'char-trials', role: 'group' }, el('strong', {}, 'Essayer'));
+      box.setAttribute('aria-label', 'Essayer ici, sans lancer le niveau');
       box.dataset.characterTrials = '';
       for (const { id, label, title } of trialsOf(entity, mode)) {
         const item = button(label, () => start(entity, room, mode, id), `${title}, ici, sans lancer le niveau`);
@@ -65,7 +66,7 @@ export function trialPanel(host: TrialHost) {
         item.setAttribute('aria-pressed', String(now?.id === id && now.entity.id === entity.id));
         box.append(item);
       }
-      const follow = button('Suivre pendant le test…', () => host.follow(entity), 'Lance le niveau et montre à côté ce que fait ce personnage, ce qu’il voit et ce qui le retient');
+      const follow = button('Dans le niveau…', () => host.follow(entity), 'Lance le niveau et montre à côté ce que fait ce personnage, ce qu’il voit et ce qui le retient');
       follow.dataset.characterFollow = '';
       box.append(follow);
       return box;

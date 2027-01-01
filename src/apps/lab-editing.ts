@@ -409,10 +409,10 @@ export function mountLabEditing(lab: LabEditingHost) {
       if (loaded) animation = loaded;
       return disposed ? undefined : loaded;
     },
-    // Nothing is put in the room from « Personnages »: « Construire » opens, with the station placed and chosen.
-    addStation: () => void leaveAteliers().then(() => {
+    // What R-01 has from the level: « Construire » opens on its sheet.
+    buildRobot: () => void leaveAteliers().then(() => {
       host.querySelector<HTMLButtonElement>('[data-atelier-build]')!.click();
-      catalogAdd('capsule-station');
+      editor.selectRobot();
     }),
   })));
   async function charactersMode() {

@@ -91,10 +91,11 @@ export const LAB_GUIDE: readonly GuideChapter[] = [
   {
     id: 'personnages', atelier: 'personnages', title: 'Personnages', role: 'Le corps et les humeurs de R-01, des robots et des ennemis.',
     steps: [
-      { id: 'liste', title: 'Qui est dans le niveau', text: 'R-01 et les personnages déjà posés, puis ceux que vous pouvez ajouter.', show: ['[data-character-list]'] },
-      { id: 'mouvements', title: 'Formes, humeurs et mouvements', text: '▶ joue un mouvement. Son nom l’ouvre : rythme, ampleur, étape par étape. « Revenir à l’original » le rend comme avant.', show: ['[data-character-moves]'] },
-      { id: 'corps', title: 'Le personnage seul', text: 'Ici il ne se déplace pas. Ses points de passage et ce qui le déclenche se règlent dans l’inspecteur de Construire.', show: ['.studio-center'] },
-      { id: 'fiche', title: 'Sa fiche', text: 'Pour R-01 : son départ, ses formes, sa conduite et ses capacités. Pour les autres : leur caractère, ce qu’ils voient et entendent.', show: ['[data-panel="right"]'] },
+      { id: 'liste', title: 'Qui est dans le niveau', text: '« + Ajouter… » pose un personnage de plus. « Dupliquer » refait celui qui est choisi, avec ses humeurs et ses réactions.', show: ['[data-character-list]'] },
+      { id: 'mouvements', title: 'Humeurs et mouvements', text: '▶ joue un mouvement, son nom l’ouvre. Une longue liste se replie par groupe et se cherche par nom.', show: ['[data-character-moves]'] },
+      { id: 'fiche', title: 'Ses fiches', text: 'Mouvement : rythme, ampleur, étapes. Caractère, Réactions et Combat : ce qu’il fait de lui-même. Pour R-01 : ses formes, sa conduite et ses capacités.', show: ['[data-panel="right"]'] },
+      { id: 'essayer', title: 'Essayer tout de suite', text: '« R-01 approche », « Touché par un tir » : les boutons sous la vue jouent la scène ici, sans lancer le niveau.', show: ['.studio-center'] },
+      { id: 'corps', title: 'Toucher son corps', text: 'Une étape ouverte, cliquez sa tête ou une patte : ses curseurs s’ouvrent. Ses trajets, eux, se règlent dans Construire.', show: ['.studio-center'] },
     ],
     keys: [
       ['▶', 'jouer un mouvement'],

@@ -4,6 +4,8 @@ import { hooks } from './ui';
 
 const DOG = 'chien-hall';
 /** Opens a fold of the right panel. */
+/** Opens the group a movement is folded in, when the list is a long one. */
+const reach = async (page: Page, hook: string) => page.locator(`[data-character-moves] ${hook}`).first().evaluate(node => { const lines = node.closest<HTMLElement>('.char-group-lines'); if (lines?.hidden) lines.previousElementSibling!.querySelector<HTMLElement>('[data-character-group]')!.click(); });
 const unfold = async (page: Page, key: string) => { const fold = page.locator(`[data-character-fold="${key}"]`); if (!(await fold.evaluate(node => (node as HTMLDetailsElement).open))) await fold.locator('summary').first().click(); };
 
 test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, puis leurs déclencheurs dans Construire', async ({ page }) => {
@@ -137,7 +139,12 @@ test('Personnages : un mode de plus, ce qu’il y joue et ses degrés de libert�
   await page.locator('[data-character-field="range"]').fill('2');
   await expect(page.locator('[data-character-field="range"]')).toHaveValue('2');
   await page.locator('[data-character-behaviour="@moments"]').click();
-  await expect(page.locator('[data-character-behaviour-sheet="@moments"] [data-puppet-moment]')).not.toHaveCount(0);
+  // Only the moments that play something; one more is asked for, then chosen.
+  const moments = page.locator('[data-character-behaviour-sheet="@moments"]'), had = await moments.locator('[data-puppet-moment]').count();
+  await expect(moments.locator('[data-puppet-moment] option:checked', { hasText: 'À sa façon' })).toHaveCount(0);
+  await moments.locator('[data-character-moment-add]').selectOption({ index: 1 });
+  await expect(moments.locator('[data-puppet-moment]')).toHaveCount(had + 1);
+  await expect(moments.locator('[data-puppet-moment]:focus')).toHaveCount(1);
 
   // The dog of the level has two: what it plays in one is shown there alone.
   await list.locator(`[data-character="${DOG}"]`).click();
@@ -198,8 +205,10 @@ test('Personnages : un boss fait de zéro sans quitter l’onglet, et R-01 dont 
   await page.goto('./?page=studio&scene=vide&edit=1&atelier=personnages');
   await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   // The biggest of them finds its place too in a small room.
+  await page.locator('[data-character-add]').click();
   await page.locator('[data-character-cast="kit:pallet-truck"]').click();
   await expect(page.locator('[data-character-list] [data-character][aria-pressed="true"]')).toContainText('Camion autonome');
+  await page.locator('[data-character-add]').click();
   await page.locator('[data-character-cast="slime"]').click();
   await expect(page.locator('[data-character-list] [data-character][aria-pressed="true"]')).toHaveText('Slime');
   const sheet = page.locator('[data-character-sheet]'), add = page.locator('[data-character-moves] [data-character-mode-add]');
@@ -223,9 +232,11 @@ test('Personnages : un boss fait de zéro sans quitter l’onglet, et R-01 dont 
   await sheet.locator('[data-robot-gesture-new]').evaluate(node => (node as HTMLButtonElement).click());
   await expect(page.locator('[data-character-gesture][aria-pressed="true"]')).toHaveCount(1);
   await page.locator('[data-character-behaviour="@settings"]').click();
-  await sheet.locator('[data-robot-add-station]').evaluate(node => (node as HTMLButtonElement).click());
+  // Its start, its stations, its battery and its falls are the level's: « Construire », on its sheet.
+  await expect(sheet.locator('[data-robot-group="start"], [data-robot-group="stations"], [data-robot-group="battery"], [data-robot-group="fall"]')).toHaveCount(0);
+  await sheet.locator('[data-robot-build]').click();
   await expect(page.locator(hooks.atelier.construire)).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.locator('[data-object-settings]')).toContainText('R-01 démarre dedans');
+  await expect(page.locator('[data-object-settings]')).toContainText('Stations de recharge');
 });
 
 test('Personnages : un slime boss en trois phases tout prêt, et une animation jouée quand on veut depuis Construire', async ({ page }) => {
@@ -234,6 +245,8 @@ test('Personnages : un slime boss en trois phases tout prêt, et une animation j
   await page.goto('./?page=studio&scene=vide&edit=1&atelier=personnages');
   await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   // Not in the level yet: put there from the list itself.
+  await expect(page.locator('[data-character-cast]')).toHaveCount(0);
+  await page.locator('[data-character-add]').click();
   await page.locator('[data-character-cast="slime"]').click();
   await expect(page.locator('[data-character-list] [data-character][aria-pressed="true"]')).toHaveText('Slime');
   await expect(page.locator('[data-character-cast="slime"]')).toHaveCount(0);
@@ -334,6 +347,7 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   // One of its own reactions: the original, then the author's version, its steps and the pose of one.
   const victory = list.locator('[data-character-built="victory"]');
   await expect(victory).not.toContainText('modifié');
+  await reach(page, '[data-character-built="victory"]');
   await victory.click();
   await expect(steps).toBeHidden();
   await sheet.locator('[data-character-modify]').click();
@@ -351,7 +365,9 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   await sheet.locator('[data-character-move-remove]').click();
   await expect(victory).not.toContainText('modifié');
   // A ready-made gesture, added, then played in place of a reaction.
+  await reach(page, '[data-character-template="coucou"]');
   await list.locator('[data-character-template="coucou"]').click();
+  await expect(page.locator('[data-character-mode="compact"]')).toHaveCount(0);
   await sheet.locator('[data-character-modify]').click();
   await expect(steps).toContainText('Coucou de la main');
   await sheet.locator('[data-character-instead]').selectOption('answer');
@@ -359,18 +375,22 @@ test('Personnages : les réactions et les gestes de R-01 se règlent comme les m
   // docs/245: the humanoid has its own movements; its version leaves the other shapes alone.
   await page.locator('[data-character-mode="humanoid"]').click();
   await expect(page.locator('canvas[data-edit-robot-form]')).toHaveAttribute('data-edit-robot-form', 'humanoid');
+  await reach(page, '[data-character-built="stretch"]');
   await list.locator('[data-character-built="stretch"]').click();
   await sheet.locator('[data-character-modify]').click();
   await expect(list.locator('[data-character-built="stretch"]')).toHaveAttribute('data-own', /.+/);
   await expect(page.locator('canvas[data-edit-robot-form]')).toHaveAttribute('data-edit-robot-form', 'humanoid');
+  // Looked for by its name.
+  await page.locator('[data-character-move-search]').fill('non');
   await list.locator('[data-character-built="no"]').click();
+  await page.locator('[data-character-move-search]').fill('');
   await sheet.locator('[data-character-modify]').click();
   await expect(list.locator('[data-character-built="no"]')).toContainText('modifié');
   await page.locator('[data-character-mode="tall"]').click();
   await expect(list.locator('[data-character-built="no"]')).not.toContainText('modifié');
   await expect(list.locator('[data-character-built="stretch"]')).toHaveCount(0);
   // Its settings are one click away, and another character has its own movements.
-  await sheet.locator('[data-character-robot-settings]').click();
+  await page.locator('[data-character-behaviour="@settings"]').click();
   await expect(page.locator('[data-character-sheet] [data-robot-settings]')).toBeVisible();
 });
 
@@ -415,13 +435,15 @@ test('Personnages : son regard et son repos, une variante tirée au hasard, et l
   await page.locator('[data-anim-steps-fine]').click();
   await expect(body).toBeHidden();
   // What it does when nothing happens: chosen, then seen live.
-  await page.locator('[data-character-behaviour="@life"]').click();
+  const nature = page.locator('[data-character-behaviour="@nature"]');
+  await nature.click();
+  await unfold(page, 'life');
   const life = page.locator('[data-character-life]');
   await expect(life.locator('[data-character-life-play="shake"]')).toBeChecked();
   await life.locator('[data-character-life-play="shake"]').uncheck();
-  await expect(page.locator('[data-character-behaviour="@life"]')).toContainText('1 tic');
+  await expect(nature).toHaveAttribute('title', /1 tic/);
   await life.locator('[data-character-life-watch]').selectOption('slime');
-  await expect(page.locator('[data-character-behaviour="@life"]')).toContainText('suit un objet');
+  await expect(nature).toHaveAttribute('title', /suit un objet/);
   await life.locator('[data-character-life-see]').click();
   await expect(page.locator('[data-character-trial-sheet]')).toBeVisible({ timeout: 30_000 });
 });
@@ -437,14 +459,14 @@ test('Personnages : combat, fin du personnage et schéma de ses humeurs', async 
   await fight.click();
   await expect(page.locator('[data-character-trial="parry"]')).toHaveCount(0);
   await sheet.locator('[data-character-fight-side="front"]').uncheck();
-  await expect(fight).toContainText('point faible');
+  await expect(fight).toHaveAttribute('title', /point faible/);
   await expect(page.locator('[data-character-trial="parry"]')).toBeVisible();
   await sheet.locator('[data-character-figure="hits"]').fill('3');
-  await expect(fight).toContainText('3 tirs');
+  await expect(fight).toHaveAttribute('title', /3 tirs/);
   await sheet.locator('[data-character-figure="aim"]').fill('2');
-  await expect(fight).toContainText('vise 2 s');
+  await expect(fight).toHaveAttribute('title', /vise 2 s/);
   await sheet.locator('[data-character-fight-reactions]').click();
-  await expect(page.locator('[data-character-shots] [data-character-moment]')).toHaveCount(3);
+  await expect(page.locator('[data-character-moment-add] option', { hasText: 'tir encaissé' })).toHaveCount(2);
   // Its moods at a glance; one opens, and it may be out of action there.
   await page.locator('[data-character-behaviour="@map"]').click();
   const map = page.locator('[data-character-map]');
@@ -469,7 +491,7 @@ test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape so
   await expect(page.locator(hooks.atelier.personnages)).toHaveAttribute('aria-pressed', 'true', { timeout: 40_000 });
   const list = page.locator('[data-character-moves]'), sheet = page.locator('[data-character-sheet]');
   await page.locator('[data-character="boss"]').click();
-  await list.locator('[data-character-behaviour="@nature"]').click();
+  await page.locator('[data-character-behaviour="@nature"]').click();
   await sheet.locator('[data-character-temper]').selectOption('fierce');
   await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '10:10');
   // Changed by hand, it is its author's again.
@@ -478,7 +500,7 @@ test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape so
   await expect(sheet.locator('[data-character-temper]')).toHaveValue('');
   // CLERK hears too, and may play something else than its call for silence.
   await page.locator('[data-character="clerk"]').click();
-  await list.locator('[data-character-behaviour="@nature"]').click();
+  await page.locator('[data-character-behaviour="@nature"]').click();
   await sheet.locator('[data-character-temper]').selectOption('guard');
   await expect(sheet.locator('[data-character-senses]')).toHaveAttribute('data-character-senses', '3:5');
   await page.locator('[data-character="boss"]').click();
@@ -495,7 +517,7 @@ test('Personnages : un modèle de caractère, sa vue et son ouïe, une étape so
   // What it remembers of R-01: three moods and what leads to each.
   await page.locator('[data-character="z-pet"]').click();
   await list.locator('[data-character-mode-ready]').selectOption('remembers');
-  await list.locator('[data-character-behaviour="@map"]').click();
+  await page.locator('[data-character-behaviour="@map"]').click();
   await expect(sheet.locator('[data-character-map-mood]')).toHaveCount(3);
 });
 
@@ -534,4 +556,33 @@ test('Personnages : le robot aspirateur remarque R-01, sans les réglages du chi
   await expect(page.locator('[data-character-moment="arrives"]:visible').locator('option:checked')).toHaveText(/Sursauter/);
   await page.locator('[data-character-trial="near"]').click();
   await expect(page.getByText('Sursauter (Robot aspirateur)').first()).toBeVisible({ timeout: 30_000 });
+});
+
+test('Personnages : cliquer son corps ouvre ses curseurs, le dupliquer garde ses humeurs, et la tablette montre tout sans rien couper', async ({ page }) => {
+  await page.goto('/?page=studio&scene=personnages&edit=1&atelier=personnages');
+  await page.locator('[data-character="chien"]').click({ timeout: 60_000 });
+  const view = page.locator('.stage canvas').first(), head = page.locator('[data-anim-joint-fold="Tête et antenne"]'), body = page.locator('[data-anim-joint-fold="Corps"]');
+  await page.locator('[data-character-modify]').click();
+  await page.locator('[data-anim-step="1"]').click();
+  // Its head: the upper left of its body, seen three-quarter.
+  const touchHead = async () => { const box = (await view.boundingBox())!; await page.mouse.click(box.x + box.width * 0.5 - box.height * 0.1, box.y + box.height * 0.45); };
+  await expect(async () => { await touchHead(); await expect(head).toHaveAttribute('open', '', { timeout: 1000 }); await expect(body).not.toHaveAttribute('open', '', { timeout: 1000 }); }).toPass({ timeout: 30_000 });
+  // The whole character once more.
+  await page.locator('[data-character="boss"]').click();
+  await page.locator('[data-character-duplicate]').click();
+  await expect(page.locator('[data-character-list] [data-character][aria-pressed="true"]')).toHaveText('Boss 2');
+  await expect(page.locator('[data-character-moves] [data-character-mode]')).toHaveText(['Toutes', 'Phase 1', 'Phase 2', 'Phase 3', 'Vaincu']);
+  await page.locator('[data-edit-undo]').click();
+  await expect(page.locator('[data-character-list] [data-character]', { hasText: 'Boss 2' })).toHaveCount(0);
+  // Held upright, then a phone: nothing wider than the screen, the view before what it shows, the sheet reached.
+  for (const [width, height] of [[820, 1180], [390, 844]] as const) {
+    await page.setViewportSize({ width, height });
+    await page.locator('[data-character="slime"]').click();
+    await expect(page.locator('[data-character-trials]')).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width} px`).toBe(true);
+    const at = async (hook: string) => (await page.locator(hook).first().boundingBox())!.y;
+    expect(await at('.stage')).toBeLessThan(await at('[data-character-trials]'));
+    await page.locator('[data-character-behaviour="@fight"]').click();
+    await expect(page.locator('[data-slime-laser="stun"]:visible')).toHaveCount(1);
+  }
 });

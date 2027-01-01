@@ -131,6 +131,7 @@ function loadPrefs(): Prefs {
 
 const markup = `
   <div class="anim-resize" data-anim-resize role="separator" aria-orientation="horizontal" aria-label="Hauteur du panneau d’animation" tabindex="0" title="Glisser pour changer la hauteur du panneau ; double-clic : l’ajuster à son contenu"></div>
+  <div class="anim-under" data-anim-under hidden></div>
   <header class="anim-bar">
     <select data-anim-clip aria-label="Animation ouverte" title="Animation ouverte"></select>
     <button type="button" class="has-icon" data-anim-new aria-label="Nouvelle animation" title="Nouvelle animation">${icon('plus')}</button>
@@ -337,6 +338,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   /** What this atelier says in its own bar only: how to start is not a message of the level, and must not stay once in another tab. */
   function tell(text: string) {
     message.textContent = text;
+    message.removeAttribute('data-said');
     message.title = text;
   }
   function report(text: string) {
@@ -2010,6 +2012,11 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
 
   // Place of the view, heights of the view and of the dock, remembered on this machine.
   const grip = q('[data-anim-resize]');
+  /** « Personnages » puts a bar of its own right under the view: the dock grows by as much. */
+  const underBar = q('[data-anim-under]');
+  let underHeight = 0;
+  const underWatch = new ResizeObserver(() => { const height = underBar.offsetHeight; if (height !== underHeight) { underHeight = height; if (on) applyLayout(); } });
+  underWatch.observe(underBar);
   const applyLayout = () => {
     // What stands above is measured, not assumed: the Studio's top bar wraps on a narrow window,
     // and the whole mode must still end inside it (12 px: the page's foot).
@@ -2025,7 +2032,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     const side = editor.editing && prefs.place === 'side' && !stacked;
     viewPlace.set(side ? 'side' : 'centre');
     shell.toggleAttribute('data-anim-side', side);
-    const dockHeight = side ? available : dockFolded() ? 46 : npcVisit() && !(clip() && detail) ? clip() ? 196 : 44 : robotVisit() && !clip() && !(fine && gestureOpen()) ? gestureOpen() ? 196 : 44 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
+    const dockHeight = side ? available : dockFolded() ? 46 : npcVisit() && !(clip() && detail) ? (clip() ? 196 : 44) + underHeight : robotVisit() && !clip() && !(fine && gestureOpen()) ? gestureOpen() ? 196 : 44 : Math.max(DOCK_MIN, Math.min(available - VIEW_MIN - 6, Math.round(available * share)));
     shell.style.setProperty('--anim-dock', `${dockHeight}px`);
     shell.style.setProperty('--anim-view', `${available - dockHeight - 6}px`);
     shell.style.setProperty('--anim-all', `${available}px`);
@@ -2265,6 +2272,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
         reframed(() => { robotPane.gestures.open(id, key); if (clip()) openClip(undefined); else { applyLayout(); render(); } });
       },
       get at() { return robotPane.gestures.at; },
+      partAt: (x: number, y: number) => robotPane.gestures.partAt(x, y),
       demo: (gesture: RobotGesture) => { if (on) robotPane.gestures.demo(gesture); },
       react: (mood: MoodId) => { if (on) reframed(() => robotPane.gestures.react(mood)); },
       stand: (shape: RobotModeId | undefined) => { if (on) reframed(() => robotPane.gestures.stand(shape)); },
@@ -2288,6 +2296,13 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     look: (at: readonly [number, number, number]) => { if (on) lab.session().edit.focus([...at]); },
     /** The view on the character again. */
     reframe: () => { if (on) applyView(); },
+    /** The picking ray under a point of the page, and the sliders of a part of the body opened. */
+    ray: (x: number, y: number) => lab.session().edit.ray(x, y),
+    body: (group: string) => on && inspector.body(group),
+    /** One line under the steps, in place of the advice there. */
+    say(text: string) { tell(text); message.toggleAttribute('data-said', true); },
+    /** What « Personnages » shows right under the view; undefined: nothing. */
+    under(content: HTMLElement | undefined) { underBar.replaceChildren(...(content ? [content] : [])); underBar.hidden = !content; },
     /** No animation open: the character as it stands. */
     close: () => { if (on) openClip(undefined); },
     get visiting() { return visit !== undefined; },
@@ -2312,6 +2327,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
       stopWatching();
       modeWatch.disconnect();
       topWatch.disconnect();
+      underWatch.disconnect();
       lifetime.abort();
       clearTimeout(inspectorTimer);
       clearTimeout(guideTimer);

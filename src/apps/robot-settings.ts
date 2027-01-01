@@ -44,6 +44,8 @@ export interface RobotSettingsHost {
   placeStart?(): void;
   /** Puts a recharge station (a capsule R-01 does not start in) in the view, chosen. */
   addStation?(): void;
+  /** « Personnages »: only what is R-01's own; its start, its stations, its battery and its falls are the level's, one click away. */
+  build?(): void;
   /** « Personnages »: a gesture is made there, on the spot; `animate` then opens it in that same tab. */
   addGesture?(): void;
   /** « Animer », on this clip (or on its library to make one). */
@@ -125,8 +127,13 @@ export function robotSettings(room: Room, host: RobotSettingsHost): HTMLElement 
   const latest = () => host.document()!;
   const section = el('section', { className: 'robot-settings' });
   section.dataset.robotSettings = '';
-  section.append(el('h2', { title: 'Réglages du robot pour ce niveau' }, 'Robot R‑01'),
-    startGroup(), stationsGroup(), modesGroup(), driveGroup(), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
+  section.append(el('h2', { title: 'Réglages du robot pour ce niveau' }, 'Robot R‑01'));
+  if (host.build) {
+    const level = button('Départ, recharge, batterie, chutes : Construire ›', () => host.build!(), 'Ce qui dépend du niveau, dans l’inspecteur de Construire');
+    level.className = 'link-button';
+    level.dataset.robotBuild = '';
+    section.append(modesGroup(), driveGroup(), capabilitiesGroup(), animationsGroup(), idleGroup(), level);
+  } else section.append(startGroup(), stationsGroup(), modesGroup(), driveGroup(), capabilitiesGroup(), batteryGroup(), fallGroup(), animationsGroup(), idleGroup());
   return section;
 
   // ---- Départ ----

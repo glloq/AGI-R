@@ -28,7 +28,6 @@ export interface RobotHost {
 }
 const PARTS = [['head', 'Tête et cou'], ['hull', 'Coque'], ['tracks', 'Chenilles'], ['leftArm', 'Bras et main gauches'], ['rightArm', 'Bras et main droits'], ['legs', 'Jambes']] as const;
 const WHERE: Partial<Record<typeof PARTS[number][0], string>> = {
-  leftArm: 'En tank debout et en humanoïde. Pas en tank compact.', rightArm: 'En tank debout et en humanoïde. Pas en tank compact.',
   legs: 'Les genoux debout et en humanoïde, les pieds en humanoïde seulement.',
 };
 const tidy = (value: number) => String(Math.round(value * 100) / 100).replace('.', ',');
@@ -127,10 +126,6 @@ export function robotBody(host: RobotHost) {
     const { mood, template, shared, gesture: id } = now, gesture = gesturesOf(room).find(item => item.id === id);
     const box = el('section', { className: 'char-move' });
     box.dataset.characterMoveSheet = open!;
-    const back = button('‹ Tous ses réglages', () => choose(undefined), 'Départ, formes, conduite, capacités');
-    back.className = 'link-button';
-    back.dataset.characterRobotSettings = '';
-    box.append(back);
     const primary = (label: string, title: string, act: () => void) => { const node = button(label, act, title); node.className = 'primary'; node.dataset.characterModify = ''; box.append(node); };
     if (mood) {
       box.append(el('h2', {}, mood.label), hint(`${mood.when}. ${gesture ? 'Votre version.' : shared ? 'Votre version de toutes ses formes.' : 'Mouvement d’origine.'}`),
@@ -238,6 +233,7 @@ export function robotBody(host: RobotHost) {
     lines, sheet, pose, add,
     choose,
     get open() { return open; },
+    first: `mood:${robotMoves[0]!.id}`,
     /** Another gesture was chosen, or made, in the pane « Gestes ». */
     follow() {
       const room = host.room(), id = gestures()?.at.id, now = room && read(room);
@@ -245,6 +241,17 @@ export function robotBody(host: RobotHost) {
       const mood = moodsOf(room, id).find(item => item.standing === (host.shape() === 'humanoid' || robotMoves.find(({ id: move }) => move === item.mood)?.standing === true));
       open = mood ? `mood:${mood.mood}` : `gesture:${id}`;
       refusal = undefined;
+    },
+    /** A part of R-01 touched in the view: its sliders alone; false: no step is open to move. */
+    touch(x: number, y: number) {
+      const part = gestures()?.partAt(x, y), room = host.room(), id = room && read(room)?.gesture;
+      if (!part) return undefined;
+      const key = part === 'head' || part === 'hull' ? part : part === 'leftHand' ? 'leftArm' : part === 'rightHand' ? 'rightArm' : part.endsWith('Foot') ? 'legs' : 'tracks';
+      const words = PARTS.find(([name]) => name === key)![1];
+      if (id === undefined) return { words, open: false };
+      for (const [name] of PARTS) folds.set(name, name === key);
+      host.render();
+      return { words, open: true, find: `[data-character-part="${key}"]` };
     },
     /** An animation of the level is opened in its place. */
     forget() { open = undefined; },
