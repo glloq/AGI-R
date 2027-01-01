@@ -564,8 +564,8 @@ export function viewTops(plan: Viewed): number[] {
   // Every hole, by the storey it opens on, over the middles of its rectangles.
   const holes = [
     ...plan.rooms.flatMap(room => room.open ? [{ storey: roomStorey(room), at: roomRects(room).map(rect => [rect.x + rect.width / 2, rect.z + rect.depth / 2] as const) }] : []),
-    // A stairwell of the tank is walled from floor to ceiling: nothing shows through it from its room.
-    ...(plan.stairs ?? []).flatMap(({ storey = 0, x, z, steps }) => steps === 'spiral' || steps === 'switchback' ? [] : [{ storey: storey + 1, at: [[x, z] as const] }]),
+    // A stairwell of the tank is walled from floor to ceiling: nothing shows through it from its room, but from its own shaft (docs/252).
+    ...(plan.stairs ?? []).flatMap(({ storey = 0, x, z, steps, shaft }) => !shaft && (steps === 'spiral' || steps === 'switchback') ? [] : [{ storey: storey + 1, at: [[x, z] as const] }]),
     ...[...plan.wells ?? [], ...plan.hatches ?? []].map(({ storey, x, z }) => ({ storey, at: [[x, z] as const] })),
     ...(plan.lifts ?? []).flatMap(({ storey, from = storey - 1, x, z, core }) => core ? [] : Array.from({ length: storey - from }, (_, up) => ({ storey: from + up + 1, at: [[x, z] as const] }))),
   ];

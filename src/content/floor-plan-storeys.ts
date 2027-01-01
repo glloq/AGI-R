@@ -348,7 +348,7 @@ export function withStairs(plan: FloorPlan, entities: readonly Entity[]): Entity
       const stacked = plan.stairs.some(other => other !== stairs && isCage(other) && (other.storey ?? 0) === shape.storey + 1
         && intersection(cageShape(other, shape.rise).rect, shape.cage.rect) !== undefined);
       all.push(...cageEntities(stairs, shape.bottom, shape.rise, room ? { material: room.walls.material, ...(room.walls.tint ? { tint: room.walls.tint } : {}) } : undefined, !stacked,
-        (plan.rooms.find(item => item.core !== undefined && item.core === stairs.core && (item.storey ?? 0) === shape.storey + 1)?.height ?? plan.height) - 0.01));
+        (plan.rooms.find(item => item.core !== undefined && item.core === stairs.core && (item.storey ?? 0) === shape.storey + 1)?.height ?? plan.height) - 0.01, room));
       continue;
     }
     const { rect, alongX, sign } = shape;

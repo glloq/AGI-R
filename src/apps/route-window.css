@@ -266,6 +266,10 @@
 /* CONTROLE-1 : la fiche d'un ascenseur, d'une trémie ou d'une trappe, dans l'inspecteur. */
 .room-side .room-hatch { font-size: 12px; }
 .room-side .room-hatch button { height: 26px; margin: 0; padding: 0 8px; font-size: 12px; }
+.room-side .room-core-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; gap: 6px; padding-bottom: 8px; }
+.room-side .room-core-row > label, .room-side .room-core-row > small { grid-column: 1 / -1; }
+.room-side .room-core-row > label:not(.room-check) { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; }
+.room-side .room-core-row select { width: 100%; min-width: 0; height: 30px; margin: 0; }
 .room-part-sheet { display: grid; gap: 6px; }
 .room-side .room-lift-stops { display: flex; flex-wrap: wrap; gap: 4px 10px; }
 /* Lot AC-5: colour swatches of a robot flap or grille. */
