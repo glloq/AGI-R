@@ -6,7 +6,7 @@ import { viewAids } from './view-aids-pref';
 import { editPivotShown } from './edit-pivot-pref';
 import { loadingMode, reportBoot, saveLoadingMode, type LoadingMode } from '../loading/browser';
 import { beginLabLoad, expectLabLoad, labPart } from '../loading/lab-loader';
-import { findLabScene, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
+import { findLabScene, LAB_START, labCatalog, labShowcase, resolveLabScene, type LabScene } from '../content/lab-catalog';
 import { download, ensureSceneOption, fillGroupedOptions, graphicsProfile, labRobotBoot } from './layout';
 import { studioLayout } from './studio-shell';
 import { mountTextures, texturesMarkup } from './studio-textures';
@@ -68,7 +68,7 @@ type PlayStart = { readonly x: number; readonly z: number; readonly heading: num
 
 export function mount(host: HTMLElement) {
   // A scene, or a station of a presentation room (the former scene keys keep working).
-  const requested = resolveLabScene(params('scene')) ?? { scene: labCatalog[0]! };
+  const requested = resolveLabScene(params('scene')) ?? { scene: findLabScene(LAB_START)! };
   const initial = requested.scene;
   let currentStation = requested.station ?? (initial.stations?.some(item => item.key === params('station')) ? params('station')! : undefined);
   // File tools live in the header's « Charger » and « Exporter » dialogs, beside the file opened.

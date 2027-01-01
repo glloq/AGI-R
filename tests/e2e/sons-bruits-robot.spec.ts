@@ -5,7 +5,7 @@ import { hooks } from './ui';
 test('Sons › Robot : bruits de R-01 et du système, écoutés et choisis dans toute la bibliothèque', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const slot = page.locator('.sound-right [data-sound-slot]');
@@ -34,7 +34,7 @@ test('Sons › Robot : bruits de R-01 et du système, écoutés et choisis dans 
 
 test('Sons › Bibliothèque : simples et composés, un clic sur le nom fait entendre le son sans rien ajouter au niveau', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   await left.locator(hooks.sons.tab.bibliotheque).click();

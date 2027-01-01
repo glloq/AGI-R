@@ -6,7 +6,7 @@ import { TABLE_KINDS } from '../src/content/tables/kinds';
 import { TABLE_WORDS } from '../src/content/tables/words';
 import { partsOf } from '../src/apps/hosted-game';
 import { insertPrefab } from '../src/content/prefabs';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import { at, directAccueil, settle } from './complexe-kit';
 
 describe('Complexe, les tables d’énigme (TABLES-1)', () => {

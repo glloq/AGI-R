@@ -17,7 +17,7 @@ const storedCount = () => new Promise<number>(resolve => {
 test('vignettes du catalogue : gardées pour la visite suivante, montrées sans être redessinées', async ({ page }) => {
   test.setTimeout(process.env.CI ? 300_000 : 180_000);
   // The light example map, straight in « Construire »: the catalogue is shown at once.
-  const lab = './?page=studio&scene=noir&edit=1&atelier=construire';
+  const lab = './?page=studio&scene=vide&edit=1&atelier=construire';
   await page.goto(lab);
   const left = page.locator('[data-panel="left"]');
   const open = () => left.locator('details[data-catalog-section] > summary').filter({ visible: true }).first().click();

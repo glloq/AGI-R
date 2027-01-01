@@ -63,7 +63,7 @@ test('Sons : onglet « Robot », n’importe quel son pour les chocs et le roule
 
 test('Jeu : un choc du robot contre un mur cogne avec la matière du mur (A9)', async ({ page }) => {
   await page.setViewportSize({ width: 1024, height: 640 });
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await canvas.focus();

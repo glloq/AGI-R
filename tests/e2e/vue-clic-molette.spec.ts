@@ -82,7 +82,7 @@ test('Construire : le clic droit garde la hauteur de la vue, Ctrl + clic droit l
 
 test('Construire : glisser au clic droit avec Ctrl n’ouvre pas de menu', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=construire');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-edit-selection', '');
 

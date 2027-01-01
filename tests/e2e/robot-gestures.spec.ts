@@ -147,7 +147,7 @@ test('Animer : outils de geste — temps entre les clés, durée, copier la pose
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('dialog', dialog => void dialog.accept());
   page.setDefaultTimeout(15_000);
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -250,7 +250,7 @@ test('Animer : « Viser » — la tête suit le pointeur, un clic dans la vue to
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15_000);
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -311,7 +311,7 @@ test('Animer : « Poser » — glisser la tête, la coque ou une chenille de R-0
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.setDefaultTimeout(15_000);
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -403,7 +403,7 @@ test('Animer : « Pelure » — R-01 dessiné en traits aux clés voisines de la
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -441,7 +441,7 @@ test('Animer : jouer un geste au ralenti et en boucle ; « Jouer » à nouveau l
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -489,7 +489,7 @@ test('Animer : vitesse, « Boucle » et « Pelure » retrouvés après un rechar
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   const open = async () => {
-    await page.goto('./?page=sandbox&scene=noir');
+    await page.goto('./?page=sandbox&scene=vide');
     await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
     await switchMode(page);
     await page.locator('[data-animate-mode]').click();
@@ -517,7 +517,7 @@ test('Animer : un geste exporté seul se réimporte (renommé), « Importer… �
   await page.setViewportSize({ width: 1440, height: 900 });
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
   await page.locator('[data-animate-mode]').click();
@@ -583,7 +583,7 @@ test('Animer : « Yeux : fermer » (v51) — le curseur ferme les yeux de R-01 d
   test.setTimeout(90_000);
   await page.setViewportSize({ width: 1440, height: 900 });
   page.on('dialog', dialog => void dialog.accept());
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);
@@ -614,7 +614,7 @@ test('Animer : courbes — glisser un point de clé règle son canal (pose suivi
   page.setDefaultTimeout(15_000);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await switchMode(page);

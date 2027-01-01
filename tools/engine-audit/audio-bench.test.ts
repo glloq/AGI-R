@@ -2,7 +2,7 @@
  * Work of the sound engine (chantier audio v2, lot A1), without a browser: a silent Web Audio
  * context (`tests/fake-audio.ts`) counts the nodes, the buffers and their PCM bytes, while the
  * clock of the run says what the JavaScript side costs. The scene is « Z Industries — Acoustic
- * Lab » (`src/content/maps/acoustic-lab.ts`): 40 continuous sources, 5 doors, two storeys.
+ * Lab » (`tests/fixtures/maps/acoustic-lab.ts`): 40 continuous sources, 5 doors, two storeys.
  *
  * Three measures:
  * - the continuous sounds followed as R-01 walks through the rooms (5 updates a second, as the
@@ -18,7 +18,7 @@
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { afterAll, expect, it, vi } from 'vitest';
-import { acousticLabRoom } from '../../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from '../../tests/fixtures/maps/acoustic-lab';
 import { soundBarriers } from '../../src/audio/occlusion';
 import { LoopHearing } from '../../src/audio/loop-hearing';
 import { SoundPlayer, type LoopLevel } from '../../src/audio/sound-player';

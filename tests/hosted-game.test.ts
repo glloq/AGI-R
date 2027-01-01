@@ -7,7 +7,7 @@ import { complexeRoom } from '../src/content/maps/complexe';
 import { complexeAccueilRoom } from './fixtures/maps/complexe-valides-accueil';
 import { complexeValidesRoom } from './fixtures/maps/complexe-valides';
 import { usineRoom } from '../src/content/maps/usine';
-import { n1Room } from '../src/content/maps/une-piece';
+import { n1Room } from './fixtures/maps/n1';
 import { posters } from '../src/content/poster-library';
 import { ROOM_SCHEMA_VERSION } from '../src/content/room';
 import { readRoom } from '../src/content/room-migrations';

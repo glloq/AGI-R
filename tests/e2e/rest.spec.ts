@@ -10,7 +10,7 @@ test('repos : la boucle se réveille par passe, pas à chaque rafraîchissement,
     const request = window.requestAnimationFrame.bind(window);
     window.requestAnimationFrame = callback => request(time => { state.__frames++; callback(time); });
   });
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
   // Edit mode: no mood animation of the robot, so nothing draws while nothing is touched.

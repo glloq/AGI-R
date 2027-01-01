@@ -6,7 +6,7 @@ import { resetAudioContext } from '../src/audio/context';
 import { AUDIO_PROFILES } from '../src/content/audio-profiles';
 import { componentKind, soundBankIssues, soundDependencies } from '../src/content/sound-bank';
 import { roomSchema } from '../src/content/room-migrations';
-import { acousticLabRoom } from '../src/content/maps/acoustic-lab';
+import { acousticLabRoom } from './fixtures/maps/acoustic-lab';
 import { fakeAudioContext, FakeBuffer } from './fake-audio';
 
 let audio: ReturnType<typeof fakeAudioContext>;

@@ -1,9 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { fixtureRoom, openTestRoom } from './helpers';
 import { hooks } from './ui';
 
 test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2, A8)', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=acoustic-lab&atelier=sons');
+  await openTestRoom(page, fixtureRoom('salles/acoustic-lab'), { atelier: 'sons' });
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
@@ -29,7 +30,7 @@ test('Sons : bibliothèque cherchée et favoris, diagnostic du niveau (audio v2,
 
 test('Sons : « Optimiser le niveau » réunit les doublons et retire l’inutile, avant/après, annulable', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');

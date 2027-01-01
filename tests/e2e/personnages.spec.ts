@@ -111,7 +111,7 @@ test('Personnages : le chien seul, ses mouvements d’origine et les vôtres, pu
 
 test('Personnages : deux ateliers demandés coup sur coup, le dernier s’ouvre seul ; le test rend l’écran au jeu', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
-  await page.goto('./?page=studio&scene=noir&edit=1');
+  await page.goto('./?page=studio&scene=vide&edit=1');
   await expect(page.locator(hooks.tester)).toBeVisible({ timeout: 40_000 });
   await page.evaluate(([first, last]) => {
     document.querySelector<HTMLElement>(first!)!.click();

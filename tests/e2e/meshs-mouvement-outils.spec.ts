@@ -9,7 +9,7 @@ test('Meshs : Mouvement depuis zéro — Tourne, axe, Accrochée à, pivot d’u
   test.setTimeout(120_000);
   await page.setViewportSize({ width: 1366, height: 768 });
   page.on('dialog', dialog => void dialog.accept());
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await page.locator(hooks.editer).click();
   await page.locator(hooks.atelier.meshs).click();
   await expect(page.locator('[data-mesh-dock]')).toBeVisible();

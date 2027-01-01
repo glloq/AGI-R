@@ -4,7 +4,7 @@ import { expect, test } from '@playwright/test';
 import { hooks } from './ui';
 
 test('déplacer le départ du robot garde la même vue et la caméra', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   const canvas = page.locator('canvas[data-robot-model]');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();

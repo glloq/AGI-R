@@ -6,7 +6,7 @@ import { hooks } from './ui';
 test('Sons › Robot : l’objet poussé a son bruit par sol, à écouter, remplacer ou couper', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   const left = page.locator('[data-panel="left"] .sound-left');
   const slot = page.locator('.sound-right [data-sound-slot]');

@@ -14,16 +14,14 @@ export interface LabScene {
 
 const scenes: readonly LabScene[] = [
   // The example maps (docs/63), built with the Lab's own tools: 2D plan with a light mode per
-  // room, routes, reactions, level settings and objectives. The README links them in this order,
-  // and the public link opens the first one. The engine's test rooms live in tests/fixtures/.
+  // room, routes, reactions, level settings and objectives. The README links them in this order.
+  // The engine's test rooms live in tests/fixtures/.
   { key: 'complexe', label: 'Complexe', roomId: 'carte-complexe', guide: 'Carte légère : départ dans la capsule ouverte devant, accueil sur deux étages relié par la cage à tapis du tank, deux portes à bouton vers une salle rouge (caisse et plaque) et une pièce sombre (code au sol sous la lampe), étage de ZIA avec sauts, pièges, tremplin, terminal et sortie.',
     load: () => import('./maps/complexe').then(module => module.complexeRoom()) },
   { key: 'usine', label: 'Usine', roomId: 'carte-usine', guide: 'Le hall de revalorisation des déchets de Zindustriel : cinq arrivées au plafond, une par forme et chacune sur son tapis, puis broyage, presse, peinture, four, refroidissement et marquage laser. Un bras empile les cubes sur une palette, un gros bras à fourches la pose sur un camion qui part par une porte réservée. Le pupitre met la ligne en marche ; la première palette sur le camion ouvre la sortie.',
     load: () => import('./maps/usine').then(module => module.usineRoom()) },
   { key: 'cubes', label: 'Atelier des cubes', roomId: 'atelier-cubes', guide: 'Deux lignes courtes à regarder et à copier. Au fond : les cubes sont percés, marqués au laser, les rouges poussés sur un tapis à part, les autres étiquetés puis mis en carton. Devant : une butée espace les pièces, deux torches les soudent, la balance les pèse et l’élévateur les monte sur un tapis haut.',
     load: () => import('./maps/cubes').then(module => module.cubesRoom()) },
-  { key: 'noir', label: 'Noir', roomId: 'carte-noir', guide: 'Un sous-sol sans aucune lampe : seules la lampe du robot (F), la lueur des commandes et un câble lumineux éclairent. L’interrupteur du quai allume le câble jaune, qui mène à la salle des pompes et l’ouvre. Éclairez le capteur avec la lampe : le local de sortie s’ouvre. Le code est écrit au mur de la salle des pompes, visible sous la lampe.',
-    load: () => import('./maps/noir').then(module => module.noirRoom()) },
   { key: 'niveau-1', label: 'Niveau 01 · Recrutement', roomId: 'niveau-1-recrutement', guide: 'Le premier niveau, celui du jeu publié : R-01 se réveille dans une capsule de stockage de Z Industries, ZIA le prend pour un candidat et lui fait passer trois tests (trier, monter, répondre à Rouge), puis une cérémonie trop grande. Recommencez : ZIA s’en souvient.',
     load: () => import('./maps/niveau-1').then(module => module.niveau1Room()) },
   { key: 'niveau-2', label: 'Niveau 02 · Qualification', roomId: 'niveau-2-qualification', guide: 'Première version jouable du deuxième niveau : trois tests d’aptitude. Acuité visuelle (trois mots à lire : au zoom, debout, replié), mémoire (appareil photo à une image, symboles, pièce remplacée ; SIMONE en option dans la réserve), sport (grand circuit au boost, arrêt, porte temporisée, passage compact), puis le bilan.',
@@ -39,12 +37,7 @@ const scenes: readonly LabScene[] = [
     load: () => import('./maps/personnages').then(module => module.personnagesRoom()) },
   { key: 'sons-r01', label: 'Sons de R-01', roomId: 'sons-r01', guide: 'Pour écouter R-01. Pièce « Roulement » : une rangée avec les treize sols, une avec tout ce qui se pose par terre (tapis, grilles, plaques), une avec les tapis roulants, l’ascenseur, la rampe et les marches. Pièce « Chocs », par le passage ou le conduit : un panneau par matière, des objets à heurter, une caisse à pousser sur sept sols, une vraie chute et un élan au boost.',
     load: () => import('./maps/sons-r01').then(module => module.sonsR01Room()) },
-  // The bench of the sound engine (audio v2), last of the example maps.
-  { key: 'acoustic-lab', label: 'Z Industries — Acoustic Lab', roomId: 'z-industries-acoustic-lab', guide: 'Banc du moteur sonore : 20 convoyeurs, 10 moteurs, 10 ventilateurs, 5 vérins, 5 portes, deux étages. Le bouton de la salle de contrôle fait jouer l’alarme, dont les quatre notes (écrites aussi en sous-titre) ouvrent la sortie.',
-    load: () => import('./maps/acoustic-lab').then(module => module.acousticLabRoom()) },
-  // The former level of the published game and the empty room /AGI-R/Lab opens.
-  { key: 'n1', label: 'Ancien N1 · pièce vide', roomId: 'niveau-n1', guide: 'L’ancien niveau du jeu publié, remplacé par le niveau 01 : une pièce vide, R-01 replié (tank compact) dans sa capsule de départ.',
-    load: () => import('./maps/une-piece').then(module => module.n1Room()) },
+  // What the Lab opens on, not a map to load (greg, 2027-01-01): « Charger » does not list it.
   { key: 'vide', label: 'Pièce vide', roomId: 'piece-vide', guide: 'Une seule pièce vide, prête à construire un niveau depuis zéro.',
     load: () => import('./maps/une-piece').then(module => module.videRoom()) },
 ];
@@ -63,7 +56,7 @@ export const labCatalog: readonly LabScene[] = scenes.map(scene => scene.station
 });
 
 /**
- * The scene of a key, its case ignored: /AGI-R/Lab/N1 opens « n1 » (public/404.html sends a
+ * The scene of a key, its case ignored: /AGI-R/Lab/Usine opens « usine » (public/404.html sends a
  * /AGI-R/Lab/<nom> address to `?scene=<nom>`).
  */
 export function findLabScene(key: string | null | undefined) {
@@ -87,11 +80,17 @@ export const labEntries: readonly { readonly key: string; readonly label: string
   scene.stations ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` })) : [{ key: scene.key, label: scene.label }]);
 
 /**
+ * What the Lab opens on without a scene, or with a name it does not have: an empty room, ready to build. It is
+ * no map to choose: « Charger » and the 2D plan's examples leave it out, « Nouveau niveau » makes another one.
+ */
+export const LAB_START = 'vide';
+
+/**
  * What « Charger » offers (ADR 0096): the example maps (docs/63). A scene outside the showcase
  * stays reachable by its link (`?scene=<clé>`).
  */
 export const LAB_SHOWCASE = {
-  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'noir', 'camisole', 'conduits', 'personnages', 'sons-r01', 'acoustic-lab', 'n1', 'vide'] },
+  levels: { label: 'Cartes d’exemple', keys: ['niveau-1', 'niveau-2', 'niveau-3', 'complexe', 'usine', 'cubes', 'camisole', 'conduits', 'personnages', 'sons-r01'] },
 } as const;
 
 export type ShowcaseGroup = keyof typeof LAB_SHOWCASE;
@@ -111,14 +110,14 @@ export function inShowcase(key: string) {
 }
 
 /**
- * Every entry (`labEntries`) sorted for an « Exemple » list: the showcase first (a room of
+ * Every entry (`labEntries`) but the opening room, sorted for an « Exemple » list: the showcase first (a room of
  * stations gives its stations), then the other scenes, kept for development.
  */
 export function groupedLabEntries() {
   const entriesOf = (scene: LabScene) => scene.stations
     ? scene.stations.map(station => ({ key: station.key, label: `${station.label} (${scene.label})` }))
     : [{ key: scene.key, label: scene.label }];
-  const others = labCatalog.filter(scene => !inShowcase(scene.key));
+  const others = labCatalog.filter(scene => scene.key !== LAB_START && !inShowcase(scene.key));
   return [
     ...labShowcase().map(group => ({ label: group.label, scenes: group.scenes.flatMap(entriesOf) })),
     ...others.length ? [{ label: 'Autres scènes (développement)', scenes: others.flatMap(entriesOf) }] : [],

@@ -9,7 +9,7 @@ async function openMeshs(page: Page, width = 1280, height = 720) {
   await page.setViewportSize({ width, height });
   // The lighter example map (the default one is the larger Complexe, which needs more than the 5 s
   // of a local assertion to show its view): Meshs does not depend on the room.
-  await page.goto('./?page=sandbox&scene=noir');
+  await page.goto('./?page=sandbox&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/, { timeout: 30_000 });
   await page.locator(hooks.editer).click();
   await page.locator(hooks.atelier.meshs).click();

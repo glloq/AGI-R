@@ -22,7 +22,7 @@ async function addMusic(page: Page) {
 test('Sons › Musique : un MIDI importé, les trois styles, une piste changée, l’écoute et le retrait', async ({ page }) => {
   test.setTimeout(process.env.CI ? 120_000 : 90_000);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await addMusic(page);
@@ -70,7 +70,7 @@ test('Sons › Musique : un MIDI importé, les trois styles, une piste changée,
 
 test('Sons › Ajouter : une musique de fond posée sur le plan joue la musique prête', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=cubes&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await addMusic(page);
@@ -107,7 +107,7 @@ test('Sons › Musique : une musique prête cherchée, écoutée, puis choisie e
   await page.setViewportSize({ width: 1366, height: 768 });
   const asked: string[] = [];
   page.on('request', request => { if (/\.mid(\?|$)/.test(request.url())) asked.push(request.url()); });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   await addMusic(page);
@@ -155,7 +155,7 @@ test('Sons › Bibliothèque › Musiques MIDI : tout le catalogue par ambiance,
   await page.setViewportSize({ width: 1366, height: 768 });
   const asked: string[] = [];
   page.on('request', request => { if (/\.mid(\?|$)/.test(request.url())) asked.push(request.url()); });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=vide&atelier=sons');
   const dock = page.locator(hooks.sons.dock);
   await expect(dock).toBeVisible({ timeout: 25_000 });
   const left = page.locator(hooks.sons.left);
@@ -210,7 +210,7 @@ test('Sons › Bibliothèque › Musiques MIDI : tout le catalogue par ambiance,
 
 test('Sons › Musique : une musique par couches, ses pistes entrent avec un avancement que l’on écoute étape par étape', async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto('./studio/?page=studio&scene=noir&atelier=sons');
+  await page.goto('./studio/?page=studio&scene=complexe&atelier=sons');
   await expect(page.locator(hooks.sons.dock)).toBeVisible({ timeout: 25_000 });
   await addMusic(page);
   const panel = page.locator('[data-panel="right"] [data-music-panel]');
@@ -220,7 +220,7 @@ test('Sons › Musique : une musique par couches, ses pistes entrent avec un ava
   await expect(panel.locator('.music-title')).toHaveText('Quart de nuit');
   await expect(panel.locator('[data-music-from]')).toHaveCount(0);
 
-  // « noir » has three objectives: one more track at each.
+  // Complexe has three objectives: one more track at each.
   await panel.locator('[data-music-follow]').selectOption('objectives');
   await expect(panel.locator('[data-music-from]')).toHaveCount(4);
   // The bass waits: small speakers hardly play it alone.

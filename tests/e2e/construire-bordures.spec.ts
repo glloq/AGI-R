@@ -139,7 +139,7 @@ test('balisage de signal : un bandeau s’allume avec l’interrupteur, éteint 
   };
   const canvas = page.locator('canvas[data-robot-model]');
   // The lighter example map first, as `openTestRoom` does (the default one is Complexe, the crash test map).
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await expect(canvas).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.charger).click();
   await page.locator('[data-room-file]').setInputFiles({ name: 'signal.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(room)) });

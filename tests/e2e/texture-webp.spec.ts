@@ -8,7 +8,7 @@ const FILES = ['affiche.png', 'brique.png', 'cafe.png', 'logo.png', 'texte.png',
 
 test('les images importées sont allégées sans changer un seul pixel', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
@@ -71,7 +71,7 @@ test('les images importées sont allégées sans changer un seul pixel', async (
 
 test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant ses proportions', async ({ page }) => {
   test.setTimeout(90_000);
-  await page.goto('./?page=studio&scene=noir');
+  await page.goto('./?page=studio&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   await page.locator(hooks.open.nouvelleScene).click();
   await page.locator('[data-new-template]').evaluate(details => { (details as HTMLDetailsElement).open = true; });
@@ -124,8 +124,8 @@ test('le fichier pour le jeu réduit une image trop grande à 1024 px en gardant
 
 test('les textures importées avant le WebP sont optimisées une fois, sans changer d’identifiant ni de pixel', async ({ page }) => {
   test.setTimeout(90_000);
-  // Noir, not the default Complexe: three Studio openings, each drawing Complexe, overran 90 s on a slow runner.
-  await page.goto('./?page=studio&scene=noir');
+  // The empty room, not Complexe: three Studio openings, each drawing Complexe, overran 90 s on a slow runner.
+  await page.goto('./?page=studio&scene=vide');
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-robot-position', /,/);
   // Two textures stored as before ADR 0099: PNG bytes, no « optimized » mark; and a JPEG.
   const seeded = ['brique.png', 'logo.png', 'chat.jpg'].map((name, index) => ({

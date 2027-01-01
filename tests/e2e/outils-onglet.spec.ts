@@ -8,7 +8,7 @@ import { hooks } from './ui';
 test.use({ storageState: { cookies: [], origins: [{ origin: 'http://127.0.0.1:4173', localStorage: [{ name: 'agi-r-adaptive-resolution', value: 'off' }, { name: 'agi-r-lab-robot-boot', value: 'off' }] }] } });
 
 test('onglet Outils : ouvert au premier lancement, puis le dernier choisi ; familles à gauche, outil en dessous', async ({ page }) => {
-  await page.goto('./?page=studio&scene=noir&edit=1&atelier=construire');
+  await page.goto('./?page=studio&scene=vide&edit=1&atelier=construire');
   const left = page.locator('[data-panel="left"]');
   const tabs = left.getByRole('tab');
   await expect(tabs.filter({ visible: true })).toHaveText(['Arborescence', 'Catalogue', 'Outils']);
