@@ -665,7 +665,9 @@ uniform vec4 agiSpills[ ${SPILLS} ];
 uniform vec4 agiSpillTints[ ${SPILLS} ];
 uniform vec4 agiSpillShapes[ ${SPILLS} ];
 #endif
-vec3 agiAmbientAt( vec3 at, float slack ) {
+// The room is the one of at (the centre of a cell); the light of an opening fades with the distance
+// of from (the vertex itself): taken at the centre too, each cell was one flat tone, in visible steps.
+vec3 agiAmbientAt( vec3 at, vec3 from, float slack ) {
   vec2 p = agiFlat( at ).xz;
   vec3 tint = vec3( 1.0 );
 #ifdef ${SPILLS}
@@ -680,9 +682,10 @@ vec3 agiAmbientAt( vec3 at, float slack ) {
 #endif
   }
 #ifdef ${SPILLS}
+  vec3 agiFrom = agiFlat( from );
   for ( int i = 0; i < ${SPILLS}; i ++ ) {
     // Distance to the opening's box (RENDU-3): its rectangle, not its centre.
-    vec3 agiAway = max( abs( vec3( p.x, at.y, p.y ) - vec3( agiSpills[ i ].x, agiSpillShapes[ i ].x, agiSpills[ i ].y ) ) - agiSpillShapes[ i ].yzw, 0.0 );
+    vec3 agiAway = max( abs( agiFrom - vec3( agiSpills[ i ].x, agiSpillShapes[ i ].x, agiSpills[ i ].y ) ) - agiSpillShapes[ i ].yzw, 0.0 );
     float agiFar = dot( agiAway, agiAway ) * agiSpillTints[ i ].w;
     float agiNear = max( 0.0, 1.0 - agiFar );
     float agiWide = max( 0.0, 1.0 - agiFar * ${(1 / SPILL.wide ** 2).toFixed(4)} );
@@ -713,7 +716,8 @@ vec4 agiWorld = vec4( transformed, 1.0 );
 #endif
 vAgiWorld = ( modelMatrix * agiWorld ).xyz;
 #if defined( ${DARK} ) && ! defined( ${EXACT} )
-vAgiAmbient = agiAmbientAt( vAgiWorld + mat3( modelMatrix ) * ${CELL_ATTRIBUTE} + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)}, ${DARK_SLACK} );
+vec3 agiFront = vAgiWorld + inverseTransformDirection( transformedNormal, viewMatrix ) * ${AHEAD.toFixed(2)};
+vAgiAmbient = agiAmbientAt( agiFront + mat3( modelMatrix ) * ${CELL_ATTRIBUTE}, agiFront, ${DARK_SLACK} );
 #endif
 #endif
 `;
@@ -817,7 +821,7 @@ const DUCT_AIR = `
 #ifdef ${DARK}
 	// The ambience of the room; its tint stops at the shell of a duct.
 	#ifdef ${EXACT}
-		vec3 agiRoomAmbient = agiAmbientAt( vAgiWorld, 0.0 );
+		vec3 agiRoomAmbient = agiAmbientAt( vAgiWorld, vAgiWorld, 0.0 );
 	#else
 		vec3 agiRoomAmbient = vAgiAmbient;
 	#endif
