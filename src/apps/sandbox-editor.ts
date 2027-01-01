@@ -535,9 +535,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     toolBar.querySelector<HTMLButtonElement>('[data-keep-all]')!.hidden = next !== 'scale';
     stage.querySelector('canvas')?.setAttribute('data-edit-tool', next);
     lines.setActive(next === 'line');
-    // A tool draws in the view: its clicks are not for the ways of the characters.
-    if (next === 'line') stage.dataset.ways = 'held';
-    else delete stage.dataset.ways;
     updateGizmo();
   }
   for (const button of toolBar.querySelectorAll<HTMLButtonElement>('[data-tool-mode]')) button.onclick = () => setTool(button.dataset.toolMode as typeof tool);
@@ -827,7 +824,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // A point being dragged (lot P-2b): its route is shown as it will be.
     const main = found && routeDrag && routeDrag.id === found.id ? withWay(found, routeDrag.route) : found;
     const alone = moved ? moved.length === 1 : group().length === 1;
-    showWays(alone ? main : undefined, moved);
+    showWays(alone ? main : undefined);
     const top = !boxTool.active && !savedTool && editing() && draft && main && alone && !stage.closest('[data-characters]') ? mainTop(main) : undefined;
     if (!top) {
       session.edit.jumps([]);
@@ -845,10 +842,10 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   }
 
   /**
-   * The ways in the view (TRAJETS-3, greg 2027-01-01): that of the object chosen alone, whatever « Traits »
-   * says, its points to drag; those of the other characters, thin. A character without a way is offered one.
+   * The way in the view (TRAJETS-3, greg 2027-01-01): that of the object chosen alone, and no other, whatever
+   * « Traits » says, its points to drag. A character without a way is offered one.
    */
-  function showWays(main: Entity | undefined, moved?: readonly Entity[]) {
+  function showWays(main: Entity | undefined) {
     const edit = host.session().edit;
     edit.overlay(ways.place);
     const room = !savedTool && !stage.closest('[data-characters]') && editing() ? draft : undefined;
@@ -859,11 +856,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     // Not while it waits at its place in this mood, nor in « Animer », where its way has its own sheet.
     const first = own && base && !way && !tracing && !locked.has(own.id) && mayTravel(own) && !stage.closest('[data-animate]') ? offeredPoint(own) : undefined;
     const offered = first && drawWay(own!, { points: [first] }, base!, room!.entities);
-    const others = room && viewAids().lines ? room.entities.filter(item => item.id !== own?.id && walks(item) && !off(item.id) && commonWay(item)).map(item => {
-      const now = moved?.find(other => other.id === item.id) ?? item;
-      return { ...drawWay(now, commonWay(now)!, footOf(now), room.entities), fixed: tracing || locked.has(item.id) };
-    }) : [];
-    ways.show({ own: drawn ?? (offered && { ...offered, dashed: true }), others, tracing });
+    ways.show({ own: drawn ?? (offered && { ...offered, dashed: true }), tracing });
     // Its points in 3D (greg answer 210): a dot on each; none while the way is being traced, the clicks are for the next points.
     wayPoints.show(own && base && !tracing && (drawn || first) ? {
       id: own.id, base, points: way?.points ?? [], flat: Boolean(own.slime), ...(way?.closed ? { closed: true } : {}), ...(first ? { first } : {}),
@@ -926,11 +919,6 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const ways = mountWayOverlay(stage, {
     spot: point => host.session().edit.spot(point),
     focus: () => stage.querySelector('canvas')?.focus({ preventScroll: true }),
-    take: (id, index) => {
-      if (!draft?.entities.some(item => item.id === id)) return;
-      select(id);
-      wayPoints.take(index);
-    },
   });
   const wayPoints = mountWayPoints({
     ray: (x, y) => host.session().edit.ray(x, y),

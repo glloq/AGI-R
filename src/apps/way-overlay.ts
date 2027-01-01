@@ -3,16 +3,13 @@ import type { Vec3 } from '../content/points-3d';
 import type { WayDrawn } from '../content/ways';
 
 /**
- * The ways of the level over the 3D view of « Construire » (TRAJETS-3, docs/191; greg, 2027-01-01: « un
- * trait avec des points qu'on peut déplacer »). The chosen object's: a thick line, an arrow on each part,
- * its numbered points and their « + ». Those of the other characters: thin, with small points; taking one
- * chooses its character and drags it at once. Drawn over the picture at each of its frames: nothing in the 3D scene.
+ * The way of the chosen object over the 3D view (TRAJETS-3, docs/191; greg, 2027-01-01: « un trait avec des
+ * points qu'on peut déplacer », shown only once it is chosen): a thick line, an arrow on each part, its
+ * numbered points and their « + ». Drawn over the picture at each of its frames: nothing in the 3D scene.
  */
 export interface WayOverlayHost {
   /** Page coordinates of a point of the room, none behind the camera. */
   spot(point: Vec3): readonly [number, number] | undefined;
-  /** A point of another character's way is pressed. */
-  take(id: string, index: number, event: PointerEvent): void;
   focus(): void;
 }
 export interface WayDots {
@@ -24,7 +21,6 @@ export interface WayDots {
 export interface WayScene {
   /** The way of what is chosen; `dashed`: only offered. */
   readonly own?: (WayDrawn & { readonly dashed?: boolean }) | undefined;
-  readonly others: readonly (WayDrawn & { readonly fixed?: boolean })[];
   /** Being traced by clicks: its points are only shown. */
   readonly tracing?: boolean;
 }
@@ -64,7 +60,7 @@ export function mountWayOverlay(stage: HTMLElement, host: WayOverlayHost) {
   stage.append(layer);
   /** What follows the camera: placed again at each frame of the view. */
   let followed: ((corner: Spot) => void)[] = [], dots: ((corner: Spot) => void)[] = [];
-  let dotNodes: HTMLElement[] = [], drawn: WayScene = { others: [] }, shownDots = false;
+  let dotNodes: HTMLElement[] = [], drawn: WayScene = {}, shownDots = false;
 
   function pinned(element: HTMLElement, at: Vec3) {
     return ([left, top]: Spot) => {
@@ -73,8 +69,8 @@ export function mountWayOverlay(stage: HTMLElement, host: WayOverlayHost) {
       if (spot) element.style.transform = `translate(${(spot[0] - left).toFixed(1)}px, ${(spot[1] - top).toFixed(1)}px) translate(-50%, -50%)`;
     };
   }
-  function line(way: WayDrawn, kind: 'own' | 'other', dashed = false) {
-    const group = svg('g', `way-line way-${kind}${dashed ? ' way-offered' : ''}`);
+  function line(way: WayDrawn, dashed = false) {
+    const group = svg('g', `way-line way-own${dashed ? ' way-offered' : ''}`);
     group.dataset.wayLine = way.id;
     group.dataset.wayParts = String(way.parts.length);
     const under = svg('path', 'way-under'), over = svg('path', 'way-over'), arrows = svg('path', 'way-arrows');
@@ -98,7 +94,7 @@ export function mountWayOverlay(stage: HTMLElement, host: WayOverlayHost) {
         const a = host.spot(from), b = host.spot(to);
         const length = a && b ? Math.hypot(b[0] - a[0], b[1] - a[1]) : 0;
         if (!a || !b || length < 0.2) continue;
-        const [x, y] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length], size = kind === 'own' ? 8 : 6, tip = [b[0] - left + x * size / 2, b[1] - top + y * size / 2] as const;
+        const [x, y] = [(b[0] - a[0]) / length, (b[1] - a[1]) / length], size = 8, tip = [b[0] - left + x * size / 2, b[1] - top + y * size / 2] as const;
         const wing = (side: number) => `${(tip[0] - (x * size - side * y * size * 0.7)).toFixed(1)} ${(tip[1] - (y * size + side * x * size * 0.7)).toFixed(1)}`;
         arrow += `M${wing(1)}L${tip[0].toFixed(1)} ${tip[1].toFixed(1)}L${wing(-1)}`;
       }
@@ -121,7 +117,7 @@ export function mountWayOverlay(stage: HTMLElement, host: WayOverlayHost) {
     for (const follow of [...followed, ...dots]) follow([left, top]);
   }
   function update() {
-    layer.hidden = !drawn.own && !drawn.others.length && !shownDots;
+    layer.hidden = !drawn.own && !shownDots;
     place();
   }
 
@@ -132,24 +128,8 @@ export function mountWayOverlay(stage: HTMLElement, host: WayOverlayHost) {
       followed = [];
       picture.replaceChildren();
       for (const node of layer.querySelectorAll('.way-mark')) node.remove();
-      for (const way of scene.others) {
-        line(way, 'other');
-        way.stops.slice(1).forEach((stop, index) => {
-          const node = mark(`way-mark way-stop${way.fixed ? ' way-fixed' : ''}`, stop);
-          node.dataset.wayStop = `${way.id}:${index}`;
-          if (way.fixed) return;
-          node.title = `Trajet de « ${way.label} », point ${index + 1} : tirer pour le déplacer`;
-          node.onpointerdown = event => {
-            if (event.button !== 0) return;
-            event.preventDefault();
-            event.stopPropagation();
-            host.take(way.id, index, event);
-            host.focus();
-          };
-        });
-      }
       if (scene.own) {
-        line(scene.own, 'own', scene.own.dashed);
+        line(scene.own, scene.own.dashed);
         if (!scene.own.dashed) mark('way-mark way-start', scene.own.stops[0]!);
         if (scene.tracing) scene.own.stops.slice(1).forEach((stop, index) => mark('way-mark route-handle way-fixed', stop, String(index + 1)));
       }

@@ -150,8 +150,8 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
       : 'Infos de la sélection cachées dans la vue (l’inspecteur les garde). Cliquer pour les montrer';
     linesButton.setAttribute('aria-pressed', String(aids.lines));
     linesButton.title = aids.lines
-      ? 'Traits montrés : liens et logique entre objets, aide au saut, trajets des personnages et des animations. Cliquer pour les cacher (le trajet de l’objet choisi reste montré)'
-      : 'Traits cachés (liens, logique, saut, trajets, animations). Cliquer pour les montrer';
+      ? 'Traits montrés : liens et logique entre objets, aide au saut, trajets des animations. Cliquer pour les cacher'
+      : 'Traits cachés (liens, logique, saut, animations). Cliquer pour les montrer';
     glowsButton.setAttribute('aria-pressed', String(aids.glows));
     glowsButton.title = aids.glows
       ? 'Halos des lampes et des voyants allumés montrés dans l’éditeur (jamais dans le jeu) ; un clic sur un halo choisit sa lampe. Cliquer pour les cacher'
@@ -220,7 +220,6 @@ export function mountViewAids(stage: HTMLElement, editor: Editor, session: () =>
     const on = !viewAids().lines;
     setViewAids({ lines: on });
     session().edit.linesOn(on);
-    editor.refreshAids();
     editor.report(on ? 'Traits des liens, de la logique et des animations montrés.' : 'Traits des liens, de la logique et des animations cachés.');
     draw();
   };

@@ -133,6 +133,11 @@ export function mountWayPoints(host: WayPointsHost) {
     if (!keep && done.added) chosen = undefined;
     host.preview(done.id, undefined);
     if (keep && (done.added || JSON.stringify(done.points) !== JSON.stringify(done.start))) host.commit(done.id, done.points, done.added ? { added: done.index } : {});
+    // A point added past the last one was not there yet while the old way showed: it stays the chosen one.
+    if (keep && chosen !== done.index && shown?.id === done.id && shown.points[done.index]) {
+      chosen = done.index;
+      draw();
+    }
   }
   const release = () => end(true);
   const cancel = () => end(false);
@@ -161,8 +166,6 @@ export function mountWayPoints(host: WayPointsHost) {
       if (chosen !== undefined && !next.points[chosen]) chosen = undefined;
       draw();
     },
-    /** A point pressed on a way that was not the chosen one: it is, and its point is dragged at once. */
-    take(index: number) { if (!drag && shown?.points[index]) begin(index, false); },
     /** A press on the view: true when it takes an arrow of the chosen point. */
     pointerDown(event: PointerEvent): boolean {
       if (drag || !arrows.press(place(), event.clientX, event.clientY)) return false;

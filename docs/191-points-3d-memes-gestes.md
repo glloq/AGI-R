@@ -35,9 +35,9 @@ Demande de greg (2026-12-25) : finir les outils de Construire réglés par des p
 
 Demande de greg (2027-01-01) : voir les points de passage des personnages dans la vue 3D, un trait avec des points à déplacer.
 
-- Dans Construire, le trajet de chaque robot mobile et de chaque slime se voit sans rien choisir : un trait fin, une flèche par partie, un petit point à chaque arrêt. « Traits » de la barre les cache.
-- Tirer un de ces points choisit son personnage et déplace le point, d'un seul geste. Un personnage verrouillé montre son trajet sans le laisser tirer.
-- Le trajet de l'objet choisi est un trait épais avec ses points numérotés, même quand « Traits » et « Infos » sont éteints. Il passe aux pieds d'un personnage, sur le dessus d'une plateforme.
+- Dans Construire, choisir un robot mobile, un slime ou une plateforme montre son trajet, et lui seul (greg, 2027-01-01) : un trait épais, une flèche par partie, ses points numérotés. Il reste montré quand « Traits » et « Infos » sont éteints.
+- Les points sont par-dessus l'image : un clic sur l'un d'eux le choisit et garde le personnage choisi, même devant un autre objet.
+- Le trait passe aux pieds d'un personnage, sur le dessus d'une plateforme.
 - Un « + » après le dernier point continue le trajet ; sur un circuit, il est sur le chemin du retour.
 - Un robot mobile ou un slime sans trajet montre un « + » devant lui : le tirer lui donne son premier point, en aller-retour. Un robot qui suit R-01 ou porte une caisse, CLERK et Z-PET n'en ont pas.
 - « Personnages » ne montre aucun trajet : le personnage y est seul (docs/238).
