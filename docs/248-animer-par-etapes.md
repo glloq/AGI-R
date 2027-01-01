@@ -48,3 +48,9 @@ La liste des objets, la vue (elle reste en haut pendant qu'on défile), les éta
 ## Dans l'aide du Lab
 
 Le chapitre « Animer » de l'aide ([docs/247](247-aide-du-lab.md)) suit les étapes et trouve sa zone dans les deux présentations. Il n'ouvre jamais la timeline lui-même : ce choix appartient à l'auteur et il est mémorisé. `tests/e2e/aide-du-lab.spec.ts` joue le chapitre à la première ouverture et avec la timeline ouverte.
+
+## Une image par étape, sans mur devant
+
+Une image part de trois quarts, devant l'objet (`pictureShot`, `step-pictures.ts`). Ce qui se trouve entre la caméra et la boîte de l'objet est coupé. Si quelque chose le cache encore, l'image est prise d'un autre côté. La boîte d'une animation comprend aussi une rotation autour d'un pivot décalé (barrière levée, dalle qui penche), dans la vue comme dans les images (`clipBounds`).
+
+Dans Complexe, le bras orange était posé dans le muret de briques : il est maintenant à côté, avec sa pédale.

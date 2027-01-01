@@ -38,6 +38,7 @@ import { TICK_SECONDS } from '../../core/clock';
 import { trackValueAt } from '../../runtime/animation/compile';
 import { mountCameraTool } from './camera-tool';
 import { keyCamera, shotAt, viewAt } from '../../content/animation/camera-edit';
+import { unseenVolume } from '../../content/unseen-volumes';
 import { frontYaw } from '../../runtime/facing';
 import { EDITOR_LIMITS } from '../../runtime/orbit-camera';
 import type { CameraPose } from '../../runtime/animation/engine';
@@ -1284,6 +1285,7 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
     session: () => lab.session(),
     ready: () => on && preview !== undefined && !preview.running && !live && !demoing && !waiting(),
     back: () => { if (clip()) preview?.seek(clipId!, time, prefs.mode); },
+    around: ({ id }) => (room() ?? lab.session().world.room).entities.filter(entity => entity.id !== id && !unseenVolume(entity)),
   });
   /** The view of R-01 follows its height, when what is shown puts it in another shape. */
   function reframed(show: () => void) {
@@ -1550,12 +1552,12 @@ export function mountAnimationEditor(lab: AnimationEditorHost) {
   });
   const inspector = mountInspector(inspectorRoot, bench);
   const library = mountLibrary(libraryRoot, bench);
-  /** The object with the way it goes, and with room for an arm that unfolds past its own size. */
+  /** The object with the way it goes, and with room for an arm that unfolds past its own size (its foot stays in the picture). */
   const framed = (entity: Entity, shown: AnimationClip): Model => {
     const model = modelOf(entity), bounds = clipBounds(shown, entityOf), reach = jointsOf(entity.id) ? 1.6 : 1;
     if (!bounds) return model;
     const size = bounds.max.map((value, axis) => (value - bounds.min[axis]!) * (axis === 1 ? reach : 1)) as [number, number, number];
-    return { ...model, key: `${model.key}|${size.join()}`, size, at: [(bounds.min[0] + bounds.max[0]) / 2, bounds.min[1] + size[1] / 2, (bounds.min[2] + bounds.max[2]) / 2] };
+    return { ...model, key: `${model.key}|${size.join()}`, size, at: [(bounds.min[0] + bounds.max[0]) / 2, bounds.min[1] + size[1] * (reach > 1 ? 0.43 : 0.5), (bounds.min[2] + bounds.max[2]) / 2] };
   };
   const stepsPane: StepsPanel = mountStepsPane(q('[data-anim-pane="steps"]'), bench, {
     picture: (entity, shown, at) => pictures(framed(entity, shown), [shown.id, shown.tracks, at], () => preview?.seek(shown.id, at, prefs.mode)),

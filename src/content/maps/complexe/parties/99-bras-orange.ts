@@ -24,7 +24,7 @@ const place = (kit: string, id: string, label: string, x: number, z: number): En
 
 export default {
   entities: ({ add }) => {
-    add(place('kit:robot-arm', ORANGE_ARM.arm, 'Bras orange (animé dans Animer)', 6.8, 4.6), place('kit:foot-pedal', ORANGE_ARM.pedal, 'Pédale du bras orange', 6.6, 5.6));
+    add(place('kit:robot-arm', ORANGE_ARM.arm, 'Bras orange (animé dans Animer)', 8.25, 4.6), place('kit:foot-pedal', ORANGE_ARM.pedal, 'Pédale du bras orange', 8, 5.55));
   },
   reactions: [{ id: 'bras-orange-lance', label: 'Pédale : le bras orange cherche une pièce', group: 'Commandes d’essai', when: [{ on: 'turns-on', entity: ORANGE_ARM.pedal }], do: [{ do: 'play', clip: ORANGE_ARM.clip }] }],
   animations: {

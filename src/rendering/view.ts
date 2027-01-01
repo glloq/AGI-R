@@ -249,7 +249,8 @@ const packable = (entity: Entity) => !entity.surface && !compactModel(entity) &&
 const EYE_EASE_MS = 900;
 
 /** Where the small picture of a camera is drawn over the view (CSS pixels). */
-export interface InsetBox { readonly left: number; readonly top: number; readonly width: number; readonly height: number }
+/** `near`: what stands closer to the camera (m) is cut away. */
+export interface InsetBox { readonly left: number; readonly top: number; readonly width: number; readonly height: number; readonly near?: number }
 
 type VisualMaker = (entity: Entity) => { object: T.Object3D; rig?: ModelRig; model?: KitModel } | undefined;
 const modelVisual = (models: ImportedModels, entity: Entity) => entity.mechanism?.type === 'decal' ? undefined : models.instantiate(entity);
@@ -3226,7 +3227,7 @@ export class View {
   private drawInset({ pose, box }: NonNullable<View['inset']>) {
     const camera = this.insetCamera;
     camera.layers.mask = this.camera.layers.mask;
-    camera.near = this.camera.near;
+    camera.near = box.near ?? this.camera.near;
     camera.far = this.camera.far;
     camera.fov = pose.fov;
     camera.aspect = box.width / box.height;
