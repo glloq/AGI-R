@@ -91,6 +91,22 @@ export function tallRoomOf(plan: Pick<FloorPlan, 'rooms'>, id: string): PlanRoom
   return base === undefined ? undefined : plan.rooms.find(room => room.id === base);
 }
 
+/**
+ * The rooms of a stair core or of a lift's shaft (ASC-4, greg 2027-01-01: « ça bloque […] la cage
+ * n'est pas liée avec l'étage au-dessus ») go up to the ceiling of their storey, whatever the height
+ * they were laid with: under a storey taller than the plan's height, a shaft closed at that height
+ * stopped the cabin on its ceiling and left a hole up to the next floor. The last one keeps its own.
+ */
+export function withCoreHeights(plan: FloorPlan): FloorPlan {
+  const goesUp = (room: PlanRoom) => room.core !== undefined && plan.rooms.some(other => other.core === room.core && storeyOf(other) === storeyOf(room) + 1);
+  if (!plan.rooms.some(goesUp)) return plan;
+  return { ...plan, rooms: plan.rooms.map(room => {
+    if (!goesUp(room)) return room;
+    const height = round(storeyHeight(plan, storeyOf(room)) - (room.elevation ?? 0));
+    return Math.abs((room.height ?? plan.height) - height) < 1e-6 ? room : { ...room, height };
+  }) };
+}
+
 /** The plan as built (PIECES-19): each room taller than its storey cut at it, open rooms above for the rest. */
 export function withTallRooms(plan: FloorPlan): FloorPlan {
   if (storeyCount(plan) < 2 || !plan.storeys?.some(item => item.height !== undefined)) return plan;

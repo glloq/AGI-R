@@ -1,5 +1,5 @@
 import { DOOR_LOOK_SPECS, roomRects } from './floor-plan-data';
-import { roomFloorY } from './room-rects';
+import { roomCeilingY, roomFloorY } from './room-rects';
 import { numberedName } from './numbered-name';
 import { cutSlabs, storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import type { Entity, FloorPlan } from './room';
@@ -80,7 +80,9 @@ export function withStoreyLifts(plan: FloorPlan, entities: Entity[]): Entity[] {
     // Lot ASC-2 (greg: « il reste encore le sol et ça se voit quand on passe à travers »): a cabin's
     // shaft is open from wall to wall on its way, not only over the platform.
     const shaft = boxed && shaftOf(plan, lift, from);
-    all = cutSlabs(all, shaft ? roomRects(shaft)[0]! : rect, round(top + 0.02), round(storeyElevation(plan, from + 1) - 1.2));
+    // From the ceiling of the room it leaves: lower than its storey, it stopped the platform (ASC-4).
+    const low = Math.min(storeyElevation(plan, from + 1) - 1.2, storeyElevation(plan, from) + roomCeilingY(plan, below) - 0.02);
+    all = cutSlabs(all, shaft ? roomRects(shaft)[0]! : rect, round(top + 0.02), round(low));
     const box = boxed ? cabin(plan, lift, rect, bottom, floors, boxed.flat()) : undefined;
     all.push({
       id: `plan-lift-${lift.id}`, label: numberedName('Ascenseur', lift.id), structure: 'floor', solid: true, ...(boxed ? CARPET : LOOK),
