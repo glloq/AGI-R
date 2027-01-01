@@ -12,6 +12,8 @@ export interface GuideStep {
   readonly text: string;
   /** A tab to press first, so that the part explained is on screen. */
   readonly open?: string;
+  /** A tool of « Outils » to open first (its key), closed again when the visit leaves it. */
+  readonly tool?: string;
   /** The parts to light; none: the card alone, in the middle. */
   readonly show: readonly string[];
 }
@@ -46,6 +48,10 @@ export const LAB_GUIDE: readonly GuideChapter[] = [
     id: 'construire', atelier: 'construire', title: 'Construire', role: 'Le lieu et tout ce qui s’y trouve.',
     steps: [
       { id: 'outils', title: 'Outils : ce qui se trace ou se pose déjà réglé', text: 'Quatre familles : architecture, médias, interactions, déco. Une fois un outil ouvert, l’inspecteur dit comment poser, choisir et régler. Pour commencer un niveau : Archi., puis Pièces.', open: '[data-left-tab="tools"]', show: ['[data-left-tools]'] },
+      { id: 'pieces', title: 'Tracer les pièces', text: 'Choisissez « Pièce », puis glissez sur le sol. En partant d’une pièce vers l’extérieur, vous l’agrandissez. Les murs sont pleins, les passages s’ouvrent ensuite. Avec « Choisir et modifier », un clic sur une pièce montre à droite son nom, sa taille et son style.', tool: 'rooms', show: ['[data-room-mode="pick"]', '[data-room-group="draw"]'] },
+      { id: 'murs', title: 'Ouvrir et déplacer un mur', text: 'Toujours dans « Pièces », cliquez un mur : sa fiche le laisse plein, ou y ouvre un passage ou une porte. Le « + » sur le mur l’ouvre là où vous avez cliqué. Glissez le mur pour l’avancer : seul ce pan bouge, et toute la ligne avec Maj.', tool: 'rooms', show: ['.studio-center'] },
+      { id: 'etages', title: 'Étages et hauteurs', text: '« + Étage » en ajoute un, que vous voyez tout de suite. La hauteur d’une pièce se règle dans sa fiche, à « Étages, hauteur, taille ». Celle de tout l’étage est au bas de l’outil.', tool: 'rooms', show: ['[data-room-storeys]'] },
+      { id: 'escaliers', title: 'Relier les étages', text: 'Choisissez une cage ou un ascenseur, puis approchez la souris d’un mur : il se colle dehors, son entrée vers la pièce. Un clic le pose, et l’étage du dessus s’ajoute s’il manque. Une cage choisie garde « Monte jusqu’à ». Sous un escalier simple, « Dessous » peut faire un placard.', tool: 'stairs', show: ['[data-room-group="climb"]'] },
       { id: 'catalogue', title: 'Catalogue : les objets à poser', text: 'Cliquez un objet : il suit la souris dans la vue. La molette le tourne, un clic le pose, autant de fois que voulu, et Échap arrête. On peut aussi le glisser dans la vue.', open: '[data-left-tab="catalog"]', show: ['[data-panel="left"]'] },
       { id: 'arborescence', title: 'Arborescence : tout ce qui est posé', text: 'Pièce par pièce, avec R-01, la lumière et les réglages du niveau. Les lampes sont dans la partie « Lumière » de leur pièce. Pratique pour choisir un objet caché.', open: '[data-left-tab="tree"]', show: ['[data-panel="left"]'] },
       { id: 'vue', title: 'La vue 3D', text: 'Un clic choisit un objet. Clic molette tenu : tourner. Clic droit : glisser la vue. Molette : zoomer. Le cube remet la vue droite.', show: ['.studio-center'] },
@@ -59,6 +65,8 @@ export const LAB_GUIDE: readonly GuideChapter[] = [
       ['G, R, S', 'déplacer, tourner, agrandir au clavier (« G X 10 »)'],
       ['Molette, un objet à poser en main', 'le tourner ; Maj : quart de tour ; Ctrl : zoomer'],
       ['Maj + R', 'quart de tour'],
+      ['Double-clic, Ctrl + D', 'outil Pièces : cadrer la pièce, la dupliquer'],
+      ['Maj, un mur glissé', 'outil Pièces : toute la ligne avance'],
       ['Flèches, Page↑ ↓', 'pousser l’objet d’un pas de grille'],
       ['Ctrl + C, Ctrl + V, Suppr', 'copier, coller, supprimer'],
       ['Ctrl + Z, Ctrl + Y', 'annuler, rétablir'],

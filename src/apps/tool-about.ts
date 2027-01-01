@@ -34,9 +34,9 @@ const USES: Readonly<Record<string, Use>> = {
     'taille, encadrement, ouverture et modèle prennent la place de ce texte. Glissez la porte le long du mur.',
   ],
   stairs: [
-    'entre deux étages, choisissez une cage, un ascenseur ou un escalier, puis cliquez dans la vue (l’étage du dessus s’ajoute s’il manque) ; dans une pièce, cliquez un modèle, puis sa place.',
+    'entre deux étages, choisissez une cage ou un ascenseur, puis cliquez près d’un mur : il se colle dehors, son entrée vers la pièce (l’étage du dessus s’ajoute s’il manque). Un escalier simple ou un modèle se pose d’un clic dans la pièce.',
     'un clic sur l’escalier ou l’ascenseur dans la vue.',
-    'type, sens et étages desservis prennent la place de ce texte.',
+    'type, sens et étages desservis prennent la place de ce texte. L’entrée d’une cage se glisse comme une porte, l’escalier la suit ; « Dessous » ferme un escalier droit en placard.',
   ],
   notes: [
     'cliquez un objet, un mur ou le sol dans la vue, puis écrivez.',
