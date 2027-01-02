@@ -268,6 +268,8 @@ const EYE_EASE_MS = 900;
 /** What E would act on or take from where R-01 stands; nothing it only reads, nor only pushes (greg: nothing says so). */
 const usefulNow = (world: World) => world.interactables().find(entity => entity.mechanism && ports[entity.mechanism.type].interactive && !pushOnly(entity))?.id ?? world.gripTarget?.id;
 
+/** The boost widens the view this much (degrees) at this speed of the tracks (m/s) and over. */
+const RUSH = { most: 7, at: 2 } as const;
 /** A puddle of the kit, drawn as a wet film (puddles.ts). */
 const wetFloor = (entity: Entity) => entity.model === 'puddle' && !entity.mechanism && !entity.surface;
 
@@ -477,6 +479,9 @@ export class View {
   private readonly outlines = new Outlines();
   /** Comes with the dust (`loadDust`): none in Éco. */
   private glint?: Glint;
+  /** How much the view is widened by the speed (degrees, GRAPHISME-25). */
+  private rush = 0;
+  private rushAt = 0;
   /** The hulls that outline the merged static decor, one per assembly. */
   private decorHulls: T.Mesh[] = [];
 
@@ -1978,7 +1983,14 @@ export class View {
       const entity = world.room.entities.find(item => item.id === id);
       return entity && !entity.mechanism && !entity.tilt && !entity.angle && staysPut(entity) && !this.animated.has(id) ? entity : undefined;
     });
-    const fov = shot ? shot.fov : zoom;
+    // The boost widens the view a little, and gives it back.
+    const rush = world.motion.boost && !this.still && !this.steadyIndicators && !shot ? RUSH.most * Math.min(1, Math.abs(world.motion.wheel) / RUSH.at) : 0;
+    const before = this.rush;
+    this.rush += (rush - this.rush) * (1 - Math.exp(-Math.min(0.1, Math.max(0, world.seconds - this.rushAt)) * (rush > this.rush ? 5 : 3.5)));
+    if (Math.abs(rush - this.rush) < 0.02) this.rush = rush;
+    this.rushAt = world.seconds;
+    if (this.rush !== before) this.changes++;
+    const fov = shot ? shot.fov : zoom + this.rush;
     // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
     // view opens through the wall. Measured to the corners of a 21:9 picture.
     const near = (hideRobot && !shot && ROBOT_MODES[world.body.mode].folded ? FOLDED_NEAR : 0.1) * Math.min(1, size);
