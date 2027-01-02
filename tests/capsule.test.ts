@@ -231,6 +231,17 @@ test('caisse de capsule en décor : 30 triangles, comme la variante de la maquet
   expect(crate.body.triangles + crate.light.triangles).toBe(30);
 });
 
+test('caisse de capsule ouverte : vide, sans face avant, le panneau relevé (greg, 2027-01-02)', async () => {
+  await loadKitAssets(['capsule-crate-open']);
+  const [w, h, d] = [0.57, 0.56, 0.96];
+  const { body } = buildKitAsset('capsule-crate-open', { size: [w, h, d], color: '#d8d2bf' });
+  expect(body.triangles).toBeLessThan(150);
+  // Nothing drawn in the middle of the box, from its back wall to beyond the front.
+  const inside = ([x, y, z]: readonly number[]) => Math.abs(x!) < 0.4 * w && y! > -0.28 * h && y! < 0.25 * h && z! > -0.42 * d;
+  const corners = Array.from({ length: body.positions.length / 3 }, (_, k) => body.positions.slice(k * 3, k * 3 + 3));
+  expect(corners.filter(inside)).toEqual([]);
+});
+
 /** The test room with its start capsule opening only at the front (ADR 0150). */
 const facadeStart = (robotModes?: { allowed: ('compact' | 'tall' | 'humanoid')[]; start: 'compact' | 'tall' | 'humanoid' }) => {
   const room = capsuleLabRoom();

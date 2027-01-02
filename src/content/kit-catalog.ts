@@ -666,6 +666,10 @@ const kitAssetLabels = {
   'eye-board': { label: 'Tableau de planche de vue', size: [1.1, 1.5, 0.03], category: 'décor' },
   'race-clock': { label: 'Grand chronomètre', size: [1.6, 0.7, 0.12], category: 'mécanisme' },
   'capsule-crate': { label: 'Caisse de capsule (décor)', size: [0.57, 0.48, 0.6], category: 'décor' },
+  'capsule-crate-open': { label: 'Caisse de capsule ouverte et vide (décor)', size: [0.57, 0.56, 0.96], category: 'décor' },
+  'stocked-rack': { label: 'Rayonnage plein', size: [1.9, 2.4, 0.62], category: 'décor' },
+  'carton-heap': { label: 'Amas de cartons divers', size: [2.2, 1.7, 1.8], category: 'décor' },
+  'junk-heap': { label: 'Bazar entassé', size: [2.2, 1.6, 1.3], category: 'décor' },
 } as const satisfies Record<KitAssetId, KitAssetLabel>;
 
 export const kitAssets: Readonly<Record<KitAssetId, KitAssetInfo>> = Object.fromEntries(

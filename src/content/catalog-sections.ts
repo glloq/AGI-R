@@ -68,7 +68,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
   {
     // What R-01 meets on its way: where it starts and ends, what carries it, what goes after it.
     id: 'course', label: 'Parcours, robots', sections: [
-      { id: 'depart', label: 'Départ, reprise et sortie', items: ['capsule', 'capsule-station', 'kit:capsule-crate', 'checkpoint', 'exit'] },
+      { id: 'depart', label: 'Départ, reprise et sortie', items: ['capsule', 'capsule-station', 'kit:capsule-crate', 'kit:capsule-crate-open', 'kit:stocked-rack', 'kit:carton-heap', 'kit:junk-heap', 'checkpoint', 'exit'] },
       { id: 'plateformes', label: 'Plateformes et trous', items: ['lift', 'jump-step', kits('platform-block', 'platform-plate'), 'pit'] },
       { id: 'tapis', label: 'Tapis roulants', items: ['floor-belt', 'conveyor'] },
       { id: 'robots', label: 'Robots mobiles', items: kit('quadruped', 'drone', 'robot-vacuum', 'agv', 'pallet-agv', 'pallet-truck') },

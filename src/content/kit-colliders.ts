@@ -33,6 +33,11 @@ export const underColliders: Readonly<Record<string, readonly (readonly number[]
 
 /** Objects R-01 climbs on or rolls into (docs/206): the steps of a podium, the bay of a Simon. Same fractions. */
 const shapedColliders: Readonly<Record<string, readonly (readonly number[])[]>> = {
+  // The open capsule: its crate, and its panel turned up, under which R-01 folded passes.
+  'capsule-crate-open': [[0, 0, 0, 1, 0.857, 0.625], [0.03, 0.8, 0.625, 0.97, 1, 1]],
+  // Low in front, high at the back: what stands in front of a heap can be jumped on.
+  'carton-heap': [[0, 0, 0, 1, 0.4, 1], [0, 0.4, 0, 1, 0.7, 0.67], [0, 0.7, 0, 1, 1, 0.5]],
+  'junk-heap': [[0, 0, 0, 1, 0.4, 1], [0, 0.4, 0, 1, 0.7, 0.67], [0, 0.7, 0, 1, 1, 0.5]],
   'winners-podium': [[0, 0, 0, 0.3333, 0.67, 1], [0.3333, 0, 0, 0.6667, 1, 1], [0.6667, 0, 0, 1, 0.43, 1]],
   'simon-cabinet': [[0, 0, 0, 1, 0.29, 0.32], [0, 0, 0.32, 0.136, 0.29, 1], [0.864, 0, 0.32, 1, 0.29, 1]],
   'start-gantry': [[0, 0, 0, 0.05, 1, 1], [0.95, 0, 0, 1, 1, 1], [0.05, 0.85, 0, 0.95, 1, 1]],

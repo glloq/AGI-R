@@ -46,9 +46,10 @@ export const shutPlates = (doors: readonly ShutDoor[]): Entity[] => doors.map(({
 });
 /** Two a room (greg, 2026-12-25), all on outer walls: a door for show never hides a real room (greg, 2026-12-27; `mock-openings.ts` checks it). */
 export const SHUT_DOORS: readonly ShutDoor[] = [
-  { id: 'livraisons', who: 'human', text: 'LIVRAISONS\n(par l’avant)', side: 'west', at: [0, 3], more: { width: 0.8 } },
+  // The shutter the robots came in by: as wide as a pallet truck and its driver.
+  { id: 'livraisons', who: 'human', text: 'LIVRAISONS\n(rien d’attendu)', side: 'south', at: [4.1, 7], more: { width: 1.7, height: 2.2, look: 'rollup', tint: '#8d979c' } },
   { id: 'retours', who: 'robot', text: 'RETOURS\nCOMPLET', side: 'west', at: [0, 5.95] },
-  { id: 'personnel', who: 'human', text: 'PERSONNEL\n(remercié)', side: 'east', at: [20, 1.35] },
+  { id: 'personnel', who: 'human', text: 'PERSONNEL\n(remercié)', side: 'west', at: [6, 0.98], more: { look: 'wood', tint: '#6f4a2f' } },
   { id: 'service-robots', who: 'robot', text: 'SERVICE\nFERMÉ', side: 'west', at: [6, 8.25] },
   { id: 'adultes', who: 'human', text: 'ADULTES\nINTERDITS', side: 'north', at: [23.6, 2], more: { height: 2 } },
   { id: 'refus', who: 'robot', text: 'REFUSÉES\nPLEIN', side: 'east', at: [30, 8.45] },
@@ -59,10 +60,12 @@ export const SHUT_DOORS: readonly ShutDoor[] = [
   { id: 'cuisine', who: 'human', text: 'CUISINE\n(louée)', side: 'north', at: [-2.2, 10] },
   { id: 'monte-plats', who: 'robot', text: 'PLATS\nHORS SERVICE', side: 'west', at: [-4, 17.5] },
 ];
-/** What the foot of the walls wears (cut at the doors by the plan). The waiting room: worn panelling for people, new panels for robots. */
+/** The glazed porch on the street, by which people come in: doors that slide open on the hall, and the outer ones, shut. */
+export const PORCH: Rect = [10.5, -2.2, 3, 2.2];
+/** What the foot of the walls wears (cut at the doors by the plan). The hall: wood from floor to ceiling behind the desk, panelling for people, new panels for robots. */
 const OLD = { height: 0.92, finish: { material: 'wood', tint: '#8f6544' }, trim: '#5c3d26' } as const, NEW = { height: 1.05, finish: { material: 'panels', tint: '#dfe8ee' } } as const;
 const WALL_BASES: Partial<Record<Place, WallBases>> = {
-  accueil: [{ ...OLD, sides: ['north'] }, { ...OLD, sides: ['west', 'east'], span: [0, 3.2] }, { ...NEW, sides: ['south'] }, { ...NEW, sides: ['west', 'east'], span: [5.4, 9] }],
+  accueil: [{ ...OLD, sides: ['north', 'east'], span: [0, 14] }, { height: 3, finish: { material: 'wood', tint: '#9a6a45' }, sides: ['west'], span: [0, 3.7] }, { ...NEW, sides: ['south'] }, { ...NEW, sides: ['west', 'east'], span: [5.4, 9] }],
   formes: [{ height: 0.8, finish: { material: 'plaster', tint: '#6fb2d8' }, trim: '#f4f2ec' }],
   mobilite: [{ height: 1.2, finish: { material: 'plaster', tint: '#2f5f9e' } }],
   observation: [{ height: 1.05, finish: { material: 'wood', tint: '#a87450' }, trim: '#c9992e' }],
@@ -89,7 +92,12 @@ export function niveau1Plan(): FloorPlanInput {
     ambience: { level: 0.75, shadows: false },
     rooms: [
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
-      room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { wallBases: WALL_BASES.accueil!, floorZones: [floorZone(RECTS.accueil, [6, 20], [5.45, 9], ['resin', '#cfdbe2'])], height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
+      room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { wallBases: WALL_BASES.accueil!, floorZones: [
+        floorZone(RECTS.accueil, [6, 20], [5.45, 9], ['resin', '#cfdbe2']),
+        // The carpet of the seats, the mat of the street door.
+        floorZone(RECTS.accueil, [13.1, 17], [0, 3.3], ['carpet-tiles', '#6f8398']), floorZone(RECTS.accueil, [11.1, 12.9], [0, 1.1], ['rubber-floor', '#4a4f55']),
+      ], height: 3, fixtures: { kind: 'none' }, floor: { material: 'terrazzo', tint: '#d8d2c4' }, walls: { material: 'plaster', tint: '#ece6d8' } }),
+      room('sas', 'Entrée des visiteurs', PORCH, 'corridor', { height: 2.6, fixtures: { kind: 'none' }, floor: { material: 'rubber-floor', tint: '#4a4f55' }, walls: { material: 'plaster', tint: '#e3e6e6' } }),
       room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { wallBases: WALL_BASES.formes!, height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
       room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { wallBases: WALL_BASES.mobilite!, height: 12.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
       room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { wallBases: WALL_BASES.observation!, floorZones: ([[16, 20], [10, 14]] as const).map(side => floorZone(RECTS.observation, side, [14.55, 15.45], ['carpet', '#d8404a'])), height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
@@ -99,6 +107,9 @@ export function niveau1Plan(): FloorPlanInput {
     doors: [
       // The low opening of the store: R-01 leaves it folded.
       { id: 'passage-bas', x: 6, z: 4.5, kind: 'crawl', width: 0.8, height: 0.55, frame: 'dark' },
+      // People's way in, from the street: the hall's leaves slide open by themselves, the street's are locked.
+      { id: 'entree-hall', x: 12, z: 0, kind: 'sliding', width: 1.8, height: 2.2, auto: true, look: 'glass', motion: 'slide2', frame: 'metal' },
+      ...[11.52, 12.48].map((x, k): PlanDoor => ({ id: `entree-rue-${k + 1}`, x, z: PORCH[1], kind: 'door', width: 0.92, height: 2.2, auto: false, look: 'glass', frame: 'metal' })),
       { id: 'porte-tri', x: 20, z: 6, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
       { id: 'porte-mobilite', x: 25, z: 10, kind: 'door', width: 1.2, auto: false, look: 'industrial', motion: 'slide2', frame: 'metal' },
       // Test 2's way out: two swinging leaves, never locked before test 3, that R-01 pushes away from it.
@@ -109,11 +120,12 @@ export function niveau1Plan(): FloorPlanInput {
     ],
     ducts: [{ id: WAY_OUT_DUCT, points: [[2.8, 20.9], [17.6, 20.9], [17.6, 23.6]], hatch: [true, false], capped: [false, true], leds: true }],
     lamps: [
-      // The waiting room: warm bulbs over the old side, cold panels over the robots' one.
-      { id: 'vieille-1', x: 9.5, z: 2, look: 'globe', color: '#ffc98a', intensity: 3.2 },
-      { id: 'vieille-2', x: 16, z: 2, look: 'globe', color: '#ffb56b', intensity: 1.8 },
-      { id: 'neuve-1', x: 10, z: 7, look: 'panel', color: '#dff1ff', intensity: 5 },
-      { id: 'neuve-2', x: 16.5, z: 7, look: 'panel', color: '#dff1ff', intensity: 5 },
+      // The hall: the same panels all along, warmer over the people's side; daylight in the porch.
+      { id: 'hall-1', x: 8.6, z: 2.3, look: 'panel', color: '#ffe3bd', intensity: 4 },
+      { id: 'hall-2', x: 15, z: 2.3, look: 'panel', color: '#ffe3bd', intensity: 4 },
+      { id: 'hall-3', x: 9.8, z: 6.8, look: 'panel', color: '#dff1ff', intensity: 5 },
+      { id: 'hall-4', x: 16.4, z: 6.8, look: 'panel', color: '#dff1ff', intensity: 5 },
+      { id: 'jour', x: 12, z: -1.1, look: 'panel', color: '#e6f3ff', intensity: 6 },
     ],
   };
 }

@@ -150,7 +150,7 @@ export const kitColors: Readonly<Record<string, string>> = {
   'security-camera': '#e8eef0', 'camera-bracket': '#8d979e', 'ball-camera': '#e8eef0', 'ptz-dome': '#e8eef0',
   'desk-projector': '#e4e6e8', 'pocket-projector': '#3f7fae', 'carousel-projector': '#5d6a72', 'film-projector': '#4f6b5a', 'wall-projector': '#5d6a72', 'projection-screen': '#d9dde0', 'tripod-canvas': '#5d6a72',
   'pa-horn': '#d9dde0', 'wall-speaker': '#2c343a', 'ceiling-speaker': '#e8eef0',
-  'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa', 'capsule-crate': '#d8d2bf',
+  'round-column': '#c9c4b8', 'plinth-column': '#d8d2c4', 'octagonal-column': '#b9b4aa', 'capsule-crate': '#d8d2bf', 'capsule-crate-open': '#d8d2bf', 'stocked-rack': '#2f6db3', 'carton-heap': '#b98a58', 'junk-heap': '#8f7a5a',
   'pendant-cone': '#2f4f5f', 'pendant-globe': '#e8eef0', 'led-panel': '#e3e6e2', 'twin-tube': '#e3e6e2', 'cage-lamp': '#3a4148',
   'neon-tube': '#e3e6e2', downlight: '#d9dde0', 'pendant-dish': '#2f5a4a', 'pendant-batten': '#3a4148',
   'button-square': '#3a8fd8', 'button-triangle': '#e2b13c', 'button-round': '#d84a3a', 'toggle-switch': '#c0392b', 'flat-switch': '#58d8a0',
@@ -759,7 +759,7 @@ export const kitAssetRules = {
   'plinth-column': DECOR,
   'octagonal-column': DECOR,
   /** The workshop capsule closed, decor only (ADR 0148): stacks, no inside, no behaviour. */
-  'capsule-crate': DECOR,
+  'capsule-crate': DECOR, 'capsule-crate-open': DECOR, 'stocked-rack': DECOR, 'carton-heap': DECOR, 'junk-heap': DECOR,
   // Lot AC-8 (docs/93): buttons in three shapes (same mechanisms as the wall button), a toggle and a flat switch.
   'button-square': { mechanisms: ['timed-button', 'counter', 'step-button', 'switch'], decor: true },
   'button-triangle': { mechanisms: ['timed-button', 'counter', 'step-button', 'switch'], decor: true },
@@ -1063,7 +1063,7 @@ const finishes: Partial<Record<KitAssetId, KitFinish>> = {
   portcullis: 'metal', 'elevator-leaf': 'metal', 'barrier-arm': 'gloss', 'barrier-post': 'paint', drawbridge: 'matte',
   'tilt-hatch': 'paint', fuse: 'gloss', 'fuse-box': 'paint', handwheel: 'paint',
   'security-camera': 'gloss', 'camera-bracket': 'paint', 'ball-camera': 'gloss', 'ptz-dome': 'gloss', 'pa-horn': 'paint', 'wall-speaker': 'matte', 'ceiling-speaker': 'paint',
-  'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte', 'capsule-crate': 'paint',
+  'round-column': 'matte', 'plinth-column': 'matte', 'octagonal-column': 'matte', 'capsule-crate': 'paint', 'capsule-crate-open': 'paint', 'stocked-rack': 'paint', 'carton-heap': 'paint', 'junk-heap': 'paint',
   'pendant-cone': 'paint', 'pendant-globe': 'gloss', 'led-panel': 'matte', 'twin-tube': 'matte', 'cage-lamp': 'paint',
   'neon-tube': 'matte', downlight: 'matte', 'pendant-dish': 'gloss', 'pendant-batten': 'paint',
   'button-square': 'gloss', 'button-triangle': 'gloss', 'button-round': 'gloss', 'toggle-switch': 'metal', 'flat-switch': 'gloss',

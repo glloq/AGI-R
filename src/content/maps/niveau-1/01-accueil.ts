@@ -1,9 +1,11 @@
-// Level 1, room 01: the waiting room, once for people (north, worn), now for robots (south, a trade stand of the robot workforce).
+// Level 1, room 01: the hall of the company (greg, 2027-01-02: a real one, that people can get into). They come in from
+// the street by the glazed porch (north), find the desk on their right, the seats on their left; robots have the south wall.
 // R-01 rolls up to ZIA's screen: she connects it, asks her questions on the phone (choices only, no
 // typing), then points at the cheapest upgrade: a floppy fallen by the bin of the human side.
 import type { Entity } from '../../room';
 import { piece, say, turnOn } from '../../demos/demo-kit';
-import { first, flat, painted, paper, picture, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { box, first, flat, painted, paper, picture, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { form } from './surfaces';
 
 /** The charging bays of the robots' side (x). */
 const BAYS = [8, 9.6, 11.2] as const;
@@ -31,53 +33,66 @@ export default {
     { id: 'qualite', label: 'Entretien : qualité', kind: 'steps', values: ['aucune réponse', 'autonomie', 'obéissance', 'je roule'] },
   ],
   entities: ({ structure, put, add }) => {
-    // ---- The human side, north: furniture of a front desk nobody holds any more.
-    put('kit:reception-counter', 'banque', 'Banque d’accueil', [9.75, 1.35]);
-    put('kit:typewriter', 'machine-a-ecrire', 'Machine à écrire', [9.45, 1.3], { position: [9.45, 1.2, 1.3] });
-    put('kit:file-stack', 'candidatures', 'Candidatures humaines (en attente depuis 11 ans)', [10.1, 1.3], { position: [10.1, 1.19, 1.3] });
-    put('kit:office-chair', 'fauteuil-accueil', 'Fauteuil vide', [9.85, 0.6]);
-    put('kit:ticket-dispenser', 'distributeur-tickets', 'Distributeur de tickets', [6.7, 2.6], {}, 1);
+    // ---- The porch, and what stands by a street door.
+    put('kit:visitor-register', 'registre', 'Registre des visiteurs (dernière visite : il y a 11 ans)', [10.55, 0.36]);
+    put('kit:umbrella-stand', 'parapluies', 'Porte-parapluies', [10.05, 0.3]);
+    put('kit:ticket-dispenser', 'distributeur-tickets', 'Distributeur de tickets', [13.3, 0.35]);
+    put('kit:directory-totem', 'totem', 'Totem d’orientation', [13.35, 2.95], { size: [0.16, 1.5, 0.5], position: [13.35, 0.75, 2.95] }, 3);
+    // ---- The desk, on the right of who comes in: its cupboards face the clerk, its front the visitors.
+    add(
+      { ...form('banque', 'Banque d’accueil', 'counter', { modules: 4, mw: 0.72, h: 0.95, d: 0.62, style: 2 }, [8.95, 0.475, 1.95], '#8f6544', { solid: true, surface: undefined }), yaw: 3, size: [0.62, 0.95, 2.88] } as Entity,
+      box('banque-facade', 'Façade de la banque', [9.3, 0.56, 1.95], [0.06, 1.12, 3], '#22313c'),
+      box('banque-tablette', 'Tablette des visiteurs', [9.26, 1.135, 1.95], [0.34, 0.03, 3.06], '#e9e2d2'),
+      sign('banque-nom', 'ACCUEIL', [9.335, 0.72, 1.95], 'east', [1.5, 0.3], { background: '#22313c', color: '#ffe9a8' }),
+    );
+    put('kit:monitor', 'ecran-accueil', 'Écran de l’accueil (éteint)', [8.95, 1.35], { position: [8.95, 1.15, 1.35] }, 3);
+    put('kit:keyboard', 'clavier-accueil', 'Clavier', [8.74, 1.35], { position: [8.74, 0.965, 1.35] }, 3);
+    put('kit:desk-phone', 'telephone-accueil', 'Téléphone décroché', [8.85, 2.05], { position: [8.85, 1, 2.05] }, 3);
+    put('kit:file-stack', 'candidatures', 'Candidatures humaines (en attente depuis 11 ans)', [8.9, 2.75], { position: [8.9, 1.04, 2.75] }, 1);
+    put('kit:office-chair', 'fauteuil-accueil', 'Fauteuil vide', [8.05, 1.9], {}, 1);
+    put('kit:staff-mailboxes', 'casiers-courrier', 'Courrier du personnel (pas relevé)', [6.23, 2.1], { position: [6.23, 1.3, 2.1] }, 1);
+    put('kit:filing-cabinet', 'classeur', 'Classeur', [6.4, 3.15], {}, 1);
+    put('kit:scattered-papers', 'papiers-sol', 'Papiers tombés', [7.5, 2.9], {}, 1);
     put('kit:queue-display', 'compteur-appel', 'Compteur d’appel', [9.75, 0.13], { position: [9.75, 2.35, 0.13] });
-    put('kit:waiting-bench', 'banc-1', 'Banquette d’attente', [11.9, 0.45]);
-    put('kit:waiting-bench', 'banc-2', 'Banquette d’attente', [14, 0.45]);
-    put('kit:armchair', 'fauteuil-1', 'Fauteuil fatigué', [15.4, 1.6], {}, 3);
-    put('kit:coffee-table', 'table-basse', 'Table basse', [13, 1.55]);
-    put('kit:scattered-papers', 'magazines', 'Magazines périmés', [13, 1.55], { position: [13, 0.44, 1.55], size: [0.6, 0.04, 0.4] });
-    put('kit:scattered-papers', 'papiers-sol', 'Papiers tombés', [10.6, 2.6], {}, 1);
-    put('kit:brochure-rack', 'brochures', 'Brochures Z Industries', [10.73, 0.32]);
+    put('kit:chain-posts', 'file-1', 'File d’attente', [10.35, 2.2], { size: [0.2, 0.75, 1.7], position: [10.35, 0.375, 2.2] }, 1);
     // The winner in person, beside its portrait.
     put('kit:plant', 'plante-1', 'La plante verte', [6.75, 0.5], { position: [6.75, 0.45, 0.5], color: '#4f9a4c' });
     put('kit:chain-posts', 'plante-cordon', 'Cordon (ne pas arroser sans badge)', [7.35, 0.95], { size: [1.7, 0.75, 0.2], position: [7.35, 0.375, 0.95] });
-    // What a waiting room gathers when nobody is called.
-    put('kit:rug', 'tapis', 'Tapis râpé', [13, 1.6], { size: [3.6, 0.012, 1.7], color: '#8a4b3c' });
-    put('kit:waiting-bench', 'banc-3', 'Banquette d’attente', [12.35, 2.45], {}, 2);
-    put('kit:armchair', 'fauteuil-2', 'Fauteuil fatigué', [11, 2.2], {}, 1);
-    put('kit:site-model', 'maquette', 'Maquette du complexe (échelle confidentielle)', [16.6, 1.65], { size: [0.9, 1, 0.7], position: [16.6, 0.5, 1.65] });
-    put('kit:coat-rack', 'portemanteau', 'Portemanteau (un manteau oublié)', [19.5, 2.1]);
-    put('kit:umbrella-stand', 'parapluies', 'Porte-parapluies', [6.35, 3.3]);
-    put('kit:clock', 'horloge', 'Horloge arrêtée', [16.9, 0.1], { position: [16.9, 2.3, 0.1] });
-    put('kit:entrance-mat', 'paillasson', 'Paillasson « Essuyez vos chenilles »', [7, 4.5], {}, 1);
-    put('kit:suitcases', 'valises', 'Valises d’un candidat optimiste', [14.45, 2.35], {}, 2);
-    put('kit:directory-totem', 'totem', 'Totem d’orientation', [16.9, 3.2], { size: [0.5, 1.5, 0.16], position: [16.9, 0.75, 3.2] }, 3);
-    put('kit:weeds-tuft', 'plante-2', 'Plante qui a pris ses aises', [15.7, 0.3]);
-    put('kit:water-cooler', 'fontaine', 'Fontaine à eau vide', [16.35, 0.32]);
-    put('kit:desk', 'vieux-bureau', 'Vieux bureau', [18.3, 0.68]);
-    put('kit:fax-machine', 'fax', 'Télécopieur', [18, 0.55], { position: [18, 0.82, 0.55] });
-    put('kit:chair', 'chaise-renversee', 'Chaise', [18.4, 1.35], {}, 2);
+    // ---- The seats, on their carpet, under the windows of the street.
+    for (const [k, x] of [14.38, 16.2].entries()) {
+      put('kit:waiting-bench', `banc-${k + 1}`, 'Banquette d’attente', [x, 0.5]);
+      put('kit:industrial-window', `fenetre-${k + 1}`, 'Fenêtre sur la rue', [x, 0.1], { size: [1.5, 1.2, 0.12], position: [x, 1.75, 0.1], color: '#8d979c' });
+      put('kit:armchair', `fauteuil-${k + 1}`, 'Fauteuil fatigué', [x + 0.1, 2.75], {}, 2);
+    }
+    // The panels light the floor only: this one is for the ceiling, and the room is a day room.
+    add({ id: 'lumiere-plafond', label: 'Lumière du plafond de l’accueil', position: [12.6, 1.7, 4.4], size: [0.06, 0.06, 0.06], color: '#fff1dc', solid: false,
+      mechanism: { type: 'light', kind: 'point', style: 'bulb', intensity: 1, range: 11, on: true, shadows: false } } as unknown as Entity);
+    put('kit:coffee-table', 'table-basse', 'Table basse', [15.1, 1.65]);
+    put('kit:scattered-papers', 'magazines', 'Magazines périmés', [14.95, 1.65], { position: [14.95, 0.44, 1.65], size: [0.5, 0.04, 0.36] });
+    put('kit:suitcases', 'valises', 'Valises d’un candidat optimiste', [13.4, 1.55], {}, 1);
+    // ---- The corner of the coffee that nobody takes: the bin, and what was thrown beside it.
+    put('kit:trash-bin', 'corbeille', 'Corbeille', [17.3, 0.34]);
+    put('kit:vending-machine', 'distributeur-boissons', 'Distributeur (un seul choix)', [18.35, 0.5]);
+    put('kit:water-cooler', 'fontaine', 'Fontaine à eau vide', [19.1, 0.3]);
+    put('kit:coat-rack', 'portemanteau', 'Portemanteau (un manteau oublié)', [19.6, 0.9]);
     put('kit:cobweb', 'toile', 'Toile d’araignée', [19.6, 0.12], { position: [19.6, 2.6, 0.12] });
-    put('kit:trash-bin', 'corbeille', 'Corbeille', [17.05, 0.4]);
-    put('kit:cardboard-box', 'carton-objets', 'Carton « effets personnels »', [19.5, 0.4], {}, 1);
+    put('kit:site-model', 'maquette', 'Maquette du complexe (échelle confidentielle)', [19.4, 2.3], { size: [0.7, 1, 0.9], position: [19.4, 0.5, 2.3] }, 3);
+    put('kit:evacuation-plan', 'plan-evacuation', 'Plan d’évacuation (humains)', [19.9, 1.35], { position: [19.9, 1.6, 1.45] }, 3);
+    put('kit:fire-extinguisher', 'extincteur-hall', 'Extincteur', [6.17, 3.85], { position: [6.17, 0.9, 3.85] }, 1);
+    put('kit:entrance-mat', 'paillasson', 'Paillasson « Essuyez vos chenilles »', [7, 4.5], {}, 1);
     add(
-      sign('enseigne', 'Z INDUSTRIES', [12.95, 2.35, 0.085], 'south', [2.6, 0.42], { background: '#22313c' }),
-      sign('slogan', 'Ici, l’humain est au centre.\nMerci de contourner.', [12.95, 1.99, 0.085], 'south', [2.6, 0.24], { background: '#e6dcc0', color: '#3a342a' }),
-      poster('affiche-1', 'collectif', [10.9, 1.55, 0.085], 'south', [0.62, 0.8]),
-      poster('affiche-2', 'agir-sourir', [15.2, 1.6, 0.085], 'south', [0.62, 0.62]),
-      poster('affiche-3', 'agir-boite-idee', [18.9, 1.75, 0.085], 'south', [0.62, 0.62]),
+      sign('enseigne', 'Z INDUSTRIES', [6.085, 2.52, 2.3], 'east', [2.4, 0.42], { background: '#22313c' }),
+      sign('slogan', 'Ici, l’humain est au centre.\nMerci de contourner.', [6.085, 2.17, 2.3], 'east', [2.4, 0.24], { background: '#e6dcc0', color: '#3a342a' }),
+      // Over the street door, on both sides, and on its leaves.
+      sign('sortie-hall', 'SORTIE · HUMAINS', [12, 2.44, 0.085], 'south', [1.3, 0.2], { background: '#1e8a4c' }),
+      sign('horaires', 'HORAIRES\nHumains : 9 h à 9 h 05\nRobots : 0 h à 24 h', [10.55, 1.75, 0.085], 'south', [0.72, 0.42], { background: '#22313c' }),
+      sign('rue-fermee', 'FERMÉ\nRéouverture : sur candidature', [12.48, 1.5, -2.14], 'south', [0.66, 0.22], { background: '#a8433f' }),
+      poster('affiche-3', 'agir-boite-idee', [18.35, 2.3, 0.085], 'south', [0.62, 0.62]),
+      poster('affiche-1', 'collectif', [19.915, 1.75, 2.4], 'west', [0.62, 0.8]),
       // Rouge's question, in test 3, is about this one: a gilt frame, a plaque, a lamp of its own.
       // From the lane it is seen at once; nothing says it will count (greg, 2026-12-24).
       ...employeeOfTheMonth(),
-      paper('note-accueil', 'ACCUEIL', ['Prenez un ticket.', 'Asseyez-vous.', 'On vous appellera.', '', '(note du 3 mars, reconduite)'], [6.085, 1.5, 1.5], 'east', [0.42, 0.58]),
-      { ...paper('magazine', 'Z MAG n° 214', ['« Automatiser l’accueil :', 'nos hôtesses témoignent »', '', 'Lire la suite : page', 'supprimée.'], [13.25, 0.6, 1.35], 'south', [0.2, 0.28], { support: 'tilted' }), size: [0.2, 0.28, 0.1] },
+      paper('note-accueil', 'ACCUEIL', ['Prenez un ticket.', 'Asseyez-vous.', 'On vous appellera.', '', '(note du 3 mars, reconduite)'], [13.3, 1.65, 0.085], 'south', [0.42, 0.58]),
     );
     // ---- The robots' side, south: a trade stand for the robot workforce. One charger fits all.
     for (const [index, x] of BAYS.entries()) {
@@ -91,20 +106,13 @@ export default {
     put('capsule-station', 'recharge-accueil', 'Station de recharge', [14.7, 8.5], {}, 2);
     put('kit:diagnostic-station', 'diagnostic', 'Poste de diagnostic', [16.4, 8.55], {}, 2);
     put('kit:robot-lockers', 'casiers', 'Casiers des candidats', [18.4, 8.6], {}, 2);
-    put('kit:brochure-rack', 'brochures-robots', 'Brochures « Louez votre équipe »', [13.35, 8.65], {}, 2);
-    // Two roll-up banners: what the visitor sees from the lane.
-    for (const [index, x, artwork] of [[1, 10.55, 'robot-force'], [2, 13, 'robot-poster']] as const)
-      add({ ...flat(`totem-pub-${index}`, 'Publicité · force robotique', [x, 0.88, 6.2], 'north', [1.1, 1.76], { content: 'artwork', artwork, support: 'rollup' }), size: [1.1, 1.76, 0.4], solid: true } as Entity);
+    // One roll-up banner by the wall: what the visitor sees from the street door.
+    add({ ...flat('totem-pub-1', 'Publicité · force robotique', [12.95, 0.88, 8.45], 'north', [1.1, 1.76], { content: 'artwork', artwork: 'robot-force', support: 'rollup' }), size: [1.1, 1.76, 0.4], solid: true } as Entity);
     add(
       sign('cote-robots', 'Z-FORCE · LA FORCE ROBOTIQUE', [10.4, 2.62, 8.915], 'north', [4.6, 0.36], { background: '#d8452e', color: '#ffe9a8' }),
       sign('cote-robots-regle', 'Une prise, tous les robots, zéro pause.', [10.4, 2.3, 8.915], 'north', [4.6, 0.2], { background: '#e6ebee', color: '#22313c' }),
-      picture('affiche-force-1', 'Publicité · force robotique', 'robot-force', [8.8, 1.82, 8.915], 'north', [0.62, 0.78]),
-      picture('affiche-force-2', 'Publicité · force robotique', 'robot-force', [12, 1.82, 8.915], 'north', [0.62, 0.78]),
       { ...piece(structure, 'kit:screen-plane', 'ecran-pub', 'Écran publicitaire', [10.4, 8.9], { position: [10.4, 1.82, 8.9], size: [1.3, 0.75, 0.03], screen: { show: 'slides', images: ['robot-force', 'chart', 'robot-poster', 'machine-photo'], seconds: 4 } }, 2) },
       sign('offre', 'OFFRE DE LANCEMENT\n1 robot loué = 1 humain remercié', [14.7, 2.1, 8.915], 'north', [1.5, 0.36], { background: '#f2b632', color: '#1d2730' }),
-      paper('tarifs', 'Z-FORCE, TARIFS', ['À l’heure : 2,99', 'À l’année : 2,99', 'À vie : la vôtre', '', 'Reprise de l’ancien employé'], [13.35, 1.75, 8.915], 'north', [0.46, 0.62]),
-      poster('affiche-4', 'agir-discipline', [16.5, 1.95, 8.915], 'north', [0.7, 0.7]),
-      poster('affiche-5', 'agir-z', [18.4, 1.95, 8.915], 'north', [0.8, 0.8]),
       // ---- The end of the lane: ZIA, and the way to the tests.
       piece(structure, 'zia:video-conference-screen', 'ecran-zia', 'Écran de ZIA', [19.84, 4.2], { position: [19.84, 1.25, 4.2], size: [0.12, 1.1, 1.7], zia: { tint: 'green', gaze: true, react: true } }, 3),
       piece(structure, 'speaker', 'voix-zia', 'Haut-parleur de ZIA', [19.85, 3], { position: [19.85, 1.8, 3], mechanism: { type: 'speaker', message: 'Candidat R-01. Vous êtes en retard. Ou en avance. Nous n’avons pas conservé l’heure.', tones: '2464', seconds: 5 } }, 3),
@@ -112,10 +120,14 @@ export default {
       painted('zone-entretien', 'ENTRETIEN', [18.6, 3.2], [1.3, 0.26], '#ffd84d'),
       // The cheapest upgrade: on the floor, by the bin. It is also the only one in stock.
       { ...piece(structure, 'floppy', 'disquette-tete', 'Disquette « Hauteur de vue » (2,99, reconditionnée)', [17.5, 0.75], { color: '#d8a820', mechanism: { type: 'item', disk: { kind: 'system', label: 'TÊTE 2,99' } } }) },
+      zone('zone-sas', 'Zone · entrée des visiteurs', [12, 0.5, -1.1], [2.6, 1, 1.8]),
       zone('zone-entretien-zia', 'Zone · devant ZIA', [18.4, 0.5, 4.4], [2, 1, 2.2]),
     );
   },
   reactions: [
+    // People's way out: the porch opens for R-01, the street does not.
+    { id: 'sas-robot', label: 'R-01 dans l’entrée des visiteurs', group: '01 Accueil', once: true, when: [{ on: 'turns-on', entity: 'zone-sas' }],
+      do: [when([{ memory: 'connecte', is: true }], [wait(0.6), zia('Cette porte est réservée aux humains. Elle s’ouvre quand il en vient un. Nous l’avons fait graisser il y a onze ans.', 'mischief')])] },
     { id: 'accueil-arrivee', label: 'Arrivée dans la salle d’attente', group: '01 Accueil', once: true, when: [{ on: 'turns-on', entity: 'zone-accueil' }],
       do: [wait(1), say('Suivez la ligne jusqu’à l’écran d’accueil.', 4)] },
     { id: 'connexion', label: 'ZIA connecte R-01', group: '01 Accueil', once: true, when: [{ on: 'turns-on', entity: 'zone-entretien-zia' }],
@@ -172,9 +184,8 @@ export default {
     // The central lane, from the low opening to ZIA, then to the tests; it splits the room in two.
     { id: 'ligne-accueil', profile: 'floor-line', color: 'yellow', width: 0.12, arrows: 'forward', points: [[6.4, 4.5], [18.2, 4.5]] },
     { id: 'ligne-tests', profile: 'floor-line', color: 'green', width: 0.1, arrows: 'forward', points: [[18.6, 4.8], [18.6, 6], [19.7, 6]] },
-    { id: 'frontiere', profile: 'floor-line', color: 'white', width: 0.06, style: 'dashed', points: [[6.4, 3.6], [17.2, 3.6]] },
     { id: 'cases-haut', profile: 'floor-line', color: 'white', width: 0.05, points: [[7.2, 7.6], [13.6, 7.6]] },
     ...[7.2, 8.8, 10.4, 12, 13.6].map((x, k) => ({ id: `case-bord-${k + 1}`, profile: 'floor-line', color: 'white', width: 0.05, points: [[x, 7.6], [x, 8.85]] })),
-    { id: 'usure-accueil', profile: 'floor-line', style: 'steps', width: 0.5, strength: 0.5, points: [[7.5, 3], [9, 2.2], [11.9, 1.4]] },
+    { id: 'usure-accueil', profile: 'floor-line', style: 'steps', width: 0.5, strength: 0.5, points: [[12, 0.4], [11.9, 1.9], [10.2, 2.9], [9.7, 2]] },
   ],
 } satisfies NiveauPart;
