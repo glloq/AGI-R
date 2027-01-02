@@ -1,0 +1,178 @@
+{
+  "source": "glloq/AGI-R, main, public/robot/r01-beta.glb",
+  "units": "m",
+  "axis": "Y-up, front -Z",
+  "purpose": "static decoration",
+  "assets": [
+    {
+      "file": "R01-01-decapite.glb",
+      "designation": "Décapité",
+      "description": "Carcasse décapitée avec tête et bras déposés",
+      "triangles": 3286,
+      "bytes": 135344,
+      "bounds_m": [
+        0.454,
+        0.236,
+        0.581
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-02-renverse.glb",
+      "designation": "Renversé",
+      "description": "Carcasse renversée, chenille et articulation détachées",
+      "triangles": 3298,
+      "bytes": 133952,
+      "bounds_m": [
+        0.395,
+        0.336,
+        0.6
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-03-eventre.glb",
+      "designation": "Éventré",
+      "description": "Caisse éventrée avec électronique et train de roulement à nu",
+      "triangles": 2663,
+      "bytes": 106752,
+      "bounds_m": [
+        0.571,
+        0.244,
+        0.446
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-04-ecrase.glb",
+      "designation": "Écrasé",
+      "description": "Robot comprimé, carter déformé et tête cassée",
+      "triangles": 3484,
+      "bytes": 188468,
+      "bounds_m": [
+        0.403,
+        0.139,
+        0.47
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-05-demembre.glb",
+      "designation": "Démembré",
+      "description": "Tas de pièces R01 dispersées",
+      "triangles": 3245,
+      "bytes": 129868,
+      "bounds_m": [
+        0.688,
+        0.238,
+        0.706
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-06-tete.glb",
+      "designation": "Tête brisée",
+      "description": "Tête cassée",
+      "triangles": 500,
+      "bytes": 23008,
+      "bounds_m": [
+        0.146,
+        0.113,
+        0.123
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "none_or_simple_box"
+    },
+    {
+      "file": "R01-07-chenille.glb",
+      "designation": "Chenille arrachée",
+      "description": "Chenille arrachée, galets découverts",
+      "triangles": 500,
+      "bytes": 18756,
+      "bounds_m": [
+        0.114,
+        0.105,
+        0.418
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "none_or_simple_box"
+    },
+    {
+      "file": "R01-08-bras.glb",
+      "designation": "Bras détaché",
+      "description": "Bras et pince détachés",
+      "triangles": 424,
+      "bytes": 16280,
+      "bounds_m": [
+        0.119,
+        0.083,
+        0.184
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "none_or_simple_box"
+    },
+    {
+      "file": "R01-09-chassis.glb",
+      "designation": "Châssis ouvert",
+      "description": "Châssis ouvert et dépouillé",
+      "triangles": 1191,
+      "bytes": 51532,
+      "bounds_m": [
+        0.16,
+        0.176,
+        0.371
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "none_or_simple_box"
+    },
+    {
+      "file": "R01-10-batterie.glb",
+      "designation": "Batterie isolée",
+      "description": "Batterie isolée",
+      "triangles": 72,
+      "bytes": 4088,
+      "bounds_m": [
+        0.116,
+        0.027,
+        0.04
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "none_or_simple_box"
+    }
+  ]
+}
