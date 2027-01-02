@@ -1257,7 +1257,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     ...(host.pickPoint ? { pick: done => host.pickPoint!(done) } : {}),
     play: (id, jets) => host.session().edit.particles(id, jets),
   });
-  /** A choice of « Apparence » only a few objects have: « Air soufflé » of a grille (GRAPHISME-10), « Liquide » of a puddle (11). */
+  /** A choice only a few objects have: « Air soufflé » of a grille (GRAPHISME-10), « Liquide » of a puddle (11). */
   const fewHave = ([['breeze', item => (BLOWERS as readonly string[]).includes(item.model ?? '')], ['liquid', item => item.model === 'puddle']] as const satisfies readonly (readonly [string, (item: Entity) => boolean])[]).map(([key, has]) => {
     const field = q<HTMLSelectElement>(`[data-${key}]`);
     field.addEventListener('change', () => {

@@ -179,12 +179,12 @@ export const sandboxEditorMarkup = `
         </details>
         <details class="edit-group" open data-appearance data-remember="appearance"><summary>Apparence</summary>
         <label data-color-label>Couleur <input data-edit-color type="color"></label>
+        ${entityFieldsMarkup}
+        </details>
         <label data-breeze-label hidden title="Il fait bouger un peu les plantes et les affiches à moins de 3 m, devant lui. Pour l’œil seulement.">Air soufflé <select data-breeze>
           <option value="">Fait bouger plantes et affiches</option><option value="ribbons">Avec des rubans accrochés</option><option value="off">Aucun</option>
         </select></label>
         <label data-liquid-label hidden>Liquide <select data-liquid><option value="">Eau</option><option value="oil">Huile</option></select></label>
-        ${entityFieldsMarkup}
-        </details>
         <details class="edit-group object-particles" data-object-particles hidden><summary>Particules <small data-particles-summary></small></summary>
           <div data-particles-body></div>
         </details>
