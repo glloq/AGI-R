@@ -17,14 +17,6 @@ export const RELIEF_DEPTH = 3;
 export type TextureSource = (id: string, small?: boolean) => Promise<CanvasImageSource | undefined>;
 
 
-/** Floors whose pattern blurs in the distance, seen from R-01's height. */
-const SHARP_FLOORS = new Set(['tiles', 'wood', 'checker', 'carpet', 'carpet-tiles', 'grating', 'tread-plate', 'perforated', 'marble']);
-/**
- * On trial (GRAPHISME-1, docs/257): `?sols=nets` keeps them sharp far away (anisotropic filtering).
- * It costs texture reads, so greg compares it on his PC before it becomes the game's own.
- */
-const sharpFloors = new URLSearchParams(globalThis.location?.search).get('sols') === 'nets';
-
 /**
  * One material per surface id, shared by every face and batch that uses it (tints are vertex
  * colours). Imported textures start with a visible fallback and swap their image once loaded:
@@ -121,7 +113,6 @@ export class SurfaceLibrary {
     texture.needsUpdate = true;
     texture.wrapS = texture.wrapT = RepeatWrapping;
     texture.colorSpace = SRGBColorSpace;
-    if (sharpFloors && SHARP_FLOORS.has(id)) texture.anisotropy = 4;
     this.textures.add(texture);
     this.pictures.set(id, texture);
     if (!procedural) {
