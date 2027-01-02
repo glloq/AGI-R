@@ -16,7 +16,7 @@ const room = (mechanism: object) => roomSchema.parse({
   ...base, floorPlan: undefined, entities: [
     { id: 'sol', label: 'Sol', position: [0, -0.05, 0], size: [10, 0.1, 10], color: '#888888', solid: true },
     { id: 'sortie', label: 'Sortie', position: [0, 0.02, -2], size: [0.6, 0.04, 0.4], color: '#7bd88f', solid: false, mechanism: { type: 'exit', ...mechanism } },
-  ], links: [], reactions: [], memories: [], dialogues: [], routes: [], objectives: undefined, stats: undefined, settings: undefined, battery: undefined, spawn: [0, 0, 0], spawnHeading: 0,
+  ], links: [], reactions: [], memories: [], dialogues: [], routes: [], objectives: undefined, stats: undefined, settings: undefined, battery: undefined, animations: undefined, spawn: [0, 0, 0], spawnHeading: 0,
 });
 const drive = (world: World) => { let taken = 0; for (let i = 0; i < 90; i++) { world.step(0, world.player[2] > -2 ? -1 : 0, 1 / 30); if (world.takeWalkedExit()) taken++; } return taken; };
 
