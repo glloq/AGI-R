@@ -17,6 +17,7 @@ import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
+import type { DoorLight } from './door-light';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -885,6 +886,12 @@ export class View {
     if (this.editable) this.scene.add(...this.aids.objects);
     this.statics = statics;
     this.followSight(world.room);
+    const doors = this.editable ? undefined : visuals.loaded('doorlight');
+    if (doors) {
+      this.doorLight = new doors.DoorLight(world.room.entities.filter(drawnInPlay), this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z));
+      if (this.doorLight.count) this.scene.add(this.doorLight.mesh);
+      this.zoneResources.push(this.doorLight);
+    }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
       this.living = new living.LivingMachines(statics);
@@ -1673,6 +1680,7 @@ export class View {
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
     if (!this.editable) this.glint.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
+    this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco');
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
@@ -3650,6 +3658,8 @@ export class View {
   /** What the grilles blow on (GRAPHISME-10), in the game only. */
   private breeze?: Breeze;
   private puddles?: Puddles;
+  /** Light under the shut doors (GRAPHISME-13), in the game only. */
+  private doorLight?: DoorLight;
   private dustAsked = false;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */

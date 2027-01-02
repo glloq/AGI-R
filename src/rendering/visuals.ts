@@ -48,6 +48,7 @@ export interface Visuals {
   readonly living: typeof import('./living-machines');
   readonly breeze: typeof import('./breeze');
   readonly puddles: typeof import('./puddles');
+  readonly doorlight: typeof import('./door-light');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -152,5 +153,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./puddles'),
     needs: ({ text }) => text.includes('"model":"puddle"'),
+  },
+  doorlight: {
+    label: 'filet de lumière sous les portes',
+    optional: true,
+    load: () => import('./door-light'),
+    needs: ({ text }) => text.includes('"type":"door"') && text.includes('"type":"light"'),
   },
 });
