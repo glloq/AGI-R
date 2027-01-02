@@ -79,7 +79,7 @@ export function complexePlan(): FloorPlanInput {
       // through its panes, the town at night from ZIA's storey.
       { id: 'fenetre-jour', x: 0, z: 5.5, kind: 'window' as const, width: 1.2, height: 1.1, frame: 'painted' as const },
       { id: 'fenetre-hall', x: 1.9, z: 7, kind: 'window' as const, pane: 'panes' as const, width: 1.6, height: 1.3, frame: 'dark' as const },
-      { id: 'fenetre-nuit', storey: 1, x: 9, z: 2.6, kind: 'window' as const, pane: 'bay' as const, view: 'night' as const, width: 2.4, height: 2, sill: 1, frame: 'metal' as const },
+      { id: 'fenetre-nuit', storey: 1, x: 9, z: 3.75, kind: 'window' as const, pane: 'bay' as const, view: 'night' as const, width: 2, height: 2, sill: 1, frame: 'metal' as const },
     ],
     stairs: [CAGE],
     ducts: [

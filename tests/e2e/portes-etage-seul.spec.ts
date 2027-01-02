@@ -25,7 +25,7 @@ test('Portes : avec « Étage seul », le clic passe les murs cachés et pose su
   const left = page.locator('[data-panel="left"]');
   await left.locator(hooks.leftTab.outils).click();
   await openTool(left, 'doors');
-  const items = page.locator('[data-door-tool-item]');
+  const items = page.locator('[data-door-side] [data-door-tool-item]');
   // Every wall drawn, none cut: only « Étage seul » decides.
   const cutaway = page.locator('[data-aid="cutaway"]');
   if (await cutaway.getAttribute('aria-pressed') === 'true') await cutaway.click();
