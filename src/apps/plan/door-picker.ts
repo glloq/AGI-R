@@ -11,7 +11,7 @@ export interface DoorPick {
 }
 
 /** Short names under the tiles (the full name is in the tooltip). */
-const KIND_NAMES: Record<OpeningKind, string> = { passage: 'Passage', door: 'Porte', sliding: 'Coulissante', arch: 'Arche', crawl: 'Passage bas' };
+const KIND_NAMES: Record<OpeningKind, string> = { passage: 'Passage', door: 'Porte', sliding: 'Coulissante', arch: 'Arche', crawl: 'Passage bas', window: 'Fenêtre' };
 const PLAIN = 'plain';
 /** Lot AC-5: a low passage left open (no flap) with a room behind. */
 const OPEN = 'open';

@@ -61,6 +61,7 @@ export function entityKind(entity: Entity): string {
   if (mechanism?.type === 'light') return mechanism.kind === 'spot' ? 'Lumière · spot' : 'Lumière';
   // A picture projector lit on command carries a lamp: it stays a projector for the author.
   if (mechanism && !(mechanism.type === 'lamp' && isProjector(entity.model))) return mechanismNames[mechanism.type];
+  if (entity.window) return 'Fenêtre du plan';
   if (entity.structure) return structureNames[entity.structure];
   if (entity.form) return `Forme paramétrique · ${formLabel(entity.form.shape)}`;
   const character = characterOf(entity);

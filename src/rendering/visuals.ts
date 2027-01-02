@@ -51,6 +51,8 @@ export interface Visuals {
   readonly doorlight: typeof import('./door-light');
   readonly mist: typeof import('./mist');
   readonly doorspill: typeof import('./door-spill');
+  /** The windows of the floor plan, and what they show when nothing is behind (docs/259). */
+  readonly windows: typeof import('./windows/lot');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -173,5 +175,10 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./door-spill'),
     needs: ({ text }) => /"doors":\[\{/.test(text) && text.includes('"type":"light"'),
+  },
+  windows: {
+    label: 'fenêtres',
+    load: () => import('./windows/lot'),
+    needs: ({ text }) => /"window":\{[^}]*"look"/.test(text),
   },
 });

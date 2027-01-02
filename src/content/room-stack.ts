@@ -1,3 +1,4 @@
+import { isWindow, sillOf } from './windows';
 import { offCorners } from './core-doors';
 import { checkFloorPlan, planSegments } from './floor-plan';
 import { interpretStroke, nextId } from './floor-plan-ops';
@@ -94,14 +95,16 @@ export function stackRoom(whole: FloorPlan, id: string, count: number, raise = f
  * An opening put where the author drops it: `at` on a wall of `storey`, its settings and what commands
  * it kept (same id). Refused when nothing there can hold it.
  */
-export function moveOpening(whole: FloorPlan, id: string, storey: number, at: Point, step: number): { plan: FloorPlan } | { reason: string } {
-  const door = whole.doors.find(item => item.id === id);
+export function moveOpening(whole: FloorPlan, id: string, storey: number, at: Point, step: number, sill?: number): { plan: FloorPlan } | { reason: string } {
+  const own = whole.doors.find(item => item.id === id);
+  // A window goes up and down its wall too: `sill`, its new foot.
+  const door = own && isWindow(own) && sill !== undefined ? { ...own, sill } : own;
   if (!door) return { reason: 'Cette ouverture n’existe plus.' };
   const sp = storeyPlan({ ...whole, doors: whole.doors.filter(item => item.id !== id) }, storey);
   // On the narrow walls of a stairwell (docs/252), as near its corner as an opening may be.
   const spot = offCorners(whole, storey, at, door.width, 0.1);
   const [x, z] = spot ?? at;
-  const made = interpretStroke(sp, [x, z], [x, z], { step: spot ? 0.002 : step, reach: 0.4, click: 0.1, opening: door.kind, look: door.look, width: door.width });
+  const made = interpretStroke(sp, [x, z], [x, z], { step: spot ? 0.002 : step, reach: 0.4, click: 0.1, opening: door.kind, look: door.look, width: door.width, ...(isWindow(door) ? { window: { height: door.height, sill: sillOf(door) } } : {}) });
   if (made.kind === 'invalid') return { reason: made.reason };
   const placed = made.kind === 'opening' ? made.plan.doors.find(item => item.id === made.id) : undefined;
   if (!placed) return { reason: 'Lâchez l’ouverture sur un mur de pièce.' };

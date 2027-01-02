@@ -12,13 +12,15 @@ const hides = (eye: number[], centre: readonly number[], half: number | number[]
 describe('ce que les murs cachent (docs/141)', () => {
   it('la guirlande du grand hall est cachée depuis l’accueil, pas depuis le grand hall ni par le passage', () => {
     const lamp = room.entities.find(entity => entity.id === 'guirlande-16')!;
-    expect(hides([2.2, 1, 4], lamp.position, 0.12)).toBe(true);
+    expect(hides([4.4, 1, 4], lamp.position, 0.12)).toBe(true);
+    // Through the window of the south wall (FENETRES-1).
+    expect(hides([1.9, 1.5, 4], [1.9, 1.5, 9], 0.12)).toBe(false);
     expect(hides([2.2, 1, 9], lamp.position, 0.12)).toBe(false);
     // In line with the open passage of the south wall.
     expect(hides([6.4, 1, 5], [6.4, 0.6, 9], 0.2)).toBe(false);
     // Over the wall, once the storey above is cut away.
-    expect(hides([2.2, 2.4, 4], [2.2, 2.4, 7.4], 0.1)).toBe(true);
-    expect(hides([2.2, 2.4, 4], [2.2, 2.4, 7.4], 0.1, 2)).toBe(false);
+    expect(hides([4.4, 2.4, 4], [4.4, 2.4, 7.4], 0.1)).toBe(true);
+    expect(hides([4.4, 2.4, 4], [4.4, 2.4, 7.4], 0.1, 2)).toBe(false);
   });
 
   it('ne cache jamais ce qu’un rayon peut atteindre', () => {

@@ -1,3 +1,4 @@
+import { isWindow } from './windows';
 import { ductThrough, leadsNowhere, planSegments } from './floor-plan';
 import { CAGE, HUMAN_CAGE } from './floor-plan-cages';
 import { ductHeight, ductWidth } from './floor-plan-ducts';
@@ -85,7 +86,7 @@ function addDoors(plan: FloorPlan, storey: number, add: Add) {
   const segments = planSegments(plan);
   for (const door of plan.doors) {
     const pieces = segments.filter(item => item.door === door);
-    if (!pieces.length || leadsNowhere(plan, door, segments) || ductThrough(plan, door, segments)) continue;
+    if (isWindow(door) || !pieces.length || leadsNowhere(plan, door, segments) || ductThrough(plan, door, segments)) continue;
     const width = Math.max(...pieces.map(item => item.to)) - Math.min(...pieces.map(item => item.from));
     const sides = [pieces[0]!.before, pieces[0]!.after].flatMap(side => side ? [`« ${side.label} »`] : []);
     const word = door.kind === 'crawl' ? 'le passage bas' : door.kind === 'door' || door.kind === 'sliding' ? 'la porte' : 'le passage';

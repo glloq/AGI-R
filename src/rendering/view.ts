@@ -38,6 +38,7 @@ import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, 
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
 import type { JackLot } from './jacks/lot';
+import type { WindowLot } from './windows/lot';
 import type { SlimeLot } from './slime/lot';
 import { slimePlace } from './slime/place';
 import { Outlines, outlinedEntity } from './outline';
@@ -892,6 +893,11 @@ export class View {
     // Read by the browser tests: logic blocks kept out of the picture.
     if (!this.editable) this.renderer.domElement.dataset.backstage = String(backstage);
     if (this.editable) this.scene.add(...this.aids.objects);
+    if (this.stillWindows.length) {
+      const group = this.windows!.still(this.stillWindows);
+      this.scene.add(group);
+      this.outlines.add(group, 'agi-windows');
+    }
     this.statics = statics;
     this.followSight(world.room);
     for (const { entity, start } of this.loosePosters) {
@@ -2547,7 +2553,26 @@ export class View {
     this.chosen = id === undefined ? undefined : { id, jets };
   }
 
+  /** The windows of the plan (docs/259); in play, those that never move wait to be drawn together. */
+  private windows?: WindowLot;
+  private readonly stillWindows: Entity[] = [];
+  private addWindow(entity: Entity) {
+    if (!this.windows) this.zoneResources.push(this.windows = new (visuals.get('windows').WindowLot)(this.kit.body('paint')));
+    if (!this.editable && !this.animated.has(entity.id)) {
+      this.stillWindows.push(entity);
+      return true;
+    }
+    const object = this.windows.one(entity);
+    object.position.set(...entity.position);
+    this.dynamic.push({ entity, object });
+    this.scene.add(object);
+    this.outlines.add(object, this.inkKey(entity));
+    this.bindingDirty = this.reflectionsDirty = true;
+    return true;
+  }
+
   private addEntity(entity: Entity) {
+    if (entity.window) return this.addWindow(entity);
     if (entity.mechanism?.type === 'conveyor') this.beltsLoose = true;
     // Markings are always drawn by the runtime: an imported model can never hide a clue.
     const marking = entity.mechanism?.type === 'decal';
@@ -3002,6 +3027,7 @@ export class View {
     this.bindingDirty = true;
     this.outlines.forget(item!.object);
     item!.object.removeFromParent();
+    if (item!.entity.window) this.windows?.drop(item!.object);
     item!.rig?.dispose();
     if (item!.belt) this.beltsLoose = true;
     item!.belt?.dispose();

@@ -1,3 +1,4 @@
+import { isWindow } from './windows';
 import { cageShape, CAGE, type CageShape } from './floor-plan-cages';
 import { storeyCount, storeyElevation, storeyLabel } from './floor-plan-storeys';
 import type { Rect } from './plan-rects';
@@ -93,7 +94,7 @@ export function shafts(plan: FloorPlan): Core[] {
 
 export const riseOf = (plan: FloorPlan, stairs: Stairs) => storeyElevation(plan, storeyOf(stairs) + 1) - storeyElevation(plan, storeyOf(stairs));
 const doorsOf = (plan: FloorPlan, core: Core) => plan.doors.flatMap(door => {
-  const side = core.storeys.has(storeyOf(door)) ? sideOf(core.rect, door) : undefined;
+  const side = !isWindow(door) && core.storeys.has(storeyOf(door)) ? sideOf(core.rect, door) : undefined;
   return side ? [{ door, side }] : [];
 });
 

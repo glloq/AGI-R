@@ -101,7 +101,7 @@ export interface ShellBox {
   readonly max: readonly [number, number, number];
 }
 
-type ShellEntity = Pick<Entity, 'structure' | 'position' | 'size' | 'tilt'> & { readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear'] };
+type ShellEntity = Pick<Entity, 'structure' | 'position' | 'size' | 'tilt'> & { readonly id?: string; readonly colliders?: Entity['colliders']; readonly shear?: Entity['shear'] };
 
 /**
  * The boxes of the walls and pillars standing in the room (their colliders when they have some),
@@ -135,9 +135,12 @@ const CEILING_GAP = 0.1;
 /** The slabs a wall can stand under: ceilings, and floors of the storeys above. */
 export const ceilingsOf = <T extends ShellEntity>(entities: readonly T[]) => entities.filter(entity => (entity.structure === 'ceiling' || entity.structure === 'floor') && !entity.tilt);
 
+/** The piece of wall under a window goes on from the wall beside it: same shade, whatever its height. */
+const underWindow = (id?: string) => id?.startsWith('plan-sill-') ?? false;
+
 /** The edges of a wall that take the soft shade; under no slab, its top takes none (undefined: no edge). */
-export function edgeShade({ structure, position, size, shear }: ShellEntity, foot: boolean, ceilings: readonly ShellEntity[]): EdgeShade | undefined {
-  if (shear || (size[1] < SHADE_MIN_WALL && structure !== 'lintel')) return undefined;
+export function edgeShade({ id, structure, position, size, shear }: ShellEntity, foot: boolean, ceilings: readonly ShellEntity[]): EdgeShade | undefined {
+  if (shear || (size[1] < SHADE_MIN_WALL && structure !== 'lintel' && !underWindow(id))) return undefined;
   const top = position[1] + size[1] / 2;
   const over = (slab: ShellEntity) => Math.abs(slab.position[1] - slab.size[1] / 2 - top) <= CEILING_GAP
     && [0, 2].every(axis => Math.abs(slab.position[axis]! - position[axis]!) <= (slab.size[axis]! + size[axis]!) / 2 + EPS);
