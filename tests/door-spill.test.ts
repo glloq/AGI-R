@@ -11,7 +11,7 @@ import { RoomLights } from '../src/rendering/room-lights';
 import { World } from '../src/runtime/world';
 
 const lamp = (id: string, z: number, more: object = {}) => ({ id, label: id, position: [0, 2.7, z], size: [0.36, 0.06, 0.12], color: '#ffe5ad', solid: false, mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 7, range: 7, on: true, shadows: false, ...more } }) as unknown as Entity;
-const setup = (lamps: Entity[], kind: 'door' | 'passage' = 'door', north: 'dark' | 'warm' = 'dark') => {
+const setup = (lamps: Entity[], kind: 'door' | 'passage' = 'door', north: 'dark' | 'warm' = 'dark', leaf = true) => {
   const none = { fixtures: { kind: 'none' as const }, theme: 'technical' as const, floor: { material: 'concrete' }, walls: { material: 'plaster' }, ceiling: { material: 'panels' } };
   const plan = { version: 1, height: 2.8, wall: 0.15, rooms: [
     { id: 'sud', label: 'Sud', x: -3, z: 0, width: 6, depth: 6, light: 'dark', ...none },
@@ -21,7 +21,7 @@ const setup = (lamps: Entity[], kind: 'door' | 'passage' = 'door', north: 'dark'
   const lights = new RoomLights(new T.Scene(), new World(room));
   lights.setBudget('normal', false);
   const mask = new RoomLightMask(room.floorPlan, darkRooms(room.floorPlan!, room.entities), false, room.entities);
-  const spill = new DoorSpill(room.floorPlan!, room.entities, lights.glowLamps(), (x, y, z) => lights.roomAt(x, y, z), at => mask.ambienceOf(at));
+  const spill = new DoorSpill(room.floorPlan!, leaf ? room.entities : room.entities.filter(entity => entity.id !== 'plan-door-p'), lights.glowLamps(), (x, y, z) => lights.roomAt(x, y, z), at => mask.ambienceOf(at));
   lights.update(new World(room));
   return { lights, spill, power: () => spill.stills.map(({ room: at, color }) => [at, color.r] as const) };
 };
@@ -66,4 +66,12 @@ it('rien vers une pièce claire, ni entre deux pièces éclairées pareil', () =
   const even = setup([lamp('sud-1', 2.5), lamp('nord-1', -2.5)], 'passage');
   even.spill.update(() => 1);
   for (const [, light] of even.power()) expect(light).toBeCloseTo(0);
+});
+
+it('une porte sans battant dans le niveau reste fermée', () => {
+  const { spill } = setup([lamp('neon', -2.5)]);
+  expect(spill.update(() => 0)).toBe(false);
+  const bare = setup([lamp('neon', -2.5)], 'door', 'dark', false);
+  expect(bare.spill.stills).toHaveLength(1);
+  expect(bare.spill.update(() => 0)).toBe(false);
 });
