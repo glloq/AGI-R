@@ -28,7 +28,7 @@ export const room = (id: string, label: string, [x, z, width, depth]: Rect, them
 
 /** Each room as a box, for its decor, its zone and the tests. */
 export const RECTS = {
-  stockage: [0, 2, 6, 5], accueil: [6, 0, 14, 9], formes: [20, 2, 10, 8], mobilite: [20, 10, 12, 12],
+  stockage: [0, 2, 6, 5], accueil: [6, 0, 14, 9], formes: [20, 2, 10, 8], mobilite: [20, 10, 18, 18],
   observation: [10, 12, 10, 6], fete: [-4, 10, 14, 10], cagibi: [0, 20, 3.4, 4],
 } as const satisfies Record<string, Rect>;
 type PlanDoor = NonNullable<FloorPlanInput['doors']>[number];
@@ -52,8 +52,8 @@ export const SHUT_DOORS: readonly ShutDoor[] = [
   { id: 'service-robots', who: 'robot', text: 'SERVICE\nFERMÉ', side: 'west', at: [6, 8.25] },
   { id: 'adultes', who: 'human', text: 'ADULTES\nINTERDITS', side: 'north', at: [23.6, 2], more: { height: 2 } },
   { id: 'refus', who: 'robot', text: 'REFUSÉES\nPLEIN', side: 'east', at: [30, 8.45] },
-  { id: 'vestiaire', who: 'human', text: 'VESTIAIRE\n(supprimé)', side: 'south', at: [29.6, 22] },
-  { id: 'infirmerie', who: 'robot', text: 'ATELIER\nCOMPLET', side: 'east', at: [32, 11.5] },
+  { id: 'vestiaire', who: 'human', text: 'VESTIAIRE\n(supprimé)', side: 'south', at: [29.6, 28] },
+  { id: 'infirmerie', who: 'robot', text: 'ATELIER\nCOMPLET', side: 'east', at: [38, 11.5] },
   { id: 'archives', who: 'human', text: 'ARCHIVES\n(brûlées)', side: 'north', at: [11.3, 12], more: { height: 2, look: 'wood', tint: '#8a5a3a' } },
   { id: 'recales', who: 'robot', text: 'RECALÉS\nCOMPLET', side: 'south', at: [12, 18] },
   { id: 'cuisine', who: 'human', text: 'CUISINE\n(louée)', side: 'north', at: [-2.2, 10] },
@@ -80,7 +80,7 @@ export type Place = keyof typeof RECTS;
  *     z 7 └─────────┘└───────────────┘└────┬─────┘ z 10
  *     z 10 ┌──────────────┬────────────┬───┴──────┐
  *          │     Fête     ← Observation ← Mobilité │
- *     z 20 └───┬──────────┴────────────┴──────────┘ z 22
+ *     z 20 └───┬──────────┴────────────┴──────────┘ z 28
  *              Cagibi → conduit
  */
 export function niveau1Plan(): FloorPlanInput {
@@ -91,7 +91,7 @@ export function niveau1Plan(): FloorPlanInput {
       room('stockage', 'Local de stockage', RECTS.stockage, 'storage', { light: 'dark', ziaNetwork: 0 }),
       room('accueil', 'Salle d’attente', RECTS.accueil, 'office', { wallBases: WALL_BASES.accueil!, floorZones: [floorZone(RECTS.accueil, [6, 20], [5.45, 9], ['resin', '#cfdbe2'])], height: 3, fixtures: { kind: 'none' }, floor: { material: 'checker', tint: '#cfc6b2' }, walls: { material: 'plaster', tint: '#d9d2bf' } }),
       room('formes', 'Test 1 · Tri', RECTS.formes, 'technical', { wallBases: WALL_BASES.formes!, height: 3.4, light: 'cold', fixtures: { kind: 'glow' }, floor: { material: 'linoleum', tint: '#cfe3ea' }, walls: { material: 'plaster', tint: '#f3e4bd' } }),
-      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { wallBases: WALL_BASES.mobilite!, height: 7.8, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
+      room('mobilite', 'Test 2 · Mobilité', RECTS.mobilite, 'storage', { wallBases: WALL_BASES.mobilite!, height: 12.6, light: 'cold', fixtures: { kind: 'ceiling', density: 25 }, floor: { material: 'wood', tint: '#e8cfa8' }, walls: { material: 'panels', tint: '#c9cfd0' } }),
       room('observation', 'Test 3 · Direction', RECTS.observation, 'lab', { wallBases: WALL_BASES.observation!, floorZones: ([[16, 20], [10, 14]] as const).map(side => floorZone(RECTS.observation, side, [14.55, 15.45], ['carpet', '#d8404a'])), height: 3.6, light: 'dim', fixtures: { kind: 'none' }, floor: { material: 'carpet-tiles', tint: '#e2bba6' }, walls: { material: 'wallpaper', tint: '#dc9a8c' }, ceiling: { material: 'panels', tint: '#8a7470' } }),
       room('fete', 'Salle de cérémonie', RECTS.fete, 'lounge', { height: 4.4, light: 'dim', fixtures: { kind: 'ceiling', density: 25 } }),
       room('cagibi', 'Cagibi', RECTS.cagibi, 'storage', { height: 2.8, light: 'dim' }),
@@ -135,6 +135,8 @@ export interface NiveauPart {
   objectGroups?: Part<'objectGroups'>;
   /** Virtual cameras, for the shots of its reactions. */
   cameras?: NonNullable<Part<'animations'>>['cameras'];
+  /** Animations of its objects, as Animer writes them. */
+  clips?: readonly object[];
 }
 
 // ---- Things on walls and floors --------------------------------------------------------------------

@@ -46,7 +46,7 @@ function niveau1Written(): Room {
     entities: structure => {
       const kit = content(structure);
       for (const part of PARTS) part.entities({ ...kit, structure });
-      kit.add(...PLACES.map(place => roomZone(place, place === 'mobilite' ? 7.6 : 1)));
+      kit.add(...PLACES.map(place => roomZone(place, place === 'mobilite' ? 12.4 : 1)));
       return kit.entities as Entity[];
     },
     links: PARTS.flatMap(part => part.links ?? []),
@@ -61,7 +61,7 @@ function niveau1Written(): Room {
         do: PLACES.map(place => ({ do: 'if' as const, if: { mode: 'all' as const, terms: [{ entity: `zone-${place}`, is: true }] }, then: [add(`temps-${place}`)] })) },
     ],
     dialogues: PARTS.flatMap(part => part.dialogues ?? []),
-    animations: { cameras: PARTS.flatMap(part => part.cameras ?? []) },
+    animations: { clips: PARTS.flatMap(part => part.clips ?? []), cameras: PARTS.flatMap(part => part.cameras ?? []) } as never,
     routes: PARTS.flatMap(part => part.routes ?? []) as Room['routes'],
     objectives: { order: 'sequence', steps: [
       { id: 'connexion', label: 'Se présenter à ZIA', signal: 'connecte', expected: true },
