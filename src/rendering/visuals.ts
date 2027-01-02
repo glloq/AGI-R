@@ -54,6 +54,7 @@ export interface Visuals {
   readonly papers: typeof import('./papers');
   readonly scrapes: typeof import('./scrapes');
   readonly fanshades: typeof import('./fan-shades');
+  readonly panes: typeof import('./panes');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -194,5 +195,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./fan-shades'),
     needs: ({ text }) => /"model":"(fan|greenhouse-fan|pedestal-fan|extractor-fan|vent|vent-cover|cell-bars)"/.test(text),
+  },
+  panes: {
+    label: 'reflets des vitres',
+    optional: true,
+    load: () => import('./panes'),
+    needs: ({ text }) => /"model":"(industrial-window|glass-door|swing-door|trophy-cabinet)"/.test(text),
   },
 });

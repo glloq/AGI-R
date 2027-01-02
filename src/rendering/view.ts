@@ -931,6 +931,13 @@ export class View {
       this.zoneResources.push(this.fanShades = new shades.FanShades(world.room.entities.filter(drawnInPlay)));
       if (this.fanShades.count) this.scene.add(this.fanShades.mesh);
     }
+    const glass = this.editable ? undefined : visuals.loaded('panes');
+    if (glass) {
+      const panes = new glass.Panes(world.room.entities.filter(drawnInPlay), entity => this.dynamic.some(item => item.entity.id === entity.id));
+      this.zoneResources.push(panes);
+      this.scene.add(panes.mesh);
+      for (const { entity, object } of this.dynamic) if (panes.leaves.has(entity.id)) object.add(panes.leaves.get(entity.id)!);
+    }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
       this.living = new living.LivingMachines(statics);
