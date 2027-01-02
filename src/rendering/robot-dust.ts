@@ -50,6 +50,8 @@ export interface Knock {
   /** 0.3 grazing … 1 head-on. */
   readonly strength: number;
   readonly backward: boolean;
+  /** At speed: the picture of its own eyes shakes (GRAPHISME-30). */
+  readonly fierce?: boolean;
 }
 
 export interface Tracks {
@@ -68,6 +70,9 @@ export interface Tracks {
 
 /** The jolt: how long (s), how far the camera goes (m, at most), how fast it swings (rad/s). */
 const JOLT = { lasts: 0.3, far: 0.016, swing: 62 } as const;
+
+/** Seen by its own eyes, a fierce shock: the picture sways like a jelly, sideways then up and down. */
+const RIPPLE = { lasts: 0.55, far: 0.075, swing: 34 } as const;
 
 interface Spark { born: number; readonly at: T.Vector3; readonly to: T.Vector3 }
 interface Puff { born: number; readonly at: T.Vector3; readonly to: T.Vector3; size: number }
@@ -113,6 +118,7 @@ export class RobotDust {
   private knocks: number | undefined;
   private thumps: string | undefined;
   private jolted = { at: -Infinity, force: 0 };
+  private shaken = { at: -Infinity, force: 0 };
   /** Puffs in the last picture, and sparks. */
   flying = 0;
   shining = 0;
@@ -164,8 +170,10 @@ export class RobotDust {
     this.wheel = tracks.wheel;
     const { knock } = tracks;
     if (knock && this.knocks !== undefined && knock.count !== this.knocks && knock.metal) this.strike(tracks, knock);
+    if (knock?.fierce && this.knocks !== undefined && knock.count !== this.knocks) this.shaken = { at: tracks.seconds, force: knock.strength };
     this.knocks = knock?.count;
-    const { thump } = tracks;
+    const { thump } = tracks, came = this.thumps !== undefined && thump?.count !== this.thumps;
+    if (came && thump!.force >= 0.6) this.shaken = { at: tracks.seconds, force: thump!.force };
     if (thump && this.thumps !== undefined && thump.count !== this.thumps && tracks.onFloor) {
       this.ring(tracks, thump.force);
       this.jolted = { at: tracks.seconds, force: thump.force };
@@ -193,6 +201,14 @@ export class RobotDust {
   jolt(seconds: number) {
     const age = (seconds - this.jolted.at) / JOLT.lasts;
     return age >= 0 && age < 1 ? -JOLT.far * this.jolted.force * (1 - age) * (1 - age) * Math.cos(age * JOLT.lasts * JOLT.swing) : 0;
+  }
+
+  /** How its own view is bent now: how far sideways at the top, how much taller. Undefined at rest. */
+  ripple(seconds: number): readonly [number, number] | undefined {
+    const age = (seconds - this.shaken.at) / RIPPLE.lasts;
+    if (age < 0 || age >= 1) return undefined;
+    const far = RIPPLE.far * this.shaken.force * (1 - age) ** 2, turn = age * RIPPLE.lasts * RIPPLE.swing;
+    return [far * Math.sin(turn), 1 + far * 0.6 * Math.sin(turn * 1.3)];
   }
 
   /** Sparks where its front (or its rear) met the metal, thrown back from it. */

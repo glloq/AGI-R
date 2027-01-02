@@ -482,6 +482,8 @@ export class View {
   /** Comes with the dust (`loadDust`): none in Éco. */
   private glint?: Glint;
   private presses?: Presses;
+  /** Its projection is bent by a shock (GRAPHISME-30). */
+  private bent = false;
   /** How much the view is widened by the speed (degrees, GRAPHISME-25). */
   private rush = 0;
   private rushAt = 0;
@@ -2016,6 +2018,18 @@ export class View {
       this.camera.near = near;
       this.expose('cameraNear', String(near));
       this.camera.updateProjectionMatrix();
+    }
+    // By its own eyes, a fierce shock sways the picture: its projection is bent, no pass more.
+    const ripple = hideRobot && !shot && !this.still && !this.steadyIndicators ? this.robotDust?.ripple(world.seconds) : undefined;
+    if (ripple || this.bent) {
+      this.camera.updateProjectionMatrix();
+      if (ripple) {
+        this.camera.projectionMatrix.elements[4]! += ripple[0] * this.camera.projectionMatrix.elements[0]!;
+        this.camera.projectionMatrix.elements[5]! *= ripple[1];
+        this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+      }
+      this.bent = ripple !== undefined;
+      this.changes++;
     }
     this.hideUnseen(world);
   }
@@ -3790,7 +3804,7 @@ export class View {
       if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;
     }
-    if (this.robotDust.update({ ...tracks, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
+    if (this.robotDust.update({ ...tracks, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward, fierce: world.bumpFierce }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
   }
 
   private async addBeam() {
