@@ -126,3 +126,32 @@
 .zia-badge { flex: none; }
 /* The phone open: a message of another AI is announced beside it, not under it. */
 @media (min-width: 700px) { .stage:has(.zia-phone:not([hidden])) .zia-notify { left: calc(50% - 156px); width: min(440px, calc(100% - 340px)); } }
+
+/* JOUEUR-2: each AI in her own colours (--zia-ink, --zia-bg, set with data-ai), with her own way to come in. Transforms only, once per arrival. */
+.zia-notify[data-ai] { background: color-mix(in srgb, var(--zia-bg) 88%, #000a); border-color: color-mix(in srgb, var(--zia-ink) 55%, transparent); }
+.zia-notify[data-ai] .zia-avatar, .zia-bubble[data-ai] .zia-avatar { border-color: var(--zia-ink); background: var(--zia-bg); }
+.zia-bubble[data-ai] { background: color-mix(in srgb, var(--zia-bg) 84%, transparent); border-color: color-mix(in srgb, var(--zia-ink) 50%, transparent); }
+.zia-phone[data-ai] { background: color-mix(in srgb, var(--zia-bg) 42%, #0a0e0d); }
+.zia-phone[data-ai] .zia-phone-head { background: color-mix(in srgb, var(--zia-ink) 9%, var(--zia-bg)); }
+.zia-phone[data-ai] .zia-phone-message { background: color-mix(in srgb, var(--zia-ink) 13%, transparent); }
+.zia-phone[data-ai] .zia-phone-type { border-color: color-mix(in srgb, var(--zia-ink) 20%, transparent); }
+.zia-phone[data-ai] .zia-phone-input { border-color: color-mix(in srgb, var(--zia-ink) 35%, transparent); }
+.zia-phone[data-ai] .zia-phone-send { background: var(--zia-ink); color: var(--zia-bg); }
+/* ZIA nods; Rouge knocks twice; Bleu comes in steps; Gris fades in and tilts her head; Roux springs up and shakes. */
+[data-ai="noir"] { --ai-in: ai-stamp .18s ease-in; --ai-face: ai-knock .6s ease-out .15s; }
+[data-ai="bleu"] { --ai-in: ai-slide .36s steps(7); --ai-face: ai-scan .8s steps(8) .3s; }
+[data-ai="gris"] { --ai-in: ai-fade .7s ease-out; --ai-face: ai-tilt 1.6s ease-in-out .4s; }
+[data-ai="roux"] { --ai-in: ai-spring .42s cubic-bezier(.3, 1.7, .5, 1); --ai-face: ai-shake .7s ease-in-out .3s; }
+.zia-notify[data-ai] { animation: var(--ai-in, zia-drop .25s ease-out); }
+.zia-notify[data-ai] .zia-avatar, .zia-phone[data-ai] .zia-phone-head .zia-avatar, .zia-bubble[data-ai] .zia-avatar, .zia-phone-contact[data-ai]:not([data-unread="0"]) .zia-avatar { animation: var(--ai-face, ai-nod .8s ease-in-out .2s); }
+@keyframes ai-stamp { from { scale: 1.12; opacity: 0; } }
+@keyframes ai-slide { from { translate: -60px 0; opacity: 0; } }
+@keyframes ai-fade { from { opacity: 0; } }
+@keyframes ai-spring { from { translate: 0 26px; opacity: 0; } }
+@keyframes ai-nod { 25%, 70% { translate: 0 3px; } 48% { translate: 0 -1px; } }
+@keyframes ai-knock { 20%, 60% { scale: 1.16; } 40%, 80% { scale: 1; } }
+@keyframes ai-scan { 30% { translate: -4px 0; } 70% { translate: 4px 0; } }
+@keyframes ai-tilt { 30%, 65% { rotate: -14deg; } }
+@keyframes ai-shake { 20%, 60% { rotate: 13deg; translate: 0 -2px; } 40%, 80% { rotate: -13deg; } }
+[data-ai][data-calm], [data-ai][data-calm] .zia-avatar { animation: none !important; }
+@media (prefers-reduced-motion: reduce) { .zia-notify[data-ai], [data-ai] .zia-avatar { animation: none !important; } }

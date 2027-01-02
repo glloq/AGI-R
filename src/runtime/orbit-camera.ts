@@ -138,6 +138,25 @@ export function placeOrbit(
   };
 }
 
+/** How far the sides are looked at (m), and the free width from which a passage starts to be tight, then is. */
+export const TIGHT = { reach: 1.2, from: 1.4, full: 0.9, closer: 0.22 } as const;
+const AXES = [[1, 0], [Math.SQRT1_2, Math.SQRT1_2], [0, 1], [-Math.SQRT1_2, Math.SQRT1_2]] as const;
+
+/**
+ * JOUEUR-2: how tight the place round `target` is, 0 (open) to 1: the free width of its narrowest
+ * axis, whichever way R-01 faces. A single wall beside it does not count: the other side is free.
+ */
+export function tightness([x, y, z]: Vec3, obstruction: (start: Vec3, end: Vec3, margin: number) => number) {
+  const { reach, from, full } = TIGHT;
+  let width = 2;
+  for (const [dx, dz] of AXES) {
+    let free = 0;
+    for (const way of [reach, -reach]) free += obstruction([x, y, z], [x + dx * way, y, z + dz * way], 0);
+    width = Math.min(width, free);
+  }
+  return Math.max(0, Math.min(1, (from - width * reach) / (from - full)));
+}
+
 /** Angle kept between the gaze and the robot when a wall forces the camera up (about 22°). */
 const LEAD_ANGLE = 0.38;
 

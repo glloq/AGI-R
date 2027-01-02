@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createClosedRoom } from '../src/content/room-builder';
-import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, ORBIT_LIMITS, orbitLook, placeOrbit, roomInterior } from '../src/runtime/orbit-camera';
+import { adjustOrbit, defaultOrbit, interiorReach, orbitDirection, ORBIT_LIMITS, orbitLook, placeOrbit, roomInterior, tightness } from '../src/runtime/orbit-camera';
 import { World } from '../src/runtime/world';
 import reference from '../src/content/reference.json';
 
@@ -176,4 +176,21 @@ test('le curseur du zoom de l’éditeur suit la taille de la salle, en échelle
   expect(sliderToZoom(0, smallRange)).toBeCloseTo(smallRange.max, 9);
   expect(zoomToSlider(sliderToZoom(0.37, largeRange), largeRange)).toBeCloseTo(0.37, 9);
   expect(zoomToSlider(500, largeRange)).toBe(0);
+});
+
+test('JOUEUR-2 : un passage étroit se mesure dans tous les sens, un seul mur n’en est pas un', () => {
+  // Two walls `width` apart along a line turned by `angle`, R-01 `aside` from the middle.
+  const corridor = (width: number, angle = 0, aside = 0) => (start: number[], end: number[]) => {
+    const across = (end[0]! - start[0]!) * Math.cos(angle) + (end[2]! - start[2]!) * Math.sin(angle);
+    if (Math.abs(across) < 1e-9) return 1;
+    return Math.min(1, (across > 0 ? width / 2 - aside : width / 2 + aside) / Math.abs(across));
+  };
+  expect(tightness([0, 0.3, 0], () => 1)).toBe(0);
+  expect(tightness([0, 0.3, 0], corridor(0.8))).toBe(1);
+  expect(tightness([0, 0.3, 0], corridor(0.8, 0.39))).toBe(1);
+  expect(tightness([0, 0.3, 0], corridor(2))).toBe(0);
+  // Against one side or in the middle, the same passage is as tight: the camera does not breathe.
+  expect(tightness([0, 0.3, 0], corridor(1.1, 0, 0.3))).toBeCloseTo(tightness([0, 0.3, 0], corridor(1.1)), 6);
+  // Against a wall of a large room.
+  expect(tightness([0, 0.3, 0], corridor(6, 0, 2.75))).toBe(0);
 });

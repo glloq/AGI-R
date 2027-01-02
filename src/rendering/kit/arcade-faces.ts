@@ -1,4 +1,4 @@
-import { BufferGeometry, Color, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace, type Object3D } from 'three';
+import { AdditiveBlending, BufferGeometry, DoubleSide, Color, CanvasTexture, Float32BufferAttribute, Mesh, MeshBasicMaterial, SRGBColorSpace, type Object3D } from 'three';
 import { CABINET_COLORS, gameLook, inkOn, MINI_GAMES, ALL_MINI_GAME_IDS, type MiniGameId } from '../../content/mini-games';
 import { miniGameIcon } from '../../content/mini-game-icons';
 import { arcadeMarqueeLayout, arcadeScreenLayout } from '../../content/terminal-screen';
@@ -159,6 +159,38 @@ export function glassTexture(game: MiniGameId, look: Look | undefined, width: nu
   return texture;
 }
 
+/** The screen's light on the floor: how far round the foot of the cabinet (m), and how strong at its heart. */
+export const SPILL = { far: 1.05, strong: 0.16 } as const;
+
+/**
+ * JOUEUR-2: the floor round a cabinet takes a little of its screen's colour. A drawing that fades out,
+ * in the cabinet's frame, not a light: nothing else is lit, no shader changes, one draw call.
+ */
+export function screenSpill(size: Vec3, game: MiniGameId, look?: Look) {
+  const tint = new Color(look?.accent ?? CABINET_COLORS[game]);
+  const positions: number[] = [], colors: number[] = [], index: number[] = [];
+  const sides = 20, rings = [[0, 1], [0.35, 0.72], [0.65, 0.28], [1, 0]] as const;
+  for (const [far, strong] of rings) for (let k = 0; k < sides; k++) {
+    const angle = k / sides * 2 * Math.PI;
+    positions.push(Math.cos(angle) * far * SPILL.far, 0.005 - size[1] / 2, size[2] / 2 + 0.1 + Math.sin(angle) * far * SPILL.far);
+    for (const part of [tint.r, tint.g, tint.b]) colors.push(part * strong * SPILL.strong);
+  }
+  for (let ring = 0; ring < rings.length - 1; ring++) for (let k = 0; k < sides; k++) {
+    const a = ring * sides + k, b = ring * sides + (k + 1) % sides;
+    index.push(a, b, a + sides, b, b + sides, a + sides);
+  }
+  const geometry = new BufferGeometry();
+  geometry.setAttribute('position', new Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('color', new Float32BufferAttribute(colors, 3));
+  geometry.setIndex(index);
+  // The same settings as the light under the doors (door-light.ts): the same program.
+  const mesh = new Mesh(geometry, new MeshBasicMaterial({ vertexColors: true, transparent: true, blending: AdditiveBlending, fog: false, depthWrite: false, side: DoubleSide, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3 }));
+  mesh.name = 'agir-arcade-spill';
+  // A click on the lit floor chooses the floor, not the cabinet.
+  mesh.raycast = () => undefined;
+  return mesh;
+}
+
 /**
  * Lot BA-1 (docs/94, greg 2026-12-14): the faces of an arcade cabinet that follow its game, the
  * title on the lit marquee and the game's picture on the screen, as ONE small unlit mesh (one draw
@@ -167,6 +199,8 @@ export function glassTexture(game: MiniGameId, look: Look | undefined, width: nu
  */
 export class ArcadeFaces {
   readonly mesh: Mesh<BufferGeometry, MeshBasicMaterial>;
+  /** Its light on the floor; none in Éco. */
+  readonly spill: ReturnType<typeof screenSpill> | undefined;
   /** The kit's light part, taken out of the cabinet while the faces carry its triangles. */
   private readonly light: Mesh | undefined;
   private readonly parent: Object3D | undefined;
@@ -175,7 +209,8 @@ export class ArcadeFaces {
    * `painted`: called when the picture changes after the first frame (the icon loads). `cabinet`:
    * the kit visual; its light part (the indicator) is joined to the faces: one draw call less.
    */
-  constructor(size: Vec3, game: MiniGameId, painted: () => void = () => undefined, cabinet?: Object3D, color = '#ffffff', look?: Look) {
+  constructor(size: Vec3, game: MiniGameId, painted: () => void = () => undefined, cabinet?: Object3D, color = '#ffffff', look?: Look, spill = false) {
+    this.spill = spill ? screenSpill(size, game, look) : undefined;
     const marquee = arcadeMarqueeLayout(size);
     const screen = arcadeScreenLayout(size);
     const lift = screen.half[2] + 0.004;
@@ -198,10 +233,14 @@ export class ArcadeFaces {
   /** The indicator: the lights glow full when the cabinet is on, dimmed otherwise. */
   lit(on: boolean) {
     this.mesh.material.color.setScalar(on ? 1 : 0.72);
+    this.spill?.material.color.setScalar(on ? 1 : 0.6);
   }
 
   dispose() {
     this.mesh.removeFromParent();
+    this.spill?.removeFromParent();
+    this.spill?.geometry.dispose();
+    this.spill?.material.dispose();
     // The kit visual goes back to its pool whole.
     if (this.light && this.parent) this.parent.add(this.light);
     this.mesh.geometry.dispose();

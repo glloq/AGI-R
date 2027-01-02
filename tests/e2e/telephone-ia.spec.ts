@@ -52,6 +52,8 @@ test('Téléphone : menu des IA, conversations séparées, réponse à Rouge san
   await field.press('Enter');
   await expect(phone.locator('.zia-phone-mine')).toHaveText('la plante verte');
   await expect(phone).toContainText('Exact.');
+  // JOUEUR-2: the phone wears the colours of the AI it shows.
+  await expect(phone).toHaveAttribute('data-ai', 'noir');
   await expect(phone).not.toContainText('De rien');
   await expect(field).toBeHidden();
   await expect(wifi).toHaveAttribute('data-unread', '');

@@ -111,3 +111,21 @@
   .mg-card p { margin-top: 6px; font-size: .88rem; }
   .mg-card-actions { margin-top: 10px; }
 }
+
+/* JOUEUR-2: a game won. The board lights up once in the colour of the game, the card pops, squares fly out from behind it. */
+.mini-game-window:not([data-calm]) .mg-veil.mg-won { animation: mg-flash .7s ease-out; }
+.mini-game-window:not([data-calm]) .mg-won .mg-card { animation: mg-pop .45s cubic-bezier(.3, 1.6, .5, 1); }
+.mini-game-window:not([data-calm]) .mg-won .mg-card-head strong { animation: mg-pop .5s cubic-bezier(.3, 1.9, .5, 1) .12s backwards; }
+.mini-game-window:not([data-calm]) .mg-veil.mg-won::before, .mini-game-window:not([data-calm]) .mg-veil.mg-won::after {
+  content: ''; grid-area: 1 / 1; width: 9px; height: 9px; opacity: 0; color: var(--mg-accent); background: currentColor;
+  box-shadow: -210px -70px, -150px -150px #6fdc8c, -70px -185px #ffd257, 30px -195px, 120px -160px #6fdc8c, 205px -90px #ffd257, 235px 15px, 190px 110px #6fdc8c, 90px 165px #ffd257, -25px 180px, -125px 150px #6fdc8c, -220px 70px #ffd257;
+  animation: mg-burst .9s cubic-bezier(.1, .7, .4, 1); }
+.mini-game-window:not([data-calm]) .mg-veil.mg-won::after { width: 5px; height: 5px; rotate: 17deg; animation-duration: 1.2s; }
+.mg-won .mg-card { grid-area: 1 / 1; z-index: 1; }
+/* The puzzle tables have no card: the frame of the board answers. */
+.mini-game-window[data-mini-game-solved="true"]:not(.mg-play, [data-calm]) .mg-stage { animation: mg-solved 1s ease-out; }
+@keyframes mg-flash { from { background: color-mix(in srgb, var(--mg-accent) 55%, transparent); } }
+@keyframes mg-pop { from { scale: .7; opacity: 0; } }
+@keyframes mg-burst { from { scale: .15; opacity: 1; } 60% { opacity: 1; } to { scale: 1.25; opacity: 0; } }
+@keyframes mg-solved { 25% { box-shadow: inset 0 0 0 4px #6fdc8c, inset 0 0 60px #6fdc8c80; } }
+@media (prefers-reduced-motion: reduce) { .mini-game-window :is(.mg-veil, .mg-card, .mg-card-head strong, .mg-stage) { animation: none !important; } .mg-veil::before, .mg-veil::after { content: none !important; } }
