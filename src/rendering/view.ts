@@ -1892,7 +1892,8 @@ export class View {
       // Held there until R-01 plays.
       if (this.transition) this.transition.start = now;
     }
-    const progress = this.transition ? Math.min(1, (now - this.transition.start) / this.transition.ms) : 1;
+    // The laser coming out ends the glide: it is fired where the camera looks.
+    const progress = this.transition ? Math.min(1, Math.max((now - this.transition.start) / this.transition.ms, (look.laser ?? 0) * 1.3)) : 1;
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
     const hideRobot = (look.firstPerson && progress > 0.8) || this.hiddenIds.has('@robot');
     // The spotlight is parented to the robot. In first person its housing is hidden independently.
