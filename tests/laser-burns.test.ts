@@ -27,4 +27,10 @@ describe('marque du laser (docs/257)', () => {
     burns.update([], 3 + BURN.stays, () => wall);
     expect(burns.mesh.visible).toBe(false);
   });
+
+  it('tout est dans la scène dès la création, caché, pour que le préchauffage le prépare', () => {
+    const scene = new Scene();
+    new LaserShow(scene);
+    expect(scene.children.map(({ name, visible }) => [name, visible])).toEqual([['laser-shots', false], ['laser-burns', false], ['laser-hatch', false]]);
+  });
 });

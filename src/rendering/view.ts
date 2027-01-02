@@ -756,7 +756,7 @@ export class View {
   /** Run of the background shader warm-up; a new run or dispose() stops the previous one. */
   private warmRun = 0;
   /** Light sets to warm (set by the session), kept for the robot model that arrives later. */
-  private warmPlan?: { lamp: boolean; spots: number };
+  private warmPlan?: { lamp: boolean; laser?: boolean; spots: number };
   /** The head lamp counts among the lights of the room, lit or not: one set of programs for both. */
   private lampSteady = false;
   /** The lamp's shadow map once something was drawn in it. */
@@ -3644,16 +3644,19 @@ export class View {
     if (rest.size) for (const entity of world.room.entities) top(entity, entity.position, rest.get(entity.id) ?? 0);
     return spots;
   }
-  private laserLoading = false;
+  private laserLoading?: Promise<void>;
   private laserTicks = 1;
-  /** The hatch and the shots (docs/165): with the first image of a level where R-01 has the laser, else with the first shot. */
-  private async loadLaser() {
-    if (this.laserLoading) return;
-    this.laserLoading = true;
+  /** The hatch and the shots (docs/165): with the first image of a level where R-01 has the laser, else with the first shot. The warm-up waits for them: the shots and their marks are linked ahead. */
+  private loadLaser() {
+    return this.laserLoading ??= this.addLaser().catch(() => undefined);
+  }
+
+  private async addLaser() {
     const [{ LaserShow }, { LASER }, { LifeBars }] = await Promise.all([import('./laser-show'), import('../runtime/laser'), import('./life-bars')]);
     if (this.disposed) return;
     this.laserTicks = LASER.shown;
     this.laserShow = new LaserShow(this.scene);
+    if (this.profile === 'eco') this.laserShow.burns.mesh.removeFromParent();
     this.lifeBars = new LifeBars(this.scene);
     this.changes++;
   }
@@ -3688,8 +3691,8 @@ export class View {
   }
 
   /** What play loads on demand and the warm-up links ahead; also asked by the preparation of « Tester » (play-warmup.ts). */
-  async loadEffects(lamp = true) {
-    await Promise.all([lamp && this.loadBeam().catch(() => undefined), this.profile !== 'eco' && this.loadDust()]);
+  async loadEffects(lamp = true, laser = false) {
+    await Promise.all([lamp && this.loadBeam().catch(() => undefined), this.profile !== 'eco' && this.loadDust(), laser && this.loadLaser()]);
   }
 
   private loadDust() {
@@ -3734,7 +3737,7 @@ export class View {
    * all in the frame that lit the lamp (LAMPE-1). Called again for what comes later (robot model,
    * slimes, another profile); what was already drawn is skipped.
    */
-  warmShaders(plan: { lamp: boolean; spots: number }) {
+  warmShaders(plan: { lamp: boolean; laser?: boolean; spots: number }) {
     this.warmPlan = plan;
     this.rewarm();
   }
@@ -3745,7 +3748,7 @@ export class View {
    * capsule made its opening a slide show. No frame of the room is drawn meanwhile. Resolves when
    * it is through, or after WARM_AHEAD_MS (the frames then pay what is left).
    */
-  async warmAhead(plan: { lamp: boolean; spots: number }, progress: (share: number) => void) {
+  async warmAhead(plan: { lamp: boolean; laser?: boolean; spots: number }, progress: (share: number) => void) {
     // R-01 first: arriving later, it would need a pass of its own, in the middle of the opening.
     await Promise.race([this.robotArrival, new Promise<void>(resolve => { setTimeout(resolve, ROBOT_ARRIVAL_MS); })]);
     if (this.disposed) return;
@@ -3770,8 +3773,8 @@ export class View {
     void this.warmSteps(run, this.warmPlan).catch(() => undefined).finally(() => { if (run === this.warmRun) this.warmFirst?.end(); });
   }
 
-  private async warmSteps(run: number, plan: { lamp: boolean; spots: number }) {
-    await this.loadEffects(plan.lamp);
+  private async warmSteps(run: number, plan: { lamp: boolean; laser?: boolean; spots: number }) {
+    await this.loadEffects(plan.lamp, plan.laser);
     const live = () => run === this.warmRun && !this.disposed && !this.renderer.getContext().isContextLost();
     if (!live()) return;
     // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
