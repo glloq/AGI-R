@@ -1588,7 +1588,9 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     }, said);
     const segments = planSegments(level);
     const sides = segments.filter(item => item.door === here).flatMap(item => [item.before, item.after]).filter(room => room !== undefined && !room.open);
-    const rise = doorBase(here, segments) - Math.min(...sides.map(room => roomFloorY(room)));
+    const floors = sides.map(room => roomFloorY(room));
+    // Out of a stairwell, the opening is at the lower floor and its steps are sunk into the higher one.
+    const rise = (door.kind === 'crawl' ? doorBase(here, segments) : Math.max(doorBase(here, segments), ...floors)) - Math.min(...floors);
     const climbs = doorClimbs(level, segments).some(item => item.door === here && item.steps.length > 0);
     const heights: HTMLElement[] = [];
     if (sides.length > 1 && rise > 0.05 && rise <= 4) {
