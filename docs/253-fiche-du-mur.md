@@ -16,8 +16,17 @@ Demande de greg (2027-01-01) : une étude d'usage de l'outil qui construit les p
 - **Fiche de pièce** : nom, taille et style d'abord ; le reste est replié, et chaque ligne repliée dit sa valeur.
 - **Outil trié** : « Choisir et modifier », « Tracer », « Dans le sol » ; les options d'un tracé n'apparaissent que pendant ce tracé.
 
-Le revêtement, les plinthes et le bas de mur valent toujours pour tous les murs de la pièce, et la fiche le dit.
+Les plinthes et le bas de mur valent pour tous les murs de la pièce, et la fiche le dit.
+
+## Un revêtement pour un seul mur (PIECES-32)
+
+Demande de greg (2027-01-02). Dans la fiche du mur, « Revêtement pour » : **Toute la pièce** (comme avant) ou **Ce mur seul**.
+
+- Un mur a deux côtés, un par pièce : chaque côté garde le sien. « Ce mur » est tout le mur vu de la pièce choisie, d'un angle à l'autre, même s'il longe plusieurs pièces de l'autre côté.
+- Le revêtement couvre aussi le dessus et les côtés des ouvertures. Il suit le mur déplacé, la pièce copiée, empilée ou haute. Une pièce coupée en deux : le mur neuf prend le revêtement de la pièce.
+- Changer les murs ou le style de la pièce ne touche pas les murs qui ont le leur. La fiche de la pièce les compte, et « Tous comme la pièce » les y ramène.
+- Exemple : Complexe, accueil, mur nord en brique (à gauche au départ).
 
 ## Données
 
-Aucun champ de niveau ne change. Un pan déplacé seul donne à sa pièce une autre taille, comme le plan l'écrivait déjà.
+PIECES-27 à 31 : aucun champ de niveau ne change. PIECES-32 : `rooms[].wallFinishes`, facultatif (`side`, `rank`, `finish`, `src/content/wall-finishes.ts`) ; un niveau sans lui est construit comme avant. `side` est le mur vu de l'intérieur ; `rank` distingue les murs d'un même côté dans une pièce en L (0 : le plus à l'ouest ou au nord). Un pan déplacé seul donne à sa pièce une autre taille, comme le plan l'écrivait déjà.

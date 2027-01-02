@@ -19,6 +19,7 @@ import { liftProblems, withStoreyLifts } from './floor-plan-lifts';
 import { withClearRises } from './door-rise';
 import { tallRoomProblems, voidProblems, wellProblems, wellRect, withOnePieceTallWalls, withStoreyVoids } from './floor-plan-voids';
 import { inRoom, roomCeilingY, roomFloorY } from './room-rects';
+import { keptWallFinishes, wallFinishAt, type FinishSide } from './wall-finishes';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
 import { parsedPlan } from './parsed-plan';
@@ -77,8 +78,9 @@ export interface Segment {
 /**
  * A room given new rectangles: merged where they can be, the largest as the main rectangle and
  * the others as parts. Refused (Error) when nothing is left or the room would be under 1 m.
+ * `cut`: the room was divided or joined (its new walls take the room's covering, PIECES-32).
  */
-export function withRects<T extends PlanRoom>(room: T, rects: readonly Rect[]): T {
+export function withRects<T extends PlanRoom>(room: T, rects: readonly Rect[], cut = false): T {
   const [main, ...parts] = normalize(rects);
   if (!main) throw new Error(`« ${room.label} » disparaîtrait : supprimez-la avec la Main.`);
   if (main.width < 1 - EPS || main.depth < 1 - EPS) throw new Error(`« ${room.label} » ferait moins de 1 m : refusé.`);
@@ -86,6 +88,11 @@ export function withRects<T extends PlanRoom>(room: T, rects: readonly Rect[]): 
   const next = { ...room, x: main.x, z: main.z, width: main.width, depth: main.depth } as T;
   if (parts.length) next.parts = parts;
   else delete next.parts;
+  if (room.wallFinishes) {
+    const kept = keptWallFinishes(room, next, cut);
+    if (kept.length) next.wallFinishes = kept;
+    else delete next.wallFinishes;
+  }
   return next;
 }
 
@@ -1184,6 +1191,9 @@ const finishOf = (finish: Finish) => {
 };
 const colourOf = (finish: Finish, fallback: string) => finish.tint ?? fallback;
 
+/** The covering of a stretch of wall on its first side, for what shows one colour only. */
+const segmentFinish = ({ axis, line, before, after }: Segment) => wallFinishAt((before ?? after)!, axis === 'x' ? (before ? 'north' : 'south') : before ? 'west' : 'east', line);
+
 /** The face materials of a wall box: each side gets the walls of the room it faces. */
 function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<Entity['surface']> {
   const faces: Record<string, ReturnType<typeof finishOf>> = {};
@@ -1196,10 +1206,15 @@ function wallSurface(plan: FloorPlan, position: Vec3, size: Vec3): NonNullable<E
   const alongX = w >= d;
   const aside = (face: string) => (alongX ? face === 'west' || face === 'east' : face === 'north' || face === 'south');
   for (const [face, [px, pz]] of Object.entries(sides)) {
-    const room = roomAt(plan, px, pz) ?? (aside(face)
-      ? (alongX ? roomAt(plan, px, pz - 0.05) ?? roomAt(plan, px, pz + 0.05) : roomAt(plan, px - 0.05, pz) ?? roomAt(plan, px + 0.05, pz))
-      : undefined);
-    if (room) faces[face] = finishOf(room.walls);
+    const side = face as FinishSide;
+    const facing = roomAt(plan, px, pz);
+    if (facing) faces[face] = finishOf(wallFinishAt(facing, side, side === 'north' || side === 'south' ? pz : px));
+    else if (aside(face)) {
+      // In the covering of the wall it opens (PIECES-32).
+      const low = alongX ? roomAt(plan, px, pz - 0.05) : roomAt(plan, px - 0.05, pz);
+      const room = low ?? (alongX ? roomAt(plan, px, pz + 0.05) : roomAt(plan, px + 0.05, pz));
+      if (room) faces[face] = finishOf(wallFinishAt(room, alongX ? (low ? 'north' : 'south') : low ? 'west' : 'east', alongX ? z : x));
+    }
   }
   return { ...finishOf(EXTERIOR), faces };
 }
@@ -1403,7 +1418,7 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
         const size: Vec3 = segment.axis === 'x' ? [b - a, high - low, wall] : [wall, high - low, b - a];
         entities.push({
           id: `plan-wall-${++count}`, label: `Mur · ${names.join(' / ')}`, structure: 'wall', solid: true,
-          position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
+          position, size, color: colourOf(segmentFinish(segment), '#b9b4aa'),
           surface: wallSurface(plan, position, size),
         } as Entity);
       };
@@ -1428,8 +1443,8 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       const surface = wallSurface(plan, position, size);
       entities.push(...withDuctHoles({
         id: `plan-lintel-${door.id}`, label: `Linteau · ${[segment.before, segment.after].filter(Boolean).map(room => room!.label).join(' / ')}`, structure: 'lintel', solid: true,
-        position, size, color: colourOf((segment.before ?? segment.after)!.walls, '#b9b4aa'),
-        surface: { ...surface, faces: { ...surface.faces, bottom: finishOf((segment.before ?? segment.after)!.walls) } },
+        position, size, color: colourOf(segmentFinish(segment), '#b9b4aa'),
+        surface: { ...surface, faces: { ...surface.faces, bottom: finishOf(segmentFinish(segment)) } },
       } as Entity, pierced.ducts, segment.axis, segment.line, wall));
     }
   }

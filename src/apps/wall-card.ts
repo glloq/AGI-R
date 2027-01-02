@@ -7,6 +7,7 @@ import type { FloorPlan, Room } from '../content/room';
 import { OPENING_DEFAULTS, type WallRun } from '../content/floor-plan';
 import { openingCommanded, OPENING_NEEDS_LEAF } from '../content/plan-openings';
 import { openPan, panKind, panRooms, setPan, type PanOpening, type WallPan } from '../content/wall-pans';
+import { ownFinish, ownWalls, roomWallAt, withoutWallFinishes, withWallFinish } from '../content/wall-finishes';
 import { skirtingFields, skirtingText } from './skirting-fields';
 import { surfacePresetPicker } from './surface-preset-picker';
 import { wallBaseFields, wallBaseText } from './wall-base-fields';
@@ -49,6 +50,18 @@ export const wallName = (pan: WallPan) => {
   const rooms = panRooms(pan);
   return rooms.length > 1 ? rooms.map(room => room.label).join(' / ') : `${rooms[0]?.label ?? ''}, mur extérieur`;
 };
+
+const WALL_NAMES = { north: 'nord', south: 'sud', west: 'ouest', east: 'est' } as const;
+
+/** Under the covering of a room's walls: how many keep their own, and the way back (nothing when none does). */
+export function ownWallsNote(room: PlanRoom, edit: (make: (room: PlanRoom) => PlanRoom, done: string) => void): HTMLElement[] {
+  const count = ownWalls(room);
+  if (!count) return [];
+  const all = el('button', { type: 'button', className: 'link-button', title: 'Retirer le revêtement propre à ces murs' }, 'Tous comme la pièce');
+  all.dataset.wallFinishReset = room.id;
+  all.onclick = () => edit(withoutWallFinishes, 'Tous les murs ont le revêtement de la pièce');
+  return [el('p', { className: 'hint' }, count > 1 ? `${count} murs gardent leur propre revêtement. ` : 'Un mur garde son propre revêtement. ', all)];
+}
 
 /** An opening added to the pan, said; the same for the card and the « + » of the view. */
 export function addToPan(host: Pick<WallCardHost, 'edit'>, shown: Pick<WallShown, 'pan' | 'along'>, kind: PanOpening) {
@@ -108,19 +121,32 @@ export function wallCard(host: WallCardHost, shown: WallShown): HTMLElement {
     root.append(more);
   }
 
-  // Its covering, on each side: it holds for every wall of that room.
+  // Its covering, on each side: the room's, or its own (PIECES-32).
   const side = rooms.find(room => room.id === shown.side) ?? rooms[0];
   if (side) {
     root.append(el('b', {}, 'Revêtement'));
-    if (rooms.length > 1) root.append(row('Côté du mur', ...rooms.map(room => pick(`Côté « ${room.label} »`, `Régler les murs de « ${room.label} »`, room === side, { wallSide: room.id }, () => host.setSide(room.id)))));
+    if (rooms.length > 1) root.append(row('Côté du mur', ...rooms.map(room => pick(`Côté « ${room.label} »`, `Régler ce mur vu de « ${room.label} »`, room === side, { wallSide: room.id }, () => host.setSide(room.id)))));
     const level = { room: () => host.level() };
+    const after = side.id === pan.after?.id;
+    const wall = roomWallAt(side, pan.axis === 'x' ? (after ? 'north' : 'south') : after ? 'west' : 'east', pan.line);
+    const own = wall && ownFinish(side, wall);
+    const others = ownWalls(side);
+    if (wall) root.append(row('Revêtement pour',
+      pick('Toute la pièce', own ? 'Ce mur reprend le revêtement des autres murs de la pièce' : 'Le revêtement choisi va sur les murs de la pièce', !own, { wallFinish: 'room' }, () => {
+        if (own) host.editRoom(side.id, room => withWallFinish(room, wall, undefined), 'Ce mur reprend le revêtement de la pièce');
+      }),
+      pick('Ce mur seul', 'Ce mur garde son propre revêtement, de ce côté ; les autres murs ne changent pas', Boolean(own), { wallFinish: 'own' }, () => {
+        if (!own) host.editRoom(side.id, room => withWallFinish(room, wall, room.walls), 'Ce mur a son propre revêtement : choisissez-le');
+      })));
     root.append(
-      el('p', { className: 'hint' }, `Sur tous les murs de « ${side.label} ».`),
-      surfacePresetPicker('walls', side.walls, next => host.editRoom(side.id, room => {
+      el('p', { className: 'hint' }, own ? `Seulement le mur ${WALL_NAMES[wall!.side]} de « ${side.label} », de ce côté.` : `Sur ${others ? 'les autres' : 'tous les'} murs de « ${side.label} ».`),
+      surfacePresetPicker('walls', own ?? side.walls, next => host.editRoom(side.id, room => {
+        if (own) return withWallFinish(room, wall!, next);
         const custom = { ...room, walls: next };
         delete custom.theme;
         return custom;
-      }, 'Murs de la pièce changés'), level),
+      }, own ? 'Revêtement de ce mur changé' : 'Murs de la pièce changés'), level),
+      ...(own ? [] : ownWallsNote(side, (make, done) => host.editRoom(side.id, make, done))),
       fold('skirting', 'Plinthes', skirtingText(side), { planRoomSkirtings: side.id }, skirtingFields(side, (make, done) => {
         opened.add('skirting');
         host.editRoom(side.id, make, done);
