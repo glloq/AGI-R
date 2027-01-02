@@ -41,6 +41,8 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 | **GRAPHISME-5** traces des chenilles sur environ 7 m, poussière au départ et au freinage | `src/rendering/robot-dust.ts`, à la demande : deux dessins | 0,7 à 1,3 % |
 | **GRAPHISME-6** grains de poussière dans la lampe, vue robot comprise | `src/rendering/lamp-beam.ts` : 420 points placés par le shader de sommet | 0,1 à 1,7 % |
 | **GRAPHISME-7** voyants qui clignotent, écrans qui défilent | `src/rendering/living-machines.ts`, rangée `living` de `visuals.ts` : chargé si le niveau a une de ces machines, un seul dessin | 0,7 à 0,9 % |
+| **GRAPHISME-8** étincelles quand R-01 cogne du métal ; marque du laser qui refroidit puis s'efface en 12 s | `robot-dust.ts` ; `laser-show.ts` (`Burns`), chargé avec le laser | nul hors du choc ou du tir |
+| **GRAPHISME-9** souffle de poussière et image secouée de 1,6 cm au plus pendant 0,3 s, quand R-01 se déplie ou retombe lourdement | `robot-dust.ts` ; pas de secousse avec les animations réduites | nul hors du moment |
 
 **Total avec les sols nets** : Usine salle de pause + 16 %, Usine couloir + 6 %, Complexe accueil + 10 %. Les sols nets en font presque tout ; les quatre autres ensemble restent proches du bruit (1,7 %). En Éco : aucun écart au-delà du bruit, les programmes sont les mêmes qu'avant. **NON QUALIFIÉ** : rendu logiciel, où le filtrage des textures coûte bien plus que sur une carte graphique.
 
@@ -48,6 +50,7 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 
 - **Une vue au repos reste au repos.** Les traces s'effacent avec la distance roulée, pas avec le temps. Les grains dérivent avec les images dessinées pour une autre raison. Les machines demandent deux images par seconde, seulement quand l'une d'elles est à l'image à moins de 12 m, jamais avec les animations réduites.
 - **Un voyant qui clignote ne dit rien du jeu.** Un objet qui a un mécanisme (lampe, terminal, écran d'une IA) n'est jamais touché : ses couleurs sont des indices.
+- Le métal est celui des sons (`entityFamily`) : l'étincelle va avec le bruit. Une marque de laser ne se pose que sur ce qui ne bouge pas.
 - Les traces ne se posent que sur les sols de la pièce : ni tapis, ni caisse, ni plateforme, qui bougeraient sans elles.
 
 ### Essais montrés, pas dans le jeu
