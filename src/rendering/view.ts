@@ -34,7 +34,7 @@ import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './project
 import { installVivid } from './vivid';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
-import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
+import { ambience, darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
 import type { JackLot } from './jacks/lot';
@@ -1698,7 +1698,7 @@ export class View {
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
     this.glint?.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
-    this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco');
+    this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco', room => ambience(this.lighting!) * this.roomMask.ambienceOf(room), this.renderer.toneMappingExposure);
     if (this.doorSpill?.update(id => this.leaves.get(id) ?? 0)) {
       this.roomLights.through(this.doorSpill.stills);
       this.changes++;
