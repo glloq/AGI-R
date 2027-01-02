@@ -45,7 +45,7 @@ describe.each([['niveau-1', niveau1Room], ['usine', usineRoom]] as const)('pièc
 describe('le niveau 1 exporté', () => {
   const game = roomSchema.parse(gameLevel(niveau1Room()).room);
   it('montre l’accueil dès le local de stockage, par le passage bas', () => {
-    expect(seenFrom(game, [4.2, 0.2, 4.5], shut)).toEqual(['stockage', 'accueil']);
+    expect(seenFrom(game, [4.2, 0.2, 4.5], shut)).toEqual(['stockage', 'accueil', 'sas']);
   });
 
   it('dessine toutes les pièces d’un jeu exporté avant, sans ouverture dans son plan', () => {

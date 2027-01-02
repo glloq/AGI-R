@@ -79,7 +79,8 @@ it('planche de vue (docs/206) : chaque ligne est plus petite que celle du dessus
 
 it('KAKEMONO-1 : un affichage sur support cache ce qui est derrière lui, une affiche collée au mur reste une peinture', () => {
   const shared = new SharedDecals();
-  const drawnWith = (id: string) => atlasDecal(niveau1Room().entities.find(entity => entity.id === id)!, shared, (_id, use) => use({} as CanvasImageSource))!.material;
+  const banner = niveau1Room().entities.find(entity => entity.id === 'totem-pub-1')!;
+  const drawnWith = (id: string) => atlasDecal({ ...banner, id }, shared, (_id, use) => use({} as CanvasImageSource))!.material;
   const banners = ['totem-pub-1', 'totem-pub-2'].map(drawnWith);
   for (const material of banners) expect(material).toMatchObject({ transparent: false, depthWrite: true });
   // Same page of the atlas: one material, so one draw call for all of them.

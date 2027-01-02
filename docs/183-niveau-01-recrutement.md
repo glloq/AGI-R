@@ -8,8 +8,8 @@ Demande de greg (2026-12-24) : le premier vrai niveau. R-01 se réveille dans un
 
 | Pièce | Fichier (`src/content/maps/niveau-1/`) | Ce qui s'y passe |
 | --- | --- | --- |
-| 00 Stockage | `00-stockage.ts` | Capsule parmi d'autres boîtes, ouvertes, vides ou défoncées. R-01 lève la tête tout seul pendant que la porte s'ouvre (`raiseHead`). Batterie qui se remplit depuis 50 %, sortie basse. Pas de réseau, donc pas de ZIA. |
-| 01 Accueil | `01-accueil.ts` | Côté humains, l'employé du mois encadré (photo, plaque, plante verte). Côté robots, chargeurs universels et stands « force robotique ». Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
+| 00 Stockage | `00-stockage.ts` | La réserve des candidats : 35 capsules R-02 à R-36 sur leurs étagères, toutes ouvertes et vides (greg, 2 janvier 2027). Seule celle de R-01 sert encore. R-01 lève la tête tout seul pendant que la porte s'ouvre (`raiseHead`). Batterie qui se remplit depuis 50 %, sortie basse. Pas de réseau, donc pas de ZIA. |
+| 01 Accueil | `01-accueil.ts` | Le hall de l'entreprise : les visiteurs entrent par un sas vitré (pièce `sas`, côté nord), trouvent la banque d'accueil, puis l'attente sur son tapis. La porte du hall s'ouvre, celles de la rue jamais. Derrière la banque, l'employé du mois encadré (photo, plaque, plante verte). Côté robots, chargeurs universels et stand « force robotique ». Entretien au téléphone par choix, disquette « Hauteur de vue » : la tête relevée se débloque et ouvre les tests. |
 | 02 Tri | `02-formes.ts` | Une grande table de jeu d'enfant : trois trous, trois pièces à pousser dedans. La pièce ne tombe que si R-01 est derrière la ligne. Tout dans le trou carré = réussi. Rangées par forme = ZIA recommence. |
 | 03 Mobilité | `03-mobilite.ts` | Le saut est donné à l'entrée. 43 étapes (`COURSE`) jusqu'à 10,3 m, en sept parties, avec six points de reprise. La pièce mesure 18 × 18 m, 12,6 m de haut. Le dernier palier cède une seule fois. La sortie est une porte battante, à pousser. |
 | 04 Direction | `04-observation.ts` | La porte se ferme. Sur le rond, l'estrade tourne R-01 vers l'écran de Rouge, puis monte pendant que les projecteurs s'allument ; un plan de caméra (`vue-rouge`) montre les deux. Suivent une musique tendue très basse, puis sa question au téléphone, en texte libre. Elle presse tant que rien n'est écrit. |
@@ -22,12 +22,12 @@ Demande de greg (2026-12-25) : « chercher à mieux habiller le niveau 1 ». Une
 
 | Pièce | Identité |
 | --- | --- |
-| Stockage | Noir, capsules en veille (points bleus), sortie basse dessinée en vert |
-| Accueil | Deux époques : lambris usé et file d'attente au nord, stand neuf, sol clair et LED bleues au sud, portique « humains / robots » |
+| Stockage | Sombre : un hublot de secours montre juste assez les capsules vides ; quai de livraison, table d'emballage, sortie basse dessinée en vert |
+| Accueil | Deux époques : granito, lambris usé, banque, fenêtres et salon au nord ; panneaux neufs, sol en résine et LED bleues au sud |
 | Test 1 | Salle de jeux pour tout-petits : murs crème et bleu, formes géantes, anneaux, boulier, tapis en mousse, mobile |
 | Test 2 | Gymnase : parquet, murs rembourrés, repères de hauteur tous les 2 m, jusqu'à 10 m, fosse, espalier, bannières |
 | Test 3 | Tribunal : boiseries, papier peint rouge, rideaux, table vide sous l'écran de Rouge, plaques JURÉ 1 à 3 et présentoirs (absent, excusé, en attente de sélection), affiches de chefs et d'industrie en face, anneau rouge de l'estrade |
-| Fête | Rayonnages garnis, guirlandes lumineuses, rideaux de scène, gâteau, cadeaux, photos des fêtes passées |
+| Fête | Huit rayonnages pleins en ligne contre les murs ; devant eux, neuf tas de cartons et de bazar qui prennent plus du tiers du sol (testé) ; tapis rouge libre, petite table, guirlandes lumineuses, rideaux de scène, gâteau, cadeaux, photos des fêtes passées |
 
 Ce qui brille est un tracé `glow`, qui n'éclaire rien et ne coûte pas de lampe. La porte de la fête est en bois et non plus
 vitrée : fermée, elle cache la pièce suivante, qui n'est donc plus dessinée. Le niveau approche des 800 objets
