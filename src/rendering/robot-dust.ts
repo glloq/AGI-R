@@ -1,5 +1,7 @@
 import * as T from 'three';
 import { TRACK_SPAN } from './floor-wear';
+import type { Entity } from '../content/room';
+import { FloorStrokes } from './floor-strokes';
 import { particlePicture, PICTURE_CELLS } from './particles/picture';
 
 /** In the same download: both come with the warm-up of a level, never in Éco. */
@@ -13,6 +15,7 @@ export { Glint } from './glint';
  * - sparks where it knocks metal (GRAPHISME-8), out in half a second.
  * - a breath of dust all round when it unfolds or comes down hard, and a small jolt of the picture
  *   (GRAPHISME-9).
+ * - wet prints after a puddle (GRAPHISME-20): those of water dry, those of oil stay longer.
  * One draw call each; prints and dust are lit by the lamps like the floor, the sparks shine alone.
  */
 
@@ -75,8 +78,25 @@ const quads = (count: number) => {
 };
 const always = (seed: number) => { const x = Math.sin(seed * 12.9898) * 43758.5453; return x - Math.floor(x); };
 
+/** After a puddle: how far its tracks stay wet (m), and how long the marks last (s). */
+const WET = { water: { far: 1.3, lasts: 14, strength: 0.34, tint: [0.03, 0.035, 0.04] }, oil: { far: 2, lasts: 60, strength: 0.6, tint: [0.012, 0.01, 0.008] } } as const;
+/** The edge of the film of a puddle, about (puddles.ts): its share of the half sides. */
+const FILM_EDGE = 0.72;
+
+/** The puddle at a place of the floor. */
+export function puddleAt(pools: readonly Entity[], x: number, y: number, z: number) {
+  return pools.find(({ position: [px, py, pz], size: [w, , d], angle = 0 }) => {
+    if (Math.abs(py - y) > 0.06) return false;
+    const turn = angle * Math.PI / 180, dx = x - px, dz = z - pz;
+    return Math.hypot((dx * Math.cos(turn) - dz * Math.sin(turn)) / w, (dx * Math.sin(turn) + dz * Math.cos(turn)) / d) * 2 < FILM_EDGE;
+  });
+}
+
 export class RobotDust {
   readonly group = new T.Group();
+  private readonly wet = new FloorStrokes(130, 'wet-prints');
+  /** How wet each track still is (0 to 1), and with what. */
+  private readonly soaked = [{ left: 0, oil: false }, { left: 0, oil: false }];
   private readonly picture = particlePicture();
   private readonly prints: T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>;
   private readonly cloud: T.Mesh<T.BufferGeometry, T.MeshLambertMaterial>;
@@ -96,7 +116,7 @@ export class RobotDust {
   flying = 0;
   shining = 0;
 
-  constructor() {
+  constructor(private readonly pools: readonly Entity[] = []) {
     const ground = new T.BufferGeometry();
     ground.setAttribute('position', new T.BufferAttribute(new Float32Array(PRINTS * 24), 3).setUsage(T.DynamicDrawUsage));
     ground.setAttribute('normal', new T.BufferAttribute(new Float32Array(PRINTS * 24).map((_, k) => (k % 3 === 1 ? 1 : 0)), 3));
@@ -128,7 +148,7 @@ export class RobotDust {
       mesh.visible = false;
     }
     this.group.name = 'robot-dust';
-    this.group.add(this.prints, this.cloud, this.glints);
+    this.group.add(this.prints, this.wet.mesh, this.cloud, this.glints);
   }
 
   /** Follows the tracks; true when something drawn changed. */
@@ -151,8 +171,8 @@ export class RobotDust {
     }
     this.thumps = thump?.count;
     // All three: each has to go on whatever the others do.
-    const dust = this.fly(tracks.seconds, camera), sparks = this.shine(tracks.seconds, camera);
-    return dust || sparks || printed;
+    const dried = this.wet.update(tracks.seconds), dust = this.fly(tracks.seconds, camera), sparks = this.shine(tracks.seconds, camera);
+    return dust || sparks || printed || dried;
   }
 
   /** Dust pushed out all round it. */
@@ -229,7 +249,21 @@ export class RobotDust {
     }
   }
 
-  private print({ at: [x, y, z], heading, onFloor, scale }: Tracks) {
+  /** What a track that went through a puddle leaves further on. */
+  private soak(track: number, x: number, y: number, z: number, corners: () => number[], step: number, seconds: number) {
+    const state = this.soaked[track]!, pool = puddleAt(this.pools, x, y, z);
+    if (pool) {
+      state.left = 1;
+      state.oil = pool.liquid === 'oil';
+      return;
+    }
+    if (state.left < 0.06) return;
+    const { far, lasts, strength, tint } = WET[state.oil ? 'oil' : 'water'];
+    this.wet.lay(corners(), { tint, strength: strength * Math.min(1, state.left * 1.3), lasts: lasts * (0.5 + 0.5 * state.left) }, seconds);
+    state.left *= Math.exp(-step / far);
+  }
+
+  private print({ at: [x, y, z], heading, onFloor, scale, seconds }: Tracks) {
     if (!onFloor) {
       this.last = undefined;
       return false;
@@ -248,6 +282,12 @@ export class RobotDust {
       const share = run * step / way, slot = this.laid++ % PRINTS;
       const px = last.x + (x - last.x) * share, py = last.y + (y - last.y) * share + LIFT, pz = last.z + (z - last.z) * share;
       for (let track = 0; track < 2; track++) {
+        const aside = (track ? 1 : -1) * PRINT.middle * scale;
+        // The whole belt is wet: a wide bar, its slant still seen between two.
+        if (this.pools.length) this.soak(track, px - ahead[1] * aside, y, pz + ahead[0] * aside, () => [[-1, -1], [1, -1], [1, 1], [-1, 1]].flatMap(([across, along]) => {
+          const way = track ? 1 : -1, out = across! * way * PRINT.wide / 2, side = way * (PRINT.middle + out) * scale, length = (along! * STEP * 0.36 + out) * scale;
+          return [px + ahead[0] * length - ahead[1] * side, py + 0.0005, pz + ahead[1] * length + ahead[0] * side];
+        }), step, seconds);
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([across, along], corner) => {
           // `across`: from its inner end to its outer one; the left is turned over, its corners too.
           const way = track ? 1 : -1, out = across! * way * PRINT.wide / 2;
@@ -294,6 +334,7 @@ export class RobotDust {
 
   /** Nothing of it (Éco, another level). */
   clear() {
+    this.wet.clear();
     this.laid = this.flying = this.shining = 0;
     this.last = undefined;
     this.prints.visible = this.cloud.visible = this.glints.visible = false;
@@ -303,6 +344,7 @@ export class RobotDust {
   dispose() {
     this.group.removeFromParent();
     this.picture.dispose();
+    this.wet.dispose();
     for (const mesh of [this.prints, this.cloud, this.glints]) {
       mesh.geometry.dispose();
       mesh.material.dispose();

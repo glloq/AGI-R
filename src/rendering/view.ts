@@ -877,6 +877,7 @@ export class View {
       if (this.breeze.mesh) this.scene.add(this.breeze.mesh);
       this.zoneResources.push(this.breeze);
     }
+    this.playing = this.editable ? undefined : world.room.entities;
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -1700,7 +1701,8 @@ export class View {
       this.changes++;
     }
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
-    this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
+    const lively = this.profile !== 'eco' && !this.steadyIndicators;
+    this.breeze?.update(world.seconds, this.camera, this.dynamic, lively);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -3693,6 +3695,8 @@ export class View {
   /** What the grilles blow on (GRAPHISME-10), in the game only. */
   private breeze?: Breeze;
   private puddles?: Puddles;
+  /** The objects of the level, in the game only. */
+  private playing?: readonly Entity[] | undefined;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
   private mist?: Mist | undefined;
@@ -3716,7 +3720,7 @@ export class View {
   private loadDust() {
     return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint }) => {
       if (this.disposed) return;
-      this.robotDust = new RobotDust();
+      this.robotDust = new RobotDust(this.playing?.filter(wetFloor));
       this.glint = new Glint(this.outlines);
       this.scene.add(this.robotDust.group);
       this.changes++;
@@ -3729,14 +3733,14 @@ export class View {
       return;
     }
     const { wheel } = world.motion;
+    const ground = world.groundEntity, at = world.player;
+    const onFloor = !world.airborne && !world.sinking && this.robot.visible && (ground ? ground.structure !== undefined && !ground.mechanism : Math.abs(at[1]) < 0.01);
+    const tracks = { at, heading: world.heading, wheel, onFloor, scale };
     if (!this.robotDust) {
       if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;
     }
-    const under = world.groundEntity;
-    const onFloor = !world.airborne && !world.sinking && this.robot.visible && (under ? under.structure !== undefined && !under.mechanism : Math.abs(world.player[1]) < 0.01);
-    const [x, y, z] = world.player;
-    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
+    if (this.robotDust.update({ ...tracks, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
   }
 
   private async addBeam() {
