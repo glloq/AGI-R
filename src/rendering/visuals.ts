@@ -55,6 +55,7 @@ export interface Visuals {
   readonly scrapes: typeof import('./scrapes');
   readonly fanshades: typeof import('./fan-shades');
   readonly panes: typeof import('./panes');
+  readonly liftlights: typeof import('./lift-lights');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -201,5 +202,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./panes'),
     needs: ({ text }) => /"model":"(industrial-window|glass-door|swing-door|trophy-cabinet)"/.test(text),
+  },
+  liftlights: {
+    label: 'lumières des cabines d’ascenseur',
+    optional: true,
+    load: () => import('./lift-lights'),
+    needs: ({ text }) => text.includes('"type":"elevator"') && text.includes('Paroi de la cabine'),
   },
 });

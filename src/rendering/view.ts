@@ -20,6 +20,7 @@ import type { Puddles } from './puddles';
 import type { Papers } from './papers';
 import type { Scrapes } from './scrapes';
 import type { FanShades } from './fan-shades';
+import type { LiftLights } from './lift-lights';
 import type { Presses } from './presses';
 import type { Sway } from './sway';
 import type { DoorLight } from './door-light';
@@ -942,6 +943,11 @@ export class View {
       this.scene.add(panes.mesh);
       for (const { entity, object } of this.dynamic) if (panes.leaves.has(entity.id)) object.add(panes.leaves.get(entity.id)!);
     }
+    const lifts = this.editable ? undefined : visuals.loaded('liftlights');
+    if (lifts) {
+      this.zoneResources.push(this.liftLights = new lifts.LiftLights(world.room.entities));
+      for (const { mesh } of this.liftLights.cabins) this.scene.add(mesh);
+    }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
       this.living = new living.LivingMachines(statics);
@@ -1738,6 +1744,7 @@ export class View {
     this.breeze?.update(world.seconds, this.camera, this.dynamic, lively, { at: world.player, top: world.player[1] + world.body.height, radius: world.size.radius, heading: world.heading, speed: world.motion.wheel });
     if (this.puddles?.update(world.seconds, this.camera, lively, at => world.obstruction(this.camera.position.toArray(), at as [number, number, number], 0, undefined, 'camera') > 0.97) || this.breeze?.swinging) this.changes++;
     if (this.fanShades?.update(world.seconds, this.camera, lively)) this.changes++;
+    if (this.liftLights?.update(world.seconds, lift => world.position(lift), lively)) this.changes++;
     if (this.presses?.update(world.seconds, world.strikes, () => this.dynamic.find(item => item.entity.id === world.strikeTarget), lively)) this.changes++;
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
@@ -3759,6 +3766,7 @@ export class View {
   private papers?: Papers;
   private scrapes?: Scrapes;
   private fanShades?: FanShades;
+  private liftLights?: LiftLights;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
   private mist?: Mist | undefined;
