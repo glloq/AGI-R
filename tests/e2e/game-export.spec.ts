@@ -32,7 +32,9 @@ test('carte Complexe exportée pour le jeu : fichier réduit, rouvert puis joué
   // Only what plays: of the plan's openings, where they are and their size (the rooms in sight are
   // followed through them; their leaves are objects), no default values, walls without a name.
   expect(level.floorPlan.doors.map((door: { id: string }) => door.id)).toEqual(expect.arrayContaining(['porte-rouge', 'porte-sombre']));
-  for (const door of level.floorPlan.doors) expect(['id', 'storey', 'x', 'z', 'kind', 'width', 'height', 'auto']).toEqual(expect.arrayContaining(Object.keys(door)));
+  // A window also keeps how its light comes in: its sill, model, view and glass (docs/259).
+  const light = (kind: string) => (kind === 'window' ? ['sill', 'pane', 'view', 'tint'] : []);
+  for (const door of level.floorPlan.doors) expect(['id', 'storey', 'x', 'z', 'kind', 'width', 'height', 'auto', ...light(door.kind)]).toEqual(expect.arrayContaining(Object.keys(door)));
   expect(text).not.toContain('"autoplay":false');
   expect(level.entities.find((entity: { structure?: string }) => entity.structure === 'wall').label).toBe('-');
   await expect(page.locator('[data-edit-status]')).toContainText(/exporté pour le jeu \(.* ko au lieu de .* ko/);
