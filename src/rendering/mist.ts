@@ -4,6 +4,9 @@ import { roomCeilingY, roomFloorY, roomRects, roomTint } from '../content/room-r
 import type { DoorLamp } from './door-light';
 import { storeyFloor } from './room-mask';
 
+/** A lamp as the mist reads it: its power and how lit it is now, spots included. */
+type MistLamp = Omit<DoorLamp, 'candela'> & { readonly power: number; readonly level: number };
+
 /**
  * The mist of a room (GRAPHISME-17, docs/257): its author's choice, none by default. It fills the
  * box of the room and stops at its walls: seen through a door from a clear room, it starts at the
@@ -81,9 +84,9 @@ install();
 export class Mist {
   /** Given to the scene: Three.js then asks every material for its fog, which is this mist. */
   readonly fog = new T.Fog(0);
-  private readonly lamps: readonly (readonly DoorLamp[])[];
+  private readonly lamps: readonly (readonly MistLamp[])[];
 
-  constructor(private readonly boxes: readonly MistBox[], lamps: readonly DoorLamp[], private readonly ambient: number) {
+  constructor(private readonly boxes: readonly MistBox[], lamps: readonly MistLamp[], private readonly ambient: number) {
     this.lamps = boxes.map(box => lamps.filter(lamp => lamp.room === box.room));
   }
 
@@ -115,7 +118,7 @@ export class Mist {
 }
 
 /** The mist of a level, undefined when no room has any. `ambient`: the ambience of the level. */
-export function mistOf(plan: FloorPlan | undefined, lamps: readonly DoorLamp[], ambient: number) {
+export function mistOf(plan: FloorPlan | undefined, lamps: readonly MistLamp[], ambient: number) {
   const boxes = plan ? mistBoxes(plan) : [];
   return boxes.length ? new Mist(boxes, lamps, ambient / STANDARD_LIGHTING.ambient) : undefined;
 }

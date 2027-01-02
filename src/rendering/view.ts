@@ -34,7 +34,7 @@ import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './project
 import { installVivid } from './vivid';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
-import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
+import { ambience, darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
 import { acquireRenderer, releaseRenderer } from './renderer-pool';
 import type { PartsLot } from './parts/lot';
 import type { JackLot } from './jacks/lot';
@@ -151,7 +151,7 @@ const ROBOT_INK = 'robot';
 const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } as const;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { pushOnly } from '../runtime/action-spots';
-import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
+import { orbitLook, placeOrbit, roomInterior, TIGHT, tightness, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
 import type { HandGesture } from '../content/hand-traits';
@@ -233,6 +233,8 @@ export interface RobotLook extends PhotoAim {
    * shot, or from the robot's eye, to the game's view (INTRO_TRANSITION instead of VIEW_TRANSITION).
    */
   slowTransition?: boolean;
+  /** JOUEUR-2: R-01 is about to play, without a start capsule: the camera waits farther back, then settles behind it. */
+  arriving?: boolean;
   /** R-01's laser (docs/165): 0 behind its hatch, 1 out; absent, it has none. Out, the camera looks over its head. */
   laser?: number | undefined;
 }
@@ -676,6 +678,8 @@ export class View {
   private transition?: { start: number; position: T.Vector3; quaternion: T.Quaternion; toRobot: boolean; ms: number };
   /** The last picture was a cinematic shot (the next one may glide from it, lot ROBOT-2). */
   private wasShot = false;
+  /** How much closer the tight place R-01 is in brings the camera (0 to 1, eased). */
+  private tight = 0;
   private robotView = false;
 
   /** True while the camera glides between views (a photo waits for the robot's own eye). */
@@ -1704,7 +1708,7 @@ export class View {
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
     this.glint?.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
-    this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco');
+    this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco', room => ambience(this.lighting!) * this.roomMask.ambienceOf(room), this.renderer.toneMappingExposure);
     if (this.doorSpill?.update(id => this.leaves.get(id) ?? 0)) {
       this.roomLights.through(this.doorSpill.stills);
       this.changes++;
@@ -1843,6 +1847,16 @@ export class View {
       this.transition = { start: now, position: this.camera.position.clone(), quaternion: this.camera.quaternion.clone(), toRobot: look.firstPerson, ms: glide };
     }
     this.wasShot = Boolean(look.cinematic);
+    if (look.arriving && !look.cinematic && !look.firstPerson) {
+      if (!this.cameraReady) {
+        const from = new T.PerspectiveCamera();
+        from.position.set(...placeOrbit(target.toArray(), { ...orbit, pitch: orbit.pitch + 0.3, distance: orbit.distance * 1.6 }, this.interior, world.obstructionAround(target.toArray(), orbit.distance * 1.6, 'camera')).position);
+        from.lookAt(target);
+        this.transition = { start: now, position: from.position, quaternion: from.quaternion, toRobot: false, ms: INTRO_TRANSITION };
+      }
+      // Held there until R-01 plays.
+      if (this.transition) this.transition.start = now;
+    }
     const progress = this.transition ? Math.min(1, (now - this.transition.start) / this.transition.ms) : 1;
     // The robot body hides once the camera is almost in its head (and shows at once on the way out).
     const hideRobot = (look.firstPerson && progress > 0.8) || this.hiddenIds.has('@robot');
@@ -1914,16 +1928,22 @@ export class View {
       this.settling = false;
     } else {
       this.camera.up.set(0, 1, 0);
+      const now = performance.now();
+      const elapsed = this.lastCameraTime === undefined ? Infinity : Math.min(0.25, (now - this.lastCameraTime) / 1000);
+      this.lastCameraTime = now;
+      // JOUEUR-2: a tight passage brings the camera a little closer, slowly (a doorway hardly shows).
+      const tight = this.editable ? 0 : tightness(target.toArray(), world.obstructionAround(target.toArray(), TIGHT.reach, 'camera'));
+      this.tight += (tight - this.tight) * (1 - Math.exp(-elapsed * 2.5));
+      if (Math.abs(tight - this.tight) < 0.005) this.tight = tight;
+      const close = { ...orbit, distance: orbit.distance * (1 - TIGHT.closer * this.tight) };
       // Editor: the camera is free; the walls and ceiling in the way are cut away below.
       const placed = this.editable && this.focus
         ? placeOrbit(target.toArray(), orbit, undefined, () => 1)
-        : placeOrbit(target.toArray(), orbit, this.interior, world.obstructionAround(target.toArray(), orbit.distance, 'camera'));
+        : placeOrbit(target.toArray(), close, this.interior, world.obstructionAround(target.toArray(), close.distance, 'camera'));
       // Smooth camera: eases towards the placement (no snapping when a wall forces a new view),
       // jumps on teleports and large changes. Frames continue only until it has settled.
-      const now = performance.now();
       const goal = new T.Vector3(...placed.position);
-      const step = this.lastCameraTime === undefined ? 1 : 1 - Math.exp(-Math.min(0.25, (now - this.lastCameraTime) / 1000) * 14);
-      this.lastCameraTime = now;
+      const step = 1 - Math.exp(-elapsed * 14);
       // In play, a camera forced up by a wall looks ahead of the robot (editor: at the focus).
       const look = new T.Vector3(...(this.focus ? target.toArray() : orbitLook(target.toArray(), placed, orbit)));
       if (!this.cameraReady || this.smoothed.distanceTo(goal) > 1.2) {
@@ -1939,6 +1959,7 @@ export class View {
         this.smoothed.copy(goal);
         this.smoothedLook.copy(look);
       }
+      if (this.tight !== tight) this.settling = true;
       this.camera.position.copy(this.smoothed);
       this.camera.lookAt(this.smoothedLook);
       if (this.editable && this.focus && (this.pivotShown || this.pivot?.group.visible)) this.placePivot(world);
@@ -2698,7 +2719,7 @@ export class View {
     }
     else if (compact) {
       const current = () => !this.disposed && this.dynamic.find(item => item.object === object);
-      void import('./kit/arcade-shell').then(module => module.loadShell(compact, localSize(entity), entity.mechanism, () => this.changes++)).then(shell => {
+      void import('./kit/arcade-shell').then(module => module.loadShell(compact, localSize(entity), entity.mechanism, () => this.changes++, this.profile !== 'eco')).then(shell => {
         const item = current();
         if (!item) { shell.dispose(); return; }
         object.add(shell.scene);
@@ -2706,6 +2727,7 @@ export class View {
         item.indicator = shell.lit;
         shell.lit(item.lit === true);
         if (outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
+        if (shell.spill) object.add(shell.spill);
         this.bindingDirty = this.shadowsDirty = this.reflectionsDirty = true;
         this.changes++;
       }).catch(error => {
@@ -2721,8 +2743,8 @@ export class View {
       // Its module comes with the first cabinet: a room without one never loads it.
       void import('./kit/arcade-faces').then(({ ArcadeFaces, cabinetGame, cabinetLook }) => {
         if (this.disposed || !this.dynamic.some(item => item.entity.id === entity.id && item.object === object) || this.arcadeFaces.has(entity.id)) return;
-        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++, object, entity.color, cabinetLook(entity.mechanism));
-        object.add(faces.mesh);
+        const faces = new ArcadeFaces(localSize(entity), cabinetGame(entity.mechanism), () => this.changes++, object, entity.color, cabinetLook(entity.mechanism), this.profile !== 'eco');
+        object.add(faces.mesh, ...faces.spill ? [faces.spill] : []);
         this.arcadeFaces.set(entity.id, faces);
         // The faces carry the indicator's triangles from now on: they follow its state.
         const item = this.dynamic.find(candidate => candidate.object === object);
