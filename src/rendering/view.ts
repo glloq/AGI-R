@@ -17,6 +17,7 @@ import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
+import type { Scrapes } from './scrapes';
 import type { DoorLight } from './door-light';
 import type { Mist } from './mist';
 import type { DoorSpill } from './door-spill';
@@ -878,6 +879,11 @@ export class View {
       this.zoneResources.push(this.breeze);
     }
     this.playing = this.editable ? undefined : world.room.entities;
+    const scrapes = this.editable ? undefined : visuals.loaded('scrapes');
+    if (scrapes) {
+      this.zoneResources.push(this.scrapes = new scrapes.Scrapes());
+      this.scene.add(this.scrapes.mesh);
+    }
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -3697,6 +3703,7 @@ export class View {
   private puddles?: Puddles;
   /** The objects of the level, in the game only. */
   private playing?: readonly Entity[] | undefined;
+  private scrapes?: Scrapes;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
   private mist?: Mist | undefined;
@@ -3730,12 +3737,14 @@ export class View {
   private followTracks(world: World, scale: number) {
     if (this.profile === 'eco') {
       if (this.robotDust?.group.visible) this.robotDust.clear();
+      this.scrapes?.clear();
       return;
     }
     const { wheel } = world.motion;
     const ground = world.groundEntity, at = world.player;
     const onFloor = !world.airborne && !world.sinking && this.robot.visible && (ground ? ground.structure !== undefined && !ground.mechanism : Math.abs(at[1]) < 0.01);
     const tracks = { at, heading: world.heading, wheel, onFloor, scale };
+    if (this.scrapes?.update(this.dynamic.filter(item => item.entity.mechanism?.type === 'push-block'), onFloor ? at[1] : undefined, world.seconds)) this.changes++;
     if (!this.robotDust) {
       if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;

@@ -51,6 +51,7 @@ export interface Visuals {
   readonly doorlight: typeof import('./door-light');
   readonly mist: typeof import('./mist');
   readonly doorspill: typeof import('./door-spill');
+  readonly scrapes: typeof import('./scrapes');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -173,5 +174,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./door-spill'),
     needs: ({ text }) => /"doors":\[\{/.test(text) && text.includes('"type":"light"'),
+  },
+  scrapes: {
+    label: 'éraflures des caisses poussées',
+    optional: true,
+    load: () => import('./scrapes'),
+    needs: ({ text }) => text.includes('"type":"push-block"'),
   },
 });
