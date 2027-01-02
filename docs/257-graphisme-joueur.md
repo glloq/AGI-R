@@ -68,7 +68,7 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 | **GRAPHISME-34** un objet porté balance selon son poids | `src/rendering/sway.ts`, le dessin seul : la position du jeu ne change pas | nul |
 | **GRAPHISME-35** bandes de lumière sur les parois de la cabine pendant le trajet de l'ascenseur | `src/rendering/lift-lights.ts`, rangée `liftlights` | un dessin pendant le trajet, rien à l'arrêt |
 
-**GRAPHISME-20 à 35 ensemble** (2027-01-02, même vue, pages alternées, 960 × 540) : + 0,5 à 2 % en Normal (Usine, salle de pause, quai, hall ; Complexe, accueil), dans le bruit. Aucun de ces effets en Éco, sauf la peinture usée, les vitres, le laser et la vue élargie, qui ne demandent rien de plus. **NON QUALIFIÉ** : rendu logiciel.
+**GRAPHISME-20 à 35 ensemble** (2027-01-02, même vue, pages alternées, 960 × 540) : + 0,5 à 2 % en Normal (Usine, salle de pause, quai, hall ; Complexe, accueil), dans le bruit. En Éco : ni poussière, ni gouttes, ni ombre qui tourne, ni voyants, ni balancement ; les autres y restent, un dessin au plus chacun. **NON QUALIFIÉ** : rendu logiciel.
 
 **Total avec GRAPHISME-10 à 15**, même méthode : + 10,4 % (Usine, salle de pause, deux flaques, rubans et lampe à l'image), + 7,4 % (Complexe, accueil), + 1,4 % (Usine, hall) ; rien au-dessus du bruit en Éco. Les flaques comptent pour environ 4 % quand deux sont devant la caméra ; l'air et le filet sous les portes restent dans le bruit.
 
