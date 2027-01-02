@@ -1144,6 +1144,8 @@ export const floorPlanSchema = z.strictObject({
      * Absent: 1, the level's light (or its light mode's) as it is.
      */
     lightLevel: z.optional(num(0.2, 2)),
+    /** Mist in the room (GRAPHISME-17, docs/257, optional field: no new version), from 0.05 to 1. Absent: none. */
+    mist: z.optional(num(0.05, 1)),
     /**
      * Skirting boards along the foot of the room's walls (v77, PL-17), in one of
      * `SKIRTING_STYLES`: painted (white, 8 cm), wood (12 cm) or, since MS-1, the floor's

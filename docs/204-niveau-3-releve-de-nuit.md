@@ -59,7 +59,7 @@ Après toute modification : `npm run game:package`.
 
 ## Le bruit du groupe diesel
 
-`diesel-sons.ts` : un vrai petit groupe diesel, [enregistré par jameswrowles](https://freesound.org/s/516759/) (CC0), ralenti de 14 % pour l'alourdir, en Opus (24 ko). Il tousse et prend (`armoire-engine-lamp`), tourne en boucle après 2,9 s (`groupe-tourne`), puis s'éteint en râlant. La version d'avant, un bruit blanc modulé, s'entendait comme une fuite d'air.
+`diesel-sons.ts` : un vrai petit groupe diesel, [enregistré par jameswrowles](https://freesound.org/s/516759/) (CC0), en Opus (38 ko). Le départ et l'arrêt sont ralentis de 14 %, la marche de 45 % : un gros moteur lent, dont on distingue les 14 coups par seconde. Départ et marche choisis par greg à l'oreille (2 janvier, version B). Il tousse et prend (`armoire-engine-lamp`), tourne en boucle après 2,9 s (`groupe-tourne`), puis s'éteint en râlant. La version d'avant, un bruit blanc modulé, s'entendait comme une fuite d'air.
 
 ## Limites à respecter
 

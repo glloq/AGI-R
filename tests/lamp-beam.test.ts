@@ -55,6 +55,11 @@ describe('faisceau visible de la lampe de tête (GR-14)', () => {
     lamp.intensity = 4;
     beam.float(lamp, true, 1, 360);
     expect(beam.grains.visible).toBe(true);
+    // Brown and faint, never white (greg, 2027-01-02).
+    const [red, green, blue] = (beam.grains.material.uniforms.agiBeam!.value as T.Vector3).toArray();
+    expect(red).toBeLessThan(0.12);
+    expect(red / blue).toBeGreaterThan(2);
+    expect(green).toBeLessThan(red);
     const drift = beam.grains.material.uniforms.agiDrift!.value as T.Vector3;
     const before = drift.clone();
     // Ten minutes at rest without a picture: they go on from where they were.
