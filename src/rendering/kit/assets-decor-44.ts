@@ -10,6 +10,16 @@ import * as head from './wrecks/head';
 import * as headless from './wrecks/headless';
 import * as scattered from './wrecks/scattered';
 import * as tipped from './wrecks/tipped';
+import * as overturned from './wrecks/overturned';
+import * as trackless from './wrecks/trackless';
+import * as burnt from './wrecks/burnt';
+import * as rusted from './wrecks/rusted';
+import * as halved from './wrecks/halved';
+import * as raised from './wrecks/raised';
+import * as opened from './wrecks/opened';
+import * as sideHit from './wrecks/side-hit';
+import * as frontHit from './wrecks/front-hit';
+import * as heap from './wrecks/heap';
 import * as track from './wrecks/track';
 
 /*
@@ -39,6 +49,10 @@ const wreck = ({ size: own, facets }: Wreck): Builder => ({ body }, { size, colo
 
 export const decorLot44Builders = {
   'old-robot': wreck(gutted), 'wreck-headless': wreck(headless), 'wreck-tipped': wreck(tipped), 'wreck-crushed': wreck(crushed),
-  'wreck-scattered': wreck(scattered), 'wreck-chassis': wreck(chassis),
+  'wreck-scattered': wreck(scattered),
+  'wreck-overturned': wreck(overturned), 'wreck-trackless': wreck(trackless), 'wreck-burnt': wreck(burnt), 'wreck-rusted': wreck(rusted),
+  'wreck-halved': wreck(halved), 'wreck-raised': wreck(raised), 'wreck-opened': wreck(opened), 'wreck-side-hit': wreck(sideHit),
+  'wreck-front-hit': wreck(frontHit), 'wreck-heap': wreck(heap),
+  'wreck-chassis': wreck(chassis),
   'robot-head': wreck(head), 'spare-track': wreck(track), 'wreck-arm': wreck(arm), 'wreck-battery': wreck(battery),
 } satisfies Partial<Record<KitAssetId, Builder>>;

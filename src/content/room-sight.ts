@@ -1,4 +1,5 @@
 import type { Entity, FloorPlan, Room } from './room';
+import { isWindow, WINDOW_LOOK_SPECS } from './windows';
 
 /*
  * Only the rooms in sight are drawn (docs/162, ADR 0234). A shut door hides all that is behind it:
@@ -72,9 +73,10 @@ export class RoomSight {
       const rooms = this.beside(door.x, door.z);
       const leaves = [`plan-door-${door.id}`, `plan-leaf-${door.id}`].flatMap(id => byId.get(id) ?? []);
       const outer = [[-BESIDE, 0], [BESIDE, 0], [0, -BESIDE], [0, BESIDE]].filter(([dx, dz]) => this.roomAt(door.x + dx!, door.z + dz!) < 0).length;
-      const opaque = leaves.length > 0 && leaves.every(leaf => leaf.solid && (!leaf.model || OPAQUE_DOORS.has(leaf.model)));
+      // A window hides the next room only when its glass does; its painted view hides the outside (docs/259).
+      const opaque = leaves.length > 0 && leaves.every(leaf => leaf.solid && (leaf.window ? WINDOW_LOOK_SPECS[leaf.window.look].opaque : !leaf.model || OPAQUE_DOORS.has(leaf.model)));
       for (const a of rooms) for (const b of rooms) if (a < b) this.links.push({ a, b, leaves: opaque ? leaves.map(leaf => leaf.id) : undefined });
-      if (outer) for (const room of rooms) this.outward.push({ room, leaves: opaque ? leaves.map(leaf => leaf.id) : undefined });
+      if (outer && !isWindow(door)) for (const room of rooms) this.outward.push({ room, leaves: opaque ? leaves.map(leaf => leaf.id) : undefined });
     }
     this.ductLegs(floorPlan.ducts);
   }

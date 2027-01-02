@@ -56,6 +56,8 @@ export interface Visuals {
   readonly fanshades: typeof import('./fan-shades');
   readonly panes: typeof import('./panes');
   readonly liftlights: typeof import('./lift-lights');
+  /** The windows of the floor plan, and what they show when nothing is behind (docs/259). */
+  readonly windows: typeof import('./windows/lot');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -208,5 +210,10 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./lift-lights'),
     needs: ({ text }) => text.includes('"type":"elevator"') && text.includes('Paroi de la cabine'),
+  },
+  windows: {
+    label: 'fenêtres',
+    load: () => import('./windows/lot'),
+    needs: ({ text }) => /"window":\{[^}]*"look"/.test(text),
   },
 });

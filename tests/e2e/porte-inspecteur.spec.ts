@@ -82,8 +82,8 @@ test('arche du plan : choisie dans l’arborescence, remplacée par une porte da
   await page.locator('[data-tree-item="level:openings"] > .scene-tree-row').click();
   await page.locator('[data-tree-item="opening:porte-pause"] > .scene-tree-row').click();
   await expect(page.locator('[data-door-side]')).toBeVisible();
-  await expect(page.locator('[data-door-tool-message]')).toContainText('Couloir / Salle de pause');
-  await expect(page.locator('[data-door-tool-list] li[aria-current="true"]')).toHaveCount(1);
+  await expect(page.locator('[data-door-side] [data-door-tool-message]')).toContainText('Couloir / Salle de pause');
+  await expect(page.locator('[data-door-side] [data-door-tool-list] li[aria-current="true"]')).toHaveCount(1);
   await page.locator('[data-door-side] [data-door-family="swing"]').click();
   await page.locator('[data-door-side] [data-door-look="wood"]').click();
   await expect(page.locator('[data-inspector-door="porte-pause"]')).toBeVisible();

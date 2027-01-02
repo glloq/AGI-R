@@ -59,7 +59,7 @@ test('catalogue : objets et assemblages ; outils : un tuyau se pose point par po
   expect(Math.abs(last.x - first.x)).toBeLessThan(2);
   // A family shows its tools on top, the others hidden; the glowing lines are in « Lampes ».
   const row = home.locator('.tools-group:visible');
-  await expect(row.getByRole('button')).toHaveText(['Pièces', 'Murets', 'Lampes', 'Conduits', 'Portes et trappes', 'Escaliers et ascenseurs']);
+  await expect(row.getByRole('button')).toHaveText(['Pièces', 'Murets', 'Lampes', 'Conduits', 'Portes et trappes', 'Fenêtres', 'Escaliers et ascenseurs']);
   await families.nth(2).click();
   await expect(row.getByRole('button')).toHaveText(['Départ et sortie', 'Actionneurs', 'Plateformes', 'Mini-jeux', 'Personnages', 'Pièges de téléportation']);
   await families.nth(3).click();

@@ -31,7 +31,7 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   25: ['security-camera', 'camera-bracket', 'ball-camera', 'ptz-dome'],
   26: ['pa-horn', 'wall-speaker', 'ceiling-speaker'],
   29: ['letter-tray', 'architect-lamp', 'breaker-panel', 'electric-meter', 'junction-box', 'pedestal-fan', 'extractor-fan', 'manhole-cover', 'drain-grate', 'bench-vise', 'tool-pegboard', 'hammer', 'adjustable-wrench', 'screwdriver', 'hand-truck', 'welding-cart', 'hanging-cables', 'fallen-ceiling-tile', 'rubble-pile', 'alarm-clock', 'thermos', 'boombox', 'playing-cards', 'desk-globe'],
-  27: ['round-column', 'plinth-column', 'octagonal-column', 'capsule-crate'],
+  27: ['round-column', 'plinth-column', 'octagonal-column', 'capsule-crate', 'capsule-crate-open', 'stocked-rack', 'carton-heap', 'junk-heap'],
   30: ['button-square', 'button-triangle', 'button-round', 'toggle-switch', 'flat-switch'],
   31: ['arcade-cabinet'],
   32: ['switch-box', 'timer-button', 'step-button-panel', 'wall-lever', 'wall-crank', 'selector-knob', 'scale-plate', 'photo-sensor', 'aim-target', 'power-cell', 'module-dock', 'card-reader'],
@@ -54,6 +54,6 @@ export const DECOR_LOTS: Readonly<Record<number, readonly string[]>> = {
   42: ['robot-arm'],
   // Lot OBJETS-1 (docs/206): what levels 1 and 2 had made from plain boxes.
   // Lot EPAVES-1 (docs/258): the wrecks and loose parts of R-01.
-  44: ['old-robot', 'wreck-headless', 'wreck-tipped', 'wreck-crushed', 'wreck-scattered', 'wreck-chassis', 'robot-head', 'spare-track', 'wreck-arm', 'wreck-battery'],
+  44: ['old-robot', 'wreck-headless', 'wreck-tipped', 'wreck-crushed', 'wreck-scattered', 'wreck-overturned', 'wreck-trackless', 'wreck-burnt', 'wreck-rusted', 'wreck-halved', 'wreck-raised', 'wreck-opened', 'wreck-side-hit', 'wreck-front-hit', 'wreck-heap', 'wreck-chassis', 'robot-head', 'spare-track', 'wreck-arm', 'wreck-battery'],
   43: ['gym-bench', 'wall-bars', 'balloon-bunch', 'party-cake', 'gift-box', 'mirror-ball', 'letter-block', 'winners-podium', 'start-gantry', 'symbol-desk', 'showcase', 'simon-cabinet', 'eye-board', 'race-clock'],
 };

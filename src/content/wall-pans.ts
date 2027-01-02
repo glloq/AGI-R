@@ -4,6 +4,7 @@
  * « pan » is what the author sees and clicks: one office's wall. It opens, is moved and is taken away
  * alone, with the same operations as the whole line.
  */
+import { isWindow } from './windows';
 import type { FloorPlan } from './room';
 import { isLeaf, OPENING_DEFAULTS, planSegments, restyleDoor, type WallRun } from './floor-plan';
 import { interpretStroke } from './floor-plan-ops';
@@ -77,19 +78,21 @@ export function openPan(plan: FloorPlan, pan: WallPan, wanted: number, kind: Pan
 
 /** What a pan is: whole, all its openings free, all with a leaf, or some of each. */
 export function panKind(pan: WallPan): 'none' | PanOpening | 'mixed' {
-  if (!pan.doors.length) return 'none';
-  const leaves = pan.doors.filter(isLeaf).length;
-  return leaves === pan.doors.length ? 'door' : pan.doors.some(door => door.kind === 'crawl') || leaves ? 'mixed' : 'passage';
+  // A window is no way through: the wall keeps it whatever its doors become.
+  const ways = pan.doors.filter(door => !isWindow(door));
+  if (!ways.length) return 'none';
+  const leaves = ways.filter(isLeaf).length;
+  return leaves === ways.length ? 'door' : ways.some(door => door.kind === 'crawl') || leaves ? 'mixed' : 'passage';
 }
 
 /** A pan made whole again, or its openings all free or all with a leaf; the first one added where it is wanted. */
 export function setPan(plan: FloorPlan, pan: WallPan, kind: 'none' | PanOpening, wanted: number): { plan: FloorPlan; note?: string } | { reason: string } {
   if (kind === 'none') {
-    const gone = new Set(pan.doors.map(door => door.id));
+    const gone = new Set(pan.doors.filter(door => !isWindow(door)).map(door => door.id));
     return { plan: { ...plan, doors: plan.doors.filter(door => !gone.has(door.id)) } };
   }
-  if (!pan.doors.length) return openPan(plan, pan, wanted, kind);
+  if (panKind(pan) === 'none') return openPan(plan, pan, wanted, kind);
   if (kind === 'passage' && (!pan.before || !pan.after)) return { reason: 'Aucune pièce derrière ce mur : il garde une porte fermée.' };
   // A low passage for R-01 is another thing: it stays as it is.
-  return { plan: pan.doors.filter(door => door.kind !== 'crawl' && isLeaf(door) !== (kind === 'door')).reduce((own, door) => restyleDoor(own, door.id, { kind, motion: kind === 'door' ? 'swing' : undefined }), plan) };
+  return { plan: pan.doors.filter(door => door.kind !== 'crawl' && !isWindow(door) && isLeaf(door) !== (kind === 'door')).reduce((own, door) => restyleDoor(own, door.id, { kind, motion: kind === 'door' ? 'swing' : undefined }), plan) };
 }

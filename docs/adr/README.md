@@ -292,3 +292,4 @@ Un ADR dit **pourquoi** un choix a été fait, à sa date. Il ne décrit pas l'�
 | [0327](0327-tuile-en-main-puis-posee.md) | Une tuile cliquée est en main, puis posée d'un clic |
 | [0329](0329-tapis-qui-suit-r01.md) | Une seule voie de tapis dans une cage, dans le sens où R-01 arrive |
 | [0335](0335-epaves-dans-le-kit.md) | Les épaves de R-01 sont des objets du kit |
+| [0336](0336-fenetre-ouverture-avec-allege.md) | Une fenêtre est une ouverture du plan avec une allège ; sans pièce derrière, elle montre une vue peinte |

@@ -19,8 +19,8 @@ describe('Complexe : le mur des actionneurs de l’accueil (lots ACT-1, ACT-2)',
     expect(kitAssetFor(of(ACTUATOR_WALL.card))).toBe('access-card');
     expect(kitAssetFor(of(ACTUATOR_WALL.pedal))).toBe('foot-pedal');
     for (const id of Object.values(ACTUATOR_WALL)) expect(overlapping(room, of(id)), id).toBeUndefined();
-    // The map of the tests, with what greg has validated put back: not the one he opens (185 at most).
-    expect(room.entities.length).toBeLessThanOrEqual(275);
+    // The map of the tests, with what greg has validated put back: not the one he opens (195 at most).
+    expect(room.entities.length).toBeLessThanOrEqual(285);
     if (room.floorPlan) expect(checkFloorPlan(room.floorPlan)).toEqual([]);
   });
 

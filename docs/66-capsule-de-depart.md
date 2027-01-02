@@ -30,7 +30,7 @@ Taille par défaut (lot CA-4, greg 2026-12-13 : un tiers plus petite, R-01 y ren
 1. La grosse batterie est bien celle de la capsule (réserve, 100 000 par défaut) : gardé.
 2. Batterie de R-01 activée d'elle-même à la pose d'une capsule : fait (`withCapsuleBattery`, au premier ajout d'une capsule dans un niveau sans batterie : capacité 90 depuis HJ-6, réglages par défaut de l’inspecteur du robot ; un auteur qui la retire ensuite la garde retirée).
 3. Taille à 75 % de la V4 : gardée, puis réduite d'un tiers le 2026-12-13 (CA-4, voir plus haut).
-4. Variante décor : « Caisse de capsule (décor) » (`kit:capsule-crate`, lot de décor 27, 30 triangles comme la variante `decor` de la maquette), dans la même rubrique du catalogue ; elle s'empile comme toute caisse.
+4. Variante décor : « Caisse de capsule (décor) » (`kit:capsule-crate`, lot de décor 27, 30 triangles comme la variante `decor` de la maquette), dans la même rubrique du catalogue ; elle s'empile comme toute caisse. Ouverte et vide, panneau avant relevé : « Caisse de capsule ouverte et vide (décor) » (`kit:capsule-crate-open`, même lot).
 
 5. Sortie en mode « façade seule » : uniquement en vue robot, tête baissée (lot CA-3, [ADR 0150](adr/0150-tete-repliee-du-tank-compact.md)). R-01 y part en tank compact, tête repliée, si le niveau l'autorise, sinon la tête baissée de 30° ; il se redresse une fois dehors.
 

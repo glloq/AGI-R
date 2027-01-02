@@ -20,6 +20,9 @@ import { spotWords, wallGlow, wallSpot, type WallSpot } from '../content/duct-wa
 import type { FloorLineHost } from './floor-line-tool';
 import type { DoorPick } from './plan/door-picker';
 import { doorTabs } from './plan/door-tabs';
+import { windowPicker, type WindowChoice } from './plan/window-picker';
+import { DEFAULT_VIEW, DEFAULT_WINDOW, isWindow, SILL, sillOf, WINDOW_LOOK_SPECS, WINDOW_VIEW_SPECS, windowLook } from '../content/windows';
+import { roomCeilingY, roomFloorY } from '../content/room-rects';
 
 type Guide = Parameters<FloorLineHost['guides']>[0][number];
 
@@ -47,17 +50,21 @@ const escape = (text: string) => text.replace(/[&<>"]/g, char => `&#${char.charC
 /** The words of a door of the plan in the list: its kind, look and motion. */
 function doorWords(door: FloorPlan['doors'][number], nowhere: boolean): string {
   const kind = OPENING_DEFAULTS[door.kind].label;
+  if (isWindow(door)) return `${WINDOW_LOOK_SPECS[windowLook(door)].label}${nowhere ? ` · vue : ${WINDOW_VIEW_SPECS[door.view ?? DEFAULT_VIEW].label.toLowerCase()}` : ' · entre deux pièces'}`;
   if (door.kind !== 'door' && door.kind !== 'sliding') return kind;
   // Nothing behind its wall: it never opens, whatever it asks for (docs/200).
   if (nowhere) return `${kind} · condamnée`;
   return `${kind} · ${DOOR_MOTION_LABELS[doorMotion(door, doorLook(door, false))].toLowerCase()}${door.auto ? ', automatique' : ', sur signal'}`;
 }
 
-export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
+/** `windows`: the « Fenêtres » tool (docs/259), the same gestures on the same walls: what is posed has a height too. */
+export function mountDoorTool(stage: HTMLElement, host: DoorHost, windows = false) {
   let open = false;
   let pick: DoorPick = { kind: 'door', motion: 'swing' };
   /** An opening chosen that nothing stands for in the view (an arch): the pictures change it. */
   let chosen: string | undefined;
+  /** The next window: what it is made of, its view, its glass. */
+  let pane: WindowChoice = { pane: DEFAULT_WINDOW, view: DEFAULT_VIEW, tint: '' };
   let message: string | undefined;
   let messageKind: 'error' | 'info' = 'info';
   /** An opening held since the press: a drag takes it elsewhere on the walls. */
@@ -65,17 +72,28 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
 
   const element = document.createElement('div');
   element.className = 'door-side';
-  element.dataset.doorSide = '';
+  if (windows) element.dataset.windowSide = '';
+  else element.dataset.doorSide = '';
   element.hidden = true;
   element.innerHTML = `
-    <p class="route-equipment-help" title="Une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit">Choisissez un modèle, puis cliquez sur un mur dans la vue, à la hauteur de l’étage voulu. Glissez une ouverture pour la déplacer.</p>
+    <p class="route-equipment-help" title="${windows ? 'Entre deux pièces, on voit l’autre ; sur un mur extérieur, on voit la vue choisie' : 'Une famille, puis un modèle : chaque modèle ne s’ouvre que comme il se doit'}">${windows ? 'Choisissez un modèle, puis cliquez sur un mur dans la vue, à la hauteur voulue. Glissez une fenêtre pour la déplacer.' : 'Choisissez un modèle, puis cliquez sur un mur dans la vue, à la hauteur de l’étage voulu. Glissez une ouverture pour la déplacer.'}</p>
     <div data-door-tool-picker></div>
     <p class="route-message" data-door-tool-message hidden></p>
     <section class="route-list"><h4 data-door-tool-title></h4><ul data-door-tool-list></ul></section>`;
   // Built on the first opening: its pictures are rendered then, not with the catalogue's (OP-11).
   let picker: ReturnType<typeof doorTabs> | undefined;
+  let panes: ReturnType<typeof windowPicker> | undefined;
   function ensurePicker() {
-    if (picker) return;
+    if (picker || panes) return;
+    if (windows) {
+      panes = windowPicker(next => {
+        pane = next;
+        say('Cliquez sur un mur dans la vue pour poser cette fenêtre.', 'info');
+        refresh();
+      });
+      element.querySelector('[data-door-tool-picker]')!.append(panes.element);
+      return;
+    }
     picker = doorTabs(next => {
       pick = next;
       if (chosen) {
@@ -143,10 +161,10 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     note.textContent = message ?? '';
     note.dataset.kind = messageKind;
     const whole = plan();
-    const doors = whole?.doors ?? [];
+    const doors = (whole?.doors ?? []).filter(door => isWindow(door) === windows);
     const names = new Map(doors.map(door => [door.id, doorRooms(whole!, door)]));
     const name = (id: string) => escape(names.get(id)!);
-    element.querySelector('[data-door-tool-title]')!.textContent = `Portes et ouvertures du niveau (${doors.length})`;
+    element.querySelector('[data-door-tool-title]')!.textContent = `${windows ? 'Fenêtres' : 'Portes et ouvertures'} du niveau (${doors.length})`;
     const list = element.querySelector<HTMLUListElement>('[data-door-tool-list]')!;
     list.innerHTML = doors.length ? doors.map(door => `<li${door.id === chosen ? ' aria-current="true"' : ''}><button type="button" class="route-item" data-door-tool-item="${escape(door.id)}" title="Choisir « ${name(door.id)} » dans la vue"><span class="route-item-name">${name(door.id)}<small>${escape(doorWords(door, leadsNowhere(whole!, door)))}</small></span></button><button type="button" class="route-item-remove" data-door-tool-remove="${escape(door.id)}" title="Supprimer « ${name(door.id)} » : le mur redevient plein" aria-label="Supprimer ${name(door.id)}">✕</button></li>`).join('')
       : '<li class="route-empty">Aucune encore : cliquez sur un mur.</li>';
@@ -156,7 +174,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     for (const button of list.querySelectorAll<HTMLButtonElement>('[data-door-tool-remove]')) {
       button.onclick = () => {
         const id = button.dataset.doorToolRemove!;
-        if (change(whole => withoutOpening(whole, id), 'Ouverture supprimée : le mur est plein (Ctrl+Z pour revenir).') && chosen === id) chosen = undefined;
+        if (change(whole => withoutOpening(whole, id), `${windows ? 'Fenêtre' : 'Ouverture'} supprimée : le mur est plein (Ctrl+Z pour revenir).`) && chosen === id) chosen = undefined;
         refresh();
       };
     }
@@ -171,7 +189,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     return !parts.length || parts.some(entity => host.shown?.(entity.id) !== false);
   };
   /** The wall (or door) of the plan under the pointer, and the storey it stands on. */
-  function wallAt(x: number, y: number): { at: [number, number]; storey: number } | undefined {
+  function wallAt(x: number, y: number): { at: [number, number]; storey: number; height: number } | undefined {
     const room = host.room();
     const whole = plan();
     if (!room || !whole) return undefined;
@@ -180,21 +198,65 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     if (!hit) return undefined;
     let storey = 0;
     for (let next = 1; next < storeyCount(whole); next++) if (hit.point[1] >= storeyElevation(whole, next) - 0.01) storey = next;
-    return { at: [hit.point[0], hit.point[2]], storey };
+    return { at: [hit.point[0], hit.point[2]], storey, height: hit.point[1] };
   }
 
   /** A low passage is brought onto what is there (CONDUITS-22): in line with a duct, or the wall's middle. */
   function lowSpot(x: number, y: number): WallSpot | undefined {
     const room = host.room();
-    const whole = pick.kind === 'crawl' ? plan() : undefined;
+    const whole = !windows && pick.kind === 'crawl' ? plan() : undefined;
     if (!room || !whole || openingUnder(x, y)) return undefined;
     const { origin, direction } = host.ray(x, y);
     const hit = surfaceHit(seen(room, 'wall', 'lintel'), origin as Vec3, direction as Vec3);
     return hit && wallSpot(whole, hit, { ...lowSize, grid: Math.max(0.05, host.grid()) });
   }
   const lowSize = { width: OPENING_DEFAULTS.crawl.width, height: OPENING_DEFAULTS.crawl.height };
-  /** The low passage lit where a click would put it; taken away off the walls. */
+  /**
+   * The plan with the window where the pointer is, or why it cannot be there; nothing off the walls. It is
+   * centred on the pointer, its foot brought onto those of its model and of the windows beside it.
+   */
+  function windowAt(x: number, y: number) {
+    const whole = plan(), found = whole && wallAt(x, y);
+    if (!whole || !found) return undefined;
+    const own = storeyPlan(whole, found.storey), spec = WINDOW_LOOK_SPECS[pane.pane];
+    const room = planSegments(own).filter(item => Math.hypot(item.axis === 'x' ? 0 : item.line - found.at[0], item.axis === 'x' ? item.line - found.at[1] : 0) < 0.3
+      && found.at[item.axis === 'x' ? 0 : 1] >= item.from && found.at[item.axis === 'x' ? 0 : 1] <= item.to).flatMap(item => [item.before, item.after]).filter(item => item !== undefined);
+    const floor = Math.max(0, ...room.map(roomFloorY)), ceiling = Math.min(own.height, ...room.map(item => roomCeilingY(own, item)));
+    const height = Math.min(spec.height, Math.max(0.3, ceiling - floor - 0.3));
+    const most = Math.max(0, ceiling - floor - height - 0.1);
+    const wanted = found.height - storeyElevation(whole, found.storey) - floor - height / 2;
+    const near = [spec.sill, ...own.doors.filter(isWindow).map(sillOf)].filter(sill => Math.abs(sill - wanted) < 0.15).sort((a, b) => Math.abs(a - wanted) - Math.abs(b - wanted))[0];
+    const sill = Math.min(most, Math.max(0, near ?? Math.round(wanted * 20) / 20));
+    const result = interpretStroke(own, found.at, found.at, {
+      step: Math.max(0.05, host.grid()), reach: 0.4, click: 0.1, opening: 'window', width: spec.width,
+      window: { height, sill, pane: pane.pane, frame: spec.frame, ...(pane.view !== DEFAULT_VIEW ? { view: pane.view } : {}), ...(pane.tint ? { tint: pane.tint } : {}) },
+    });
+    if (result.kind === 'invalid') return { reason: result.reason, plan: undefined };
+    return result.kind === 'opening' ? { plan: withStorey(whole, found.storey, result.plan), note: result.note } : undefined;
+  }
+  function placeWindow(x: number, y: number) {
+    const room = host.room(), whole = plan();
+    if (!room || !whole) return false;
+    const made = windowAt(x, y);
+    if (!made) say('Cliquez sur un mur de pièce : la fenêtre se pose dans le mur.');
+    else if (!made.plan) say(made.reason);
+    else {
+      const { plan: next } = made;
+      if (!change(() => next, '')) return true;
+      const before = new Set(whole.doors.map(door => door.id)), added = next.doors.find(door => !before.has(door.id));
+      say(`${made.note ? `${made.note}.` : 'Fenêtre posée : on voit la pièce derrière.'} Réglez-la dans l’inspecteur, glissez-la sur le mur.`, 'info');
+      if (added) host.select?.(`plan-door-${added.id}`);
+    }
+    return true;
+  }
+  /** The low passage, or the window, lit where a click would put it; taken away off the walls. */
   function hoverLow(x: number, y: number) {
+    if (windows) {
+      const made = openingUnder(x, y) ? undefined : windowAt(x, y);
+      if (!made && !lit) return;
+      lit = Boolean(made);
+      return made?.plan ? drawAt(made.plan.doors.find(door => !plan()!.doors.some(item => item.id === door.id))!.id, made) : host.guides?.([]);
+    }
     const spot = lowSpot(x, y);
     const whole = spot && plan();
     if (!spot && !lit) return;
@@ -236,6 +298,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       }
       return;
     }
+    if (windows && placeWindow(x, y)) return;
     const low = lowSpot(x, y);
     const found = low ? { storey: low.storey, at: (low.axis === 'x' ? [low.along, low.line] : [low.line, low.along]) as [number, number] } : wallAt(x, y);
     if (!found) {
@@ -289,6 +352,13 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
     // Its own wall first, at any storey: another one that stands in front of it does not take the opening.
     const door = whole.doors.find(item => item.id === id);
     const own = door && planSegments(storeyPlan(whole, door.storey ?? 0)).find(item => item.door?.id === id);
+    // A window follows the pointer up and down its wall too; a door stands on the floor.
+    const sillAt = (storey: number, height: number) => {
+      if (!door || !isWindow(door)) return undefined;
+      const level = storeyPlan(whole, door.storey ?? 0), floor = doorBase(level.doors.find(item => item.id === id)!, planSegments(level)) - sillOf(door);
+      const room = Math.round((height - storeyElevation(whole, storey) - floor - door.height / 2) * 20) / 20;
+      return Math.min(SILL.max, Math.max(0, Math.abs(room - sillOf(door)) < 0.1 ? sillOf(door) : room));
+    };
     if (own) {
       const { origin, direction } = host.ray(x, y);
       const across = own.axis === 'x' ? 2 : 0;
@@ -297,15 +367,15 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       if (reach > 0 && height >= 0) {
         let storey = 0;
         for (let next = 1; next < storeyCount(whole); next++) if (height >= storeyElevation(whole, next) - 0.01) storey = next;
-        const made = storeySeen(whole, storey) ? moveOpening(whole, id, storey, [origin[0]! + direction[0]! * reach, origin[2]! + direction[2]! * reach], step) : undefined;
+        const made = storeySeen(whole, storey) ? moveOpening(whole, id, storey, [origin[0]! + direction[0]! * reach, origin[2]! + direction[2]! * reach], step, sillAt(storey, height)) : undefined;
         if (made && 'plan' in made) return made;
       }
     }
     const found = wallAt(x, y);
-    return found && moveOpening(whole, id, found.storey, found.at, step);
+    return found && moveOpening(whole, id, found.storey, found.at, step, sillAt(found.storey, found.height));
   }
   /** The outline of the opening where it would go. */
-  function drawAt(id: string, made: ReturnType<typeof moved>) {
+  function drawAt(id: string, made: { readonly plan: FloorPlan } | { readonly reason: string } | undefined) {
     const door = made && 'plan' in made ? made.plan.doors.find(item => item.id === id) : undefined;
     if (!made || !('plan' in made) || !door) return host.guides?.([]);
     const sp = storeyPlan(made.plan, door.storey ?? 0);
@@ -331,7 +401,7 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       if (value) ensurePicker();
       if (value) refresh();
       const canvas = stage.querySelector('canvas');
-      if (canvas) canvas.dataset.doorTool = value ? 'on' : '';
+      if (canvas) canvas.dataset[windows ? 'windowTool' : 'doorTool'] = value ? 'on' : '';
     },
     get open() { return open; },
     roomChanged() { refresh(); },
@@ -365,8 +435,8 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       const note = element.querySelector<HTMLElement>('[data-door-tool-message]')!;
       note.hidden = false;
       note.dataset.kind = 'info';
-      note.textContent = made && 'plan' in made ? `Lâchez pour poser l’ouverture ici${storeyCount(made.plan) > 1 ? ` (${storeyLabel(made.plan, made.plan.doors.find(door => door.id === drag!.id)?.storey ?? 0)})` : ''}.`
-        : made?.reason ?? 'Amenez l’ouverture sur un mur, à l’étage voulu.';
+      note.textContent = made && 'plan' in made ? `Lâchez pour poser ${windows ? 'la fenêtre' : 'l’ouverture'} ici${storeyCount(made.plan) > 1 ? ` (${storeyLabel(made.plan, made.plan.doors.find(door => door.id === drag!.id)?.storey ?? 0)})` : ''}.`
+        : made?.reason ?? `Amenez ${windows ? 'la fenêtre sur un mur, à la hauteur voulue' : 'l’ouverture sur un mur, à l’étage voulu'}.`;
       return true;
     },
     pointerUp(event: PointerEvent, keep: boolean): boolean {
@@ -376,11 +446,11 @@ export function mountDoorTool(stage: HTMLElement, host: DoorHost) {
       host.guides?.([]);
       if (keep && done.moved) {
         const made = moved(done.id, event.clientX, event.clientY);
-        if (!made) say('Lâchez l’ouverture sur un mur de pièce : elle est restée à sa place.');
+        if (!made) say(`Lâchez ${windows ? 'la fenêtre' : 'l’ouverture'} sur un mur de pièce : elle est restée à sa place.`);
         else if ('reason' in made) say(`${made.reason} Elle est restée à sa place.`);
-        else if (change(() => made.plan, 'Ouverture déplacée (Ctrl+Z pour revenir).')) {
+        else if (change(() => made.plan, `${windows ? 'Fenêtre' : 'Ouverture'} déplacée (Ctrl+Z pour revenir).`)) {
           choose(done.id);
-          say('Ouverture déplacée (Ctrl+Z pour revenir).', 'info');
+          say(`${windows ? 'Fenêtre' : 'Ouverture'} déplacée (Ctrl+Z pour revenir).`, 'info');
         }
       }
       refresh();

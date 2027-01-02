@@ -166,7 +166,9 @@ function withPlanForPlay(room: Room): Room {
         x, z, width, depth, parts, floor, ceiling, walls,
         ...(light ? { light } : {}), ...(mist ? { mist } : {}), ...(ziaNetwork !== undefined ? { ziaNetwork } : {}), ...(ziaZones ? { ziaZones } : {}), ...(lightLevel !== undefined ? { lightLevel } : {}), ...(fixtures?.kind === 'glow' ? { fixtures: { kind: 'glow' as const } } : {}),
       })),
-      doors: plan.doors.map(({ id, storey, x, z, kind, width, height, auto }) => ({ id, ...(storey ? { storey } : {}), x, z, kind, width, height, auto })),
+      doors: plan.doors.map(({ id, storey, x, z, kind, width, height, auto, sill, pane, view, tint }) => ({ id, ...(storey ? { storey } : {}), x, z, kind, width, height, auto,
+        // A window: where its light comes in, and of what colour (docs/259).
+        ...(kind === 'window' ? { ...(sill !== undefined ? { sill } : {}), ...(pane ? { pane } : {}), ...(view ? { view } : {}), ...(tint ? { tint } : {}) } : {}) })),
       ducts: plan.ducts.map(({ id, storey, points, elevation, levels, capped, openings }) => ({
         id, ...(storey ? { storey } : {}), points, ...(elevation !== undefined ? { elevation } : {}), ...(levels ? { levels } : {}), ...(capped ? { capped } : {}),
         ...(openings ? { openings: openings.map(({ side, at, face }) => ({ side, at, face })) } : {}),

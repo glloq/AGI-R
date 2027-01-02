@@ -4,37 +4,31 @@
 import { shapedLight } from '../../light-shapes';
 import { floorPlanSchema, type Entity } from '../../room';
 import { SLIDE, TABLE } from './02-formes';
-import { box, niveau1Plan, painted, picture, sign, shutPlates, SHUT_DOORS, type NiveauPart } from './commun';
+import { box, niveau1Plan, painted, sign, shutPlates, SHUT_DOORS, type NiveauPart } from './commun';
 import { band, form, framed, glow, hung, round, symbol } from './surfaces';
 
 type Kit = Parameters<NiveauPart['entities']>[0];
 
-/** The store: capsules on standby in the dark, and the only way out drawn in light. */
+/** The store: open capsules in the dark, and the only way out drawn in light. */
 function stockage({ put, add }: Kit) {
   put('kit:hanging-cables', 'cables-pendants-1', 'Câbles arrachés', [2.8, 4.5], { position: [2.8, 2.4, 3.3] });
   put('kit:hanging-cables', 'cables-pendants-2', 'Câbles arrachés', [4.6, 5.4], { position: [4.6, 2.4, 5.4] }, 1);
   add(
-    { ...painted('sol-deballage', 'DÉBALLAGE', [2.5, 3.85], [0.2, 0.9], '#e6dcc0'), yaw: 3 },
-    { ...painted('sol-expedition', 'EXPÉDITION', [4.95, 5.15], [0.2, 0.9], '#e6dcc0'), yaw: 3 },
-    symbol('danger-charge', 'Danger électrique', 'bolt', [5.915, 1.95, 3.1], 'west', 0.3, '#f2b632'),
+    { ...painted('sol-expedition', 'EXPÉDITION', [4.95, 5.05], [0.2, 0.9], '#e6dcc0'), yaw: 3 },
+    symbol('danger-charge', 'Danger électrique', 'bolt', [5.915, 1.95, 3.75], 'west', 0.26, '#f2b632'),
   );
 }
 
-/** The waiting room: worn panelling for people, a brand-new lit stand for robots, one after the other. */
+/** The hall: its desk and its panelling for people, a brand-new lit stand for robots. */
 function accueil({ put, add }: Kit) {
   add(
     // West, seen on the way back only: the two eras face to face.
     sign('ouest-bienvenue', 'BIENVENUE AUX ROBOTS', [6.085, 2.5, 7.15], 'east', [3, 0.34], { background: '#d8452e', color: '#ffe9a8' }),
-    picture('ouest-affiche', 'Publicité · force robotique', 'robot-poster', [6.085, 1.75, 6.3], 'east', [0.8, 1.05]),
-    framed('photo-equipe', 'L’équipe d’accueil (remerciée)', 'team-photo', [6.085, 1.62, 2.5], 'east', [0.8, 0.55]),
-    sign('photo-equipe-nom', 'Notre équipe d’accueil, 1994 - 1994', [6.085, 1.25, 2.5], 'east', [0.8, 0.08], { background: '#c9992e', color: '#2a1d08' }),
-    // On the wall of the counter: what the place was proud of.
-    framed('vue-usine', 'Le siège, vue d’artiste', 'city', [16.05, 1.75, 0.09], 'south', [0.62, 0.8]),
+    // Behind the desk: what the place was proud of.
+    framed('photo-equipe', 'L’équipe d’accueil (remerciée)', 'team-photo', [6.085, 1.75, 3.2], 'east', [0.7, 0.48]),
+    sign('photo-equipe-nom', 'Notre équipe d’accueil, 1994 - 1994', [6.085, 1.44, 3.2], 'east', [0.7, 0.08], { background: '#c9992e', color: '#2a1d08' }),
   );
-  put('kit:battery-rack', 'podium-batterie', 'Batterie Z-Pack (non fournie)', [16.3, 6.75], { size: [0.6, 0.4, 0.36], position: [16.3, 0.2, 6.75] }, 2);
-  put('kit:staff-mailboxes', 'casiers-courrier', 'Courrier du personnel (pas relevé)', [9.75, 0.2], { position: [9.75, 1.55, 0.2] });
-  put('kit:cast-iron-radiator', 'radiateur', 'Radiateur froid', [17.75, 0.2]);
-  put('kit:chain-posts', 'file-1', 'File d’attente', [8.5, 2.95], { size: [1.7, 0.75, 0.2], position: [8.5, 0.375, 2.95] });
+  put('kit:cast-iron-radiator', 'radiateur', 'Radiateur froid', [19.86, 3.55], {}, 3);
 }
 
 const TOYS = { red: '#d8452e', blue: '#2f7fd0', green: '#3f9a4a', yellow: '#f2b632', violet: '#8a5bb0', orange: '#e98a3c' } as const;
@@ -85,17 +79,17 @@ function observation({ put, add }: Kit) {
 
 /** The party store: lights that still work, a cake, presents for nobody. */
 function fete({ put, add }: Kit) {
-  put('kit:party-cake', 'gateau', 'Gâteau (en plâtre)', [3.1, 12.9]);
-  for (const [k, [x, z, size, color]] of ([[0.35, 16.9, 0.42, '#2f7fd0'], [0.8, 17.3, 0.3, '#d8452e'], [0.2, 17.4, 0.26, '#3f9a4a']] as const).entries()) put('kit:gift-box', `cadeau-${k + 1}`, 'Cadeau (vide)', [x, z], { position: [x, size * 0.575, z], size: [size, size * 1.15, size], color });
+  put('kit:party-cake', 'gateau', 'Gâteau (en plâtre)', [2.1, 13.25]);
+  for (const [k, [x, z, size, color]] of ([[2.95, 13.8, 0.42, '#2f7fd0'], [3.4, 13.85, 0.3, '#d8452e'], [1.4, 13.6, 0.26, '#3f9a4a']] as const).entries()) put('kit:gift-box', `cadeau-${k + 1}`, 'Cadeau (vide)', [x, z], { position: [x, size * 0.575, z], size: [size, size * 1.15, size], color });
   add(
     // The stage curtain, open on the screen.
     form('rideau-scene', 'Rideau de scène', 'curtain', { w: 6, h: 3, open: 1, rod: 0 }, [-3.87, 1.6, 14], '#a8433f', { yaw: 1, size: [0.11, 3, 6], surface: undefined } as Partial<Entity>),
     // East, on each side of the door: the parties of before.
-    ...([[11.2, 'FÊTE 1998'], [13, 'FÊTE 2004'], [17.2, 'FÊTE 2011 (dernière)']] as const).flatMap(([z, year], k) => [
+    ...([[11.5, 'FÊTE 1998'], [13.2, 'FÊTE 2004'], [17.2, 'FÊTE 2011 (dernière)']] as const).flatMap(([z, year], k) => [
       framed(`souvenir-${k + 1}`, `Photo souvenir · ${year}`, 'team-photo', [9.913, 2.2, z], 'west', [1, 0.7]),
       sign(`souvenir-nom-${k + 1}`, year, [9.913, 1.74, z], 'west', [0.8, 0.13], { background: '#c9992e', color: '#2a1d08', font: 'serif' }),
     ]),
-    sign('gateau-mot', 'BRAVO [NOM DU CANDIDAT]', [3.1, 0.24, 13.181], 'south', [0.76, 0.16], { background: '#d8452e' }),
+    sign('gateau-mot', 'BRAVO [NOM DU CANDIDAT]', [2.1, 0.24, 13.531], 'south', [0.76, 0.16], { background: '#d8452e' }),
   );
 }
 
@@ -107,16 +101,12 @@ const PLAN = floorPlanSchema.parse(niveau1Plan());
 export default {
   entities: kit => { for (const dress of [stockage, accueil, formes, mobilite, observation, fete]) dress(kit); kit.add(...shutPlates(SHUT_DOORS)); },
   routes: [
-    // ---- Store: the way out in light, a night light under each capsule.
+    // ---- Store: the way out in light.
     shapedLight(PLAN, 'contour-sortie-basse', { kind: 'door', door: 'passage-bas', room: 'stockage' }, { color: 'green', radius: 0.012 }),
-    ...[0.725, 1.39].flatMap((y, k) => [
-      glow(`veille-nord-${k + 1}`, 'north', [[0.95, y, 2.73], [4.6, y, 2.73]], 'blue', 0.012, 0.6),
-      glow(`veille-sud-${k + 1}`, 'south', [[0.95, y, 6.27], [4.6, y, 6.27]], 'blue', 0.012, 0.6),
-    ]),
     // ---- Waiting room: the new side glows, the old one has a painted line and the marks of its queue.
     glow('led-robots', 'south', round('accueil', 1.08, [['west', 5.4, 8.9], ['south', 6.1, 19.9], ['east', 8.9, 6.75]]), 'blue', 0.02),
     glow('led-robots-sol', 'floor', [[6.1, 0.004, 5.45], [19.9, 0.004, 5.45]], 'blue', 0.012),
-    { id: 'usure-attente', profile: 'floor-line', style: 'steps', width: 0.6, strength: 0.45, points: [[11, 1.2], [15, 1.3], [17.4, 1.3]] },
+    { id: 'usure-attente', profile: 'floor-line', style: 'steps', width: 0.6, strength: 0.45, points: [[12, 1.5], [13.6, 1.75], [14.3, 1.5]] },
     // ---- Test 1.
     glow('sous-table-nord', 'north', [[24.7, 0.44, 2.56], [29.1, 0.44, 2.56]], 'warm', 0.015),
     // ---- Test 2: heights on the walls, lines of the court.

@@ -2,7 +2,6 @@
 // its end wall, the garlands still up, the shelves all round; cut off in the middle. Then the cupboard, where CLERK
 // keeps its counter and the hatch of the duct to level 02 (docs/183). Who came quickly is congratulated for it.
 import { piece, turnOff, turnOn } from '../../demos/demo-kit';
-import { dressedEntities } from '../../dressed-prefabs';
 import type { Entity } from '../../room';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Music } from '../../music';
@@ -70,43 +69,47 @@ export default {
     LIGHTS.forEach((id, k) => add({ ...piece(structure, 'kit:rotating-beacon', id, 'Gyrophare de fête', [BEACONS[k]![0], BEACONS[k]![1]], { position: [BEACONS[k]![0], 4.02, BEACONS[k]![1]], size: [0.3, 0.3, 0.3], color: ['#e0483e', '#3aa0e0', '#f0b429', '#58b05c'][k]! }), mechanism: { type: 'lamp' },
       particles: [{ kind: 'confetti', at: [0, -0.3, 0], to: 'down', amount: 40, size: 0.05, speed: 0.6, life: 5, spread: 0.8, area: 1.4, when: 'signal', on: 'relais-fete' }] } as Entity));
     put('kit:strobe-siren', 'relais-fete', 'Flash de la cérémonie', [-3.8, 16.4], { position: [-3.84, 2.4, 16.4], mechanism: { type: 'lamp' } }, 1);
-    // ---- What the room has become: shelves, pallets, machines nobody claimed, all along the walls.
-    for (const [index, [x, z, turns, label]] of ([
-      [8.9, 10.42, 0, 'Rayonnage · guirlandes, 1998 à 2011'], [6.9, 10.42, 0, 'Rayonnage · pièces détachées'], [4.9, 10.42, 0, 'Rayonnage · gobelets'],
-      [5.3, 19.58, 2, 'Rayonnage · discours non lus'], [-1.6, 19.58, 2, 'Rayonnage · câbles emmêlés'],
-    ] as const).entries()) add(...dressedEntities('dressed-storage-rack', { prefix: `rayon-fete-${index + 1}`, baseId: `rayon-fete-${index + 1}`, label, position: [x, 1, z], yaw: turns, garnish: (['tidy', 'sparse', 'none', 'sparse', 'tidy'] as const)[index]! }));
-    for (const [index, [x, z, tag, tint]] of ([
-      [3.1, 11, 'CONFETTIS', '#d8452e'], [7.4, 12.6, 'NAPPES', '#2f7fd0'], [3.9, 17.6, 'BOUGIES', '#3f9a4a'], [7.1, 17.7, 'FRAGILE', '#c9992e'],
+    // ---- What the room has become (greg, 2027-01-02): full racks in line along both walls, and before them, on each side
+    // of who comes in, heaps of cartons and junk, up to the edge of the red carpet.
+    for (const [index, [x, z, label]] of ([
+      [9, 10.42, 'guirlandes, 1998 à 2011'], [7.04, 10.42, 'pièces détachées'], [5.08, 10.42, 'gobelets'], [3.12, 10.42, 'nappes à carreaux'],
+      [9, 19.58, 'discours non lus'], [7.04, 19.58, 'câbles emmêlés'], [5.08, 19.58, 'bougies soufflées'], [3.12, 19.58, 'archives de fête'],
     ] as const).entries()) {
-      put('kit:pallet', `palette-fete-${index + 1}`, 'Palette', [x, z]);
-      put('kit:stacked-boxes', `cartons-fete-${index + 1}`, `Cartons « ${tag.toLowerCase()} »`, [x, z], { position: [x, 0.6, z] });
-      add(sign(`cartons-fete-nom-${index + 1}`, tag, [x, 0.42, z + (z < 15 ? 0.31 : -0.31)], z < 15 ? 'south' : 'north', [0.5, 0.14], { background: tint }));
+      const h = [2.4, 2.45, 2.42, 2.47][(index * 3) % 4]!;
+      put('kit:stocked-rack', `rayon-fete-${index + 1}`, `Rayonnage · ${label}`, [x, z], { size: [1.9, h, 0.62 + index * 0.002], position: [x, h / 2, z] }, z < 15 ? 0 : 2);
     }
-    put('kit:generator', 'groupe-fete', 'Groupe électrogène (fait aussi les lumières)', [9.35, 12.3], {}, 3);
-    put('kit:compressor', 'compresseur-fete', 'Compresseur à ballons', [9.4, 17.6], {}, 3);
-    put('kit:robot-arm', 'bras-fete', 'Bras robotisé (ancien serveur)', [9.3, 11.2], {}, 3);
-    put('kit:hand-truck', 'diable-fete', 'Diable', [1.9, 10.5]);
-    put('kit:barrel', 'fut-fete-1', 'Fût de punch industriel', [0.6, 10.5]);
-    put('kit:barrel', 'fut-fete-2', 'Fût de punch industriel', [0, 10.6], { color: '#2f7fd0' });
-    put('kit:cable-reel', 'touret-fete', 'Touret de câble', [-0.9, 10.5]);
-    put('kit:vending-machine', 'distributeur-fete', 'Distributeur (cotillons épuisés)', [-3.5, 18.4], {}, 1);
-    for (const [index, [x, z]] of ([[1.2, 12.2], [5.4, 13], [5.6, 16.9]] as const).entries()) put('kit:stacked-chairs', `chaises-${index + 1}`, 'Chaises des invités (pliées)', [x, z], {}, 3);
-    put('kit:serving-counter', 'buffet', 'Buffet', [8.2, 19.3], {}, 2);
-    put('kit:drink-dispenser', 'boisson', 'Distributeur d’huile tiède', [8.6, 19.2], { position: [8.6, 1.6, 19.2] }, 2);
-    put('kit:plant', 'plante-fete-1', 'Plante de location', [-3.5, 10.6]);
-    put('kit:cleaning-cart', 'chariot-menage', 'Chariot de ménage (déjà prêt)', [3.4, 19.6]);
+    for (const [index, [kind, x, z, w, h, d]] of ([
+      ['carton-heap', 8.8, 11.95, 2.2, 1.7, 2.1], ['junk-heap', 6.5, 11.9, 2.1, 1.6, 2], ['carton-heap', 4.25, 11.8, 2.1, 1.45, 1.8],
+      ['junk-heap', 8.8, 18.1, 2.2, 1.65, 2], ['carton-heap', 6.5, 18.05, 2.15, 1.75, 2.1], ['junk-heap', 4.25, 18.15, 2.05, 1.4, 1.9],
+      // Past the carpet, what did not fit: beside the kitchen, and between the stage and the cupboard.
+      ['carton-heap', 0.35, 10.75, 1.9, 1.5, 1.3], ['junk-heap', -0.05, 18.75, 1.6, 1.5, 2.2], ['carton-heap', -1.85, 18.7, 1.8, 1.6, 2.2],
+    ] as const).entries()) {
+      const label = kind === 'junk-heap' ? 'Bazar' : 'Cartons divers';
+      put(`kit:${kind}`, `tas-fete-${index + 1}`, `${label} (à trier depuis 2011)`, [x, z], { size: [w, h, d], position: [x, h / 2, z] }, z < 15 ? 0 : 2);
+    }
+    // A few things slipped off the heaps.
+    put('kit:cardboard-box', 'carton-tombe-1', 'Carton « confettis »', [7.6, 13.3], {}, 0);
+    put('kit:cardboard-box', 'carton-tombe-2', 'Carton « nappes »', [5.1, 16.75], { color: '#4a7ba6' }, 1);
+    put('kit:barrel', 'fut-fete-1', 'Fût de punch industriel', [9.5, 13.35]);
+    put('kit:barrel', 'fut-fete-2', 'Fût de punch industriel', [9.5, 16.6], { color: '#2f7fd0' });
+    put('kit:vending-machine', 'distributeur-fete', 'Distributeur (cotillons épuisés)', [-3.5, 18.7], {}, 1);
+    // All that is left of the party itself: the cake, and a small table beside it.
+    put('kit:table', 'table-fete', 'Petite table', [3.1, 13.25], { size: [1, 0.75, 0.6], position: [3.1, 0.375, 13.25] });
+    put('kit:drink-dispenser', 'boisson', 'Distributeur d’huile tiède', [3.35, 13.25], { position: [3.35, 1.05, 13.25] });
+    put('kit:tray-stack', 'assiettes', 'Assiettes propres', [2.85, 13.25], { size: [0.3, 0.16, 0.3], position: [2.85, 0.83, 13.25] });
+    put('kit:stacked-chairs', 'chaises-1', 'Chaises des invités (pliées)', [0.75, 12.6], {}, 3);
     // ---- What is left of the parties: balloons, a mirror ball.
     for (const [index, [x, z, y, tint]] of ([
       [-3.3, 11.3, 2.05, '#d8452e'], [-3.4, 16.9, 2.15, '#2f7fd0'],
-      [2.2, 12.9, 1.85, '#d85fa0'], [4.9, 17.6, 1.95, '#d8452e'], [8.6, 14.1, 1.85, '#2f7fd0'],
+      [1.35, 13.15, 1.85, '#d85fa0'], [3.4, 16.9, 1.95, '#d8452e'], [8.6, 13.35, 1.85, '#2f7fd0'],
     ] as const).entries()) put('kit:balloon-bunch', `ballons-${index + 1}`, 'Ballons (dégonflés depuis)', [x, z], { position: [x, y / 2, z], size: [0.5, y, 0.5], color: tint, solid: false }, index % 4);
     put('kit:mirror-ball', 'boule-facettes', 'Boule à facettes', [4.6, 15], { position: [4.6, 3.95, 15], size: [0.5, 0.9, 0.5] });
     add(
-      sign('salle-nom', 'SALLE DES FÊTES', [6.9, 2.75, 10.085], 'south', [3, 0.4], { background: '#a8433f', color: '#ffe9a8' }),
-      sign('salle-nouveau-nom', 'STOCKAGE B · NE PLUS FÊTER', [7, 2.42, 10.09], 'south', [2.6, 0.22], { background: '#d9d2bf', color: '#1d2730' }),
-      sign('budget', 'Cérémonie financée par\nvotre première année de salaire', [1.9, 1.35, 10.085], 'south', [2, 0.2], { background: '#e6ebee', color: '#22313c' }),
-      poster('affiche-performances', 'agir-performances', [1.9, 2.1, 10.085], 'south', [0.9, 0.9]),
-      poster('affiche-pause', 'agir-pause', [3.4, 1.9, 19.915], 'north', [0.9, 0.9]),
+      sign('salle-nom', 'SALLE DES FÊTES', [6.9, 3.3, 10.085], 'south', [3, 0.4], { background: '#a8433f', color: '#ffe9a8' }),
+      sign('salle-nouveau-nom', 'STOCKAGE B · NE PLUS FÊTER', [7, 2.95, 10.09], 'south', [2.6, 0.22], { background: '#d9d2bf', color: '#1d2730' }),
+      sign('budget', 'Cérémonie financée par\nvotre première année de salaire', [0.6, 2.15, 10.085], 'south', [2, 0.2], { background: '#e6ebee', color: '#22313c' }),
+      poster('affiche-performances', 'agir-performances', [0.6, 2.8, 10.085], 'south', [0.9, 0.9]),
+      poster('affiche-pause', 'agir-pause', [3.1, 3.05, 19.915], 'north', [0.9, 0.9]),
       box('tapis-rouge', 'Tapis rouge (loué)', [4.6, 0.004, 15], [10.2, 0.008, 1.1], '#a3222c', { solid: false }),
       painted('sol-applaudir', 'APPLAUDISSEZ ICI', [4.6, 13.9], [2.2, 0.3], '#7a5a34'),
       // ---- The cupboard: the only useful room, and the smallest.
