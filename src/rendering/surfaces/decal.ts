@@ -383,11 +383,11 @@ function atlasCell(entity: Entity, marking: Decal, extent: [number, number], sha
  * readable whatever the lighting budget or quality profile. A plain poster shares the atlas of
  * `shared` (one material for all); the fixed ones are merged by the game (buildStatic).
  */
-export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals, draw?: DrawPicture) {
+export function buildDecal(entity: Entity, imported?: (id: string) => Texture, shared?: SharedDecals, draw?: DrawPicture, later?: Later) {
   const marking = entity.mechanism;
   if (marking?.type !== 'decal') throw new Error('Not a marking');
   const extent = pictureExtent(entity, marking);
-  const poster = shared ? atlasDecal(entity, shared, draw) : undefined;
+  const poster = shared ? atlasDecal(entity, shared, draw, later) : undefined;
   let geometry: BufferGeometry;
   let material: MeshStandardMaterial;
   let resources: { dispose(): void }[];

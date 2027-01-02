@@ -490,7 +490,7 @@ export class View {
    */
   private buildStatics() {
     for (const mesh of this.staticMeshes) this.kit.release(mesh);
-    this.postersLater = [];
+    this.postersLater = this.postersLater.filter(({ loose }) => loose);
     this.staticCut = this.cutsStatics;
     const reached = reachedByLamps(this.roomLights.fixable);
     const across = acrossDark(this.roomMask.dark, undefined, this.roomMask.spills, this.roomMask.ids);
@@ -572,8 +572,10 @@ export class View {
   /** What the rooms see of each other (a plan of several rooms), and the merged decor of each. */
   private sight?: RoomSight | undefined;
   private readonly zoneGroups = new Map<number, T.Group>();
-  /** Posters of rooms not seen yet: their picture is not asked for. */
-  private postersLater: { readonly rooms: readonly number[]; readonly start: () => void }[] = [];
+  /** Posters of rooms not seen yet: their picture is not asked for. `loose`: apart from the merged decor. */
+  private postersLater: { readonly rooms: readonly number[]; readonly start: () => void; readonly loose?: boolean }[] = [];
+  /** Fixed posters the air of a grille moves: they wait for their room like the merged ones. */
+  private loosePosters: { readonly entity: Entity; readonly start: () => void }[] = [];
   /** The rooms a merged piece of decor is drawn with; undefined: all of them. */
   private readonly zonesOfObject = (object: T.Object3D) => {
     const zone = [...this.zoneGroups].find(([, group]) => group === object.parent)?.[0];
@@ -886,6 +888,11 @@ export class View {
     if (this.editable) this.scene.add(...this.aids.objects);
     this.statics = statics;
     this.followSight(world.room);
+    for (const { entity, start } of this.loosePosters) {
+      if (this.sight) this.postersLater.push({ rooms: this.sight.zonesOf(entity.position, entity.size), start, loose: true });
+      else start();
+    }
+    this.loosePosters = [];
     const doors = this.editable ? undefined : visuals.loaded('doorlight');
     if (doors) {
       this.doorLight = new doors.DoorLight(world.room.entities.filter(drawnInPlay), this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z));
@@ -2632,7 +2639,8 @@ export class View {
       object.name = entity.id;
       object.rotation.set((entity.tilt?.[0] ?? 0) * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, (entity.tilt?.[1] ?? 0) * Math.PI / 2, 'ZXY');
     } else {
-      ({ object, indicator } = this.kit.instantiate(entity));
+      const moved = this.fixedPosters.has(entity.id) && this.breeze?.moved.has(entity.id);
+      ({ object, indicator } = this.kit.instantiate(entity, undefined, moved ? start => this.loosePosters.push({ entity, start }) : undefined));
       if (wetFloor(entity)) this.dressPuddle(entity, object);
     }
     object.position.set(...entity.position);
@@ -3679,6 +3687,11 @@ export class View {
     return { count: `${world.body.mode}${world.landings}`, force: landed ? Math.min(1, world.landingSpeed / 5) : 0.45 };
   }
 
+  /** What play loads on demand and the warm-up links ahead; also asked by the preparation of « Tester » (play-warmup.ts). */
+  async loadEffects(lamp = true) {
+    await Promise.all([lamp && this.loadBeam().catch(() => undefined), this.profile !== 'eco' && this.loadDust()]);
+  }
+
   private loadDust() {
     return this.dustLoading ??= import('./robot-dust').then(({ RobotDust }) => {
       if (this.disposed) return;
@@ -3758,7 +3771,7 @@ export class View {
   }
 
   private async warmSteps(run: number, plan: { lamp: boolean; spots: number }) {
-    await Promise.all([plan.lamp && this.loadBeam().catch(() => undefined), this.profile !== 'eco' && this.loadDust()]);
+    await this.loadEffects(plan.lamp);
     const live = () => run === this.warmRun && !this.disposed && !this.renderer.getContext().isContextLost();
     if (!live()) return;
     // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the

@@ -416,10 +416,13 @@ export class KitLibrary {
     return material;
   }
 
-  /** A dynamic kit visual for one entity, plus the indicator switch when it carries a clue. */
-  instantiate(entity: Entity, board?: LaidBoard): { object: Object3D; indicator?: Indicator } {
+  /**
+   * A dynamic kit visual for one entity, plus the indicator switch when it carries a clue.
+   * `later`: as in {@link buildStatic}, for a fixed poster the air of a grille moves.
+   */
+  instantiate(entity: Entity, board?: LaidBoard, later?: (start: () => void) => void): { object: Object3D; indicator?: Indicator } {
     if (entity.mechanism?.type === 'decal') {
-      const { mesh, resources } = visuals.get('decals').buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw);
+      const { mesh, resources } = visuals.get('decals').buildDecal(entity, id => this.surfaces.texture(id), this.options.atlas === false ? undefined : this.decals, this.draw, later);
       for (const resource of resources) this.owned.add(resource);
       const group = new Group();
       group.name = entity.id;
