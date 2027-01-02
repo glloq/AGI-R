@@ -1606,6 +1606,7 @@ export class View {
     } else if (!this.lampBeam && !this.beamLoading && this.lamp.intensity > 0) {
       void this.loadBeam();
     }
+    this.lampBeam?.float(this.lamp, this.profile !== 'eco' && !this.hiddenIds.has('@robot'), world.seconds, this.height / 2);
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
       this.shadowsDirty = true;
@@ -3615,7 +3616,7 @@ export class View {
     const { LampBeam } = await import('./lamp-beam');
     if (this.disposed) return;
     this.lampBeam = new LampBeam(ROBOT_LAMP.angle);
-    this.scene.add(this.lampBeam.mesh);
+    this.scene.add(this.lampBeam.mesh, this.lampBeam.grains);
     this.changes++;
   }
 
