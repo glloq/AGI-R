@@ -17,6 +17,7 @@ import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
+import type { Papers } from './papers';
 import type { Scrapes } from './scrapes';
 import type { DoorLight } from './door-light';
 import type { Mist } from './mist';
@@ -879,6 +880,8 @@ export class View {
       this.zoneResources.push(this.breeze);
     }
     this.playing = this.editable ? undefined : world.room.entities;
+    const papers = this.editable ? undefined : visuals.loaded('papers');
+    if (papers) this.zoneResources.push(this.papers = new papers.Papers());
     const scrapes = this.editable ? undefined : visuals.loaded('scrapes');
     if (scrapes) {
       this.zoneResources.push(this.scrapes = new scrapes.Scrapes());
@@ -2562,7 +2565,7 @@ export class View {
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
-    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id) && !(wetFloor(entity) && visuals.loaded('puddles'))) {
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id) && !(wetFloor(entity) && visuals.loaded('puddles')) && !this.papers?.loose(entity)) {
       if (entity.mechanism?.type === 'conveyor') {
         const belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
         this.staticBelts.push({ entity, belt });
@@ -2664,6 +2667,7 @@ export class View {
       const moved = this.fixedPosters.has(entity.id) && this.breeze?.moved.has(entity.id);
       ({ object, indicator } = this.kit.instantiate(entity, undefined, moved ? start => this.loosePosters.push({ entity, start }) : undefined));
       if (wetFloor(entity)) this.dressPuddle(entity, object);
+      if (this.papers?.loose(entity)) this.papers.take(object);
     }
     object.position.set(...entity.position);
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
@@ -3703,6 +3707,7 @@ export class View {
   private puddles?: Puddles;
   /** The objects of the level, in the game only. */
   private playing?: readonly Entity[] | undefined;
+  private papers?: Papers;
   private scrapes?: Scrapes;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
@@ -3745,6 +3750,7 @@ export class View {
     const onFloor = !world.airborne && !world.sinking && this.robot.visible && (ground ? ground.structure !== undefined && !ground.mechanism : Math.abs(at[1]) < 0.01);
     const tracks = { at, heading: world.heading, wheel, onFloor, scale };
     if (this.scrapes?.update(this.dynamic.filter(item => item.entity.mechanism?.type === 'push-block'), onFloor ? at[1] : undefined, world.seconds)) this.changes++;
+    if (this.papers?.update(world.seconds, this.steadyIndicators ? undefined : tracks, (from, to) => world.obstruction(from, to, 0, undefined, 'robot'))) this.changes++;
     if (!this.robotDust) {
       if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;

@@ -51,6 +51,7 @@ export interface Visuals {
   readonly doorlight: typeof import('./door-light');
   readonly mist: typeof import('./mist');
   readonly doorspill: typeof import('./door-spill');
+  readonly papers: typeof import('./papers');
   readonly scrapes: typeof import('./scrapes');
 }
 
@@ -174,6 +175,12 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./door-spill'),
     needs: ({ text }) => /"doors":\[\{/.test(text) && text.includes('"type":"light"'),
+  },
+  papers: {
+    label: 'papiers qui s’envolent',
+    optional: true,
+    load: () => import('./papers'),
+    needs: ({ text }) => text.includes('"model":"scattered-papers"'),
   },
   scrapes: {
     label: 'éraflures des caisses poussées',
