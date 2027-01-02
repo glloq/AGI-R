@@ -19,6 +19,10 @@ const LIGHT: Partial<Record<KitAssetId, Sway>> = {
   plant: { pivot: -0.5, angle: 0.06 }, 'plant-snake': { pivot: -0.5, angle: 0.05 }, 'tomato-plant': { pivot: -0.5, angle: 0.05 }, 'weeds-tuft': { pivot: -0.5, angle: 0.08 },
   'hanging-cables': { pivot: 0.5, angle: 0.04 }, 'balloon-bunch': { pivot: -0.5, angle: 0.05 },
 };
+/** Hanging cables swing a little everywhere, with or without a grille (GRAPHISME-24). */
+export const HANGING = 'hanging-cables' satisfies KitAssetId;
+const STILL_AIR = 0.25;
+
 /** A sheet on a wall, held by its top edge: it only lifts away from the wall. */
 const SHEET: Sway = { pivot: 0.5, angle: 0.17 };
 
@@ -50,10 +54,10 @@ function lightness(entity: Entity): (Sway & { off?: readonly [number, number] })
 export function swayings(entities: readonly Entity[]): ReadonlyMap<string, Swaying> {
   const moved = new Map<string, Swaying>();
   const sources = entities.filter(blows);
-  if (!sources.length) return moved;
   for (const entity of entities) {
     const sway = lightness(entity);
     if (!sway) continue;
+    if (entity.model === HANGING) moved.set(entity.id, { ...sway, force: STILL_AIR, from: [Math.sin(entity.position[0] * 3), Math.cos(entity.position[0] * 3)] });
     for (const grille of sources) {
       const [dx, dy, dz] = [0, 1, 2].map(k => entity.position[k]! - grille.position[k]!) as [number, number, number];
       const away = Math.hypot(dx, dy, dz);

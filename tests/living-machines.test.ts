@@ -59,4 +59,17 @@ describe('machines vivantes du décor (docs/257)', () => {
     expect([machines.mesh.visible, machines.inSight, tick(machines)]).toEqual([true, false, before]);
     machines.dispose();
   });
+
+  it('s’affole quand une IA parle, passe au rouge quand le réseau tombe, puis se calme (GRAPHISME-28)', () => {
+    const machines = new LivingMachines([rack]), stir = (at: number, said: number, network: number, calm = false) => {
+      machines.update(at, facing(3), true, calm, { said, network });
+      return machines.mesh.material.uniforms.agiStir!.value as number;
+    };
+    // Un niveau sans réseau dès l'entrée n'alarme personne.
+    expect([stir(1, 5, 0), machines.pace]).toEqual([0, 1 / TICK]);
+    expect([stir(2, 5, 3), stir(3, 6, 3), machines.pace > 2]).toEqual([0, 1, true]);
+    expect([stir(7, 6, 3), stir(8, 6, 0), stir(9, 6, 0)]).toEqual([0, 2, 2]);
+    expect([stir(9.5, 6, 2), stir(10, 6, 0), stir(20, 6, 0)]).toEqual([0, 2, 0]);
+    expect(stir(21, 7, 0, true)).toBe(0);
+  });
 });

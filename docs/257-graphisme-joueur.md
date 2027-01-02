@@ -51,6 +51,24 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 | **GRAPHISME-15** fondu aux couleurs du lieu entre deux niveaux | `src/apps/place-fade.ts` : 0,3 s avant le Neural Boot, 0,9 s après l'entrée dans le cube ; le niveau démarre au même moment qu'avant | nul pendant le jeu |
 | **GRAPHISME-16** couleurs plus franches : un peu plus loin du gris, un peu plus de contraste | `src/rendering/vivid.ts` : quelques opérations à la fin des matières éclairées ; textes, visages, témoins et photos inchangés | 0,5 à 3,4 % ; moins de 1 % en Éco, où il reste actif pour garder les mêmes couleurs partout |
 | **GRAPHISME-17** brume d'une pièce, au choix de l'auteur (« Brume » dans la lumière de la pièce), aucune par défaut | champ facultatif `mist` d'une pièce du plan, `src/rendering/mist.ts`, rangée `mist` de `visuals.ts` | 3,5 à 7,2 % si tout le niveau est brumeux ; rien dans un niveau sans brume, rien en Éco |
+| **GRAPHISME-20** chenilles mouillées : après une flaque, des marques sombres sur 1,3 m, qui sèchent en 14 s (huile : 2 m, une minute) | `src/rendering/robot-dust.ts`, `floor-strokes.ts` | un dessin, seulement quand il y a des marques |
+| **GRAPHISME-21** une caisse poussée érafle le sol ; les marques s'effacent | `src/rendering/scrapes.ts`, rangée `scrapes` | un dessin, seulement quand il y a des marques |
+| **GRAPHISME-22** les papiers éparpillés s'envolent quand R-01 passe vite, et se reposent ailleurs | `src/rendering/papers.ts`, rangée `papers` | nul au repos |
+| **GRAPHISME-23** gouttes du plafond et ronds dans les flaques d'eau, au choix de l'auteur (« Gouttes du plafond ») | champ facultatif `drips`, `src/rendering/puddles.ts` | dans le bruit ; la pièce est redessinée pendant la chute et les ronds (environ 2 s sur 5) |
+| **GRAPHISME-24** les câbles suspendus balancent, plus fort quand R-01 les touche | `src/rendering/breeze.ts` | nul au repos |
+| **GRAPHISME-25** la vue s'élargit de 7° au plus pendant le boost | `view.ts` (`RUSH`) | nul |
+| **GRAPHISME-26** un bouton s'enfonce et sa lampe répond quand R-01 appuie ; un levier tremble en bout de course | `src/rendering/presses.ts`, des pièces déjà dessinées ; rien avant l'appui | nul |
+| **GRAPHISME-27** ombre des ventilateurs et des grilles au sol ; celle des pales tourne, et les pales sont floues. Air coupé par l'auteur : rien ne tourne | `src/rendering/fan-shades.ts`, rangée `fanshades` | un dessin ; 12 images par seconde quand un ventilateur est à l'image à moins de 9 m |
+| **GRAPHISME-28** les voyants des serveurs s'affolent 3,5 s quand une IA parle, et passent au rouge 6 s quand le réseau tombe | `src/rendering/living-machines.ts` | nul ; 8 images par seconde pendant ce temps au lieu de 2 |
+| **GRAPHISME-29** vitres : deux traits de lumière peints et des traces de doigts | `src/rendering/panes.ts`, rangée `panes` | un dessin pour le décor, un par porte vitrée |
+| **GRAPHISME-30** en vue robot, un coup fort fait onduler l'image une demi-seconde | `RobotDust.ripple` : la projection de la caméra, aucune passe de plus | nul |
+| **GRAPHISME-31** un rond de poussière quand R-01 retombe d'un saut | `RobotDust`, la poussière de GRAPHISME-9 | nul |
+| **GRAPHISME-32** lignes et flèches du sol écaillées devant les portes et là où une usure du sol les croise ; case « Usée » de l'outil Lignes | champ facultatif `fresh`, `src/rendering/line-chips.ts`, 12 passages au plus par niveau | dans le bruit : les seuls pixels des lignes |
+| **GRAPHISME-33** laser qui pulse, lueur au départ du tir | `src/rendering/laser-show.ts` | nul hors d'un tir |
+| **GRAPHISME-34** un objet porté balance selon son poids | `src/rendering/sway.ts`, le dessin seul : la position du jeu ne change pas | nul |
+| **GRAPHISME-35** bandes de lumière sur les parois de la cabine pendant le trajet de l'ascenseur | `src/rendering/lift-lights.ts`, rangée `liftlights` | un dessin pendant le trajet, rien à l'arrêt |
+
+**GRAPHISME-20 à 35 ensemble** (2027-01-02, même vue, pages alternées, 960 × 540) : + 0,5 à 2 % en Normal (Usine, salle de pause, quai, hall ; Complexe, accueil), dans le bruit. En Éco : ni poussière, ni gouttes, ni ombre qui tourne, ni voyants, ni balancement ; les autres y restent, un dessin au plus chacun. **NON QUALIFIÉ** : rendu logiciel.
 
 **Total avec GRAPHISME-10 à 15**, même méthode : + 10,4 % (Usine, salle de pause, deux flaques, rubans et lampe à l'image), + 7,4 % (Complexe, accueil), + 1,4 % (Usine, hall) ; rien au-dessus du bruit en Éco. Les flaques comptent pour environ 4 % quand deux sont devant la caméra ; l'air et le filet sous les portes restent dans le bruit.
 

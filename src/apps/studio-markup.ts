@@ -185,6 +185,7 @@ export const sandboxEditorMarkup = `
           <option value="">Fait bouger plantes et affiches</option><option value="ribbons">Avec des rubans accrochés</option><option value="off">Aucun</option>
         </select></label>
         <label data-liquid-label hidden>Liquide <select data-liquid><option value="">Eau</option><option value="oil">Huile</option></select></label>
+        <label data-drips-label hidden title="Des gouttes tombent du plafond et font des ronds dans l’eau. Pour l’œil seulement, pas en Éco.">Gouttes du plafond <select data-drips><option value="">Oui</option><option value="off">Non</option></select></label>
         <details class="edit-group object-particles" data-object-particles hidden><summary>Particules <small data-particles-summary></small></summary>
           <div data-particles-body></div>
         </details>

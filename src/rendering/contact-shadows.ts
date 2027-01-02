@@ -149,7 +149,7 @@ function shadesGround(entity: Entity) {
   const { mechanism, structure, shape, size: [w, h, d] } = entity;
   // A lintel spans its doorway between the walls: no shadow on the door under it (greg, RENDU-1b).
   return !NO_PATCH.has(mechanism?.type ?? '') && !unseenVolume(entity) && structure !== 'lintel' && shape !== 'ramp' && shape !== 'stairs' && shape !== 'curve'
-    && w * d <= MAX_AREA && h >= 0.03 && Math.min(w, d) >= 0.02;
+    && w * d <= MAX_AREA && h >= 0.03 && Math.min(w, d) >= 0.02 && entity.model !== 'scattered-papers';
 }
 
 /** The patches of an entity around the centre of its box, at height 0, with its free angle: light shade under legs, then each part. */

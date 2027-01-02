@@ -271,21 +271,6 @@ const partsBin: Builder = ({ body }, { size, color }) => {
   stroke(body, [-0.15 * w, y0 + 0.75 * h], [0.15 * w, y0 + 0.75 * h], 0.05 * h, zl + skin, darkSteel);
 };
 
-/** Spare track: a loose tread loop with grousers, to pick up. */
-const spareTrack: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const H = Math.min(0.75 * h, 0.9 * d);
-  tracksZ(body, 0, 0.8 * w, y0, H, -0.5 * d, 0.5 * d, c.base, 1);
-  const top = (H / h);
-  for (let k = 0; k < 6; k++) {
-    const z = -0.5 + (H / 2) / d + (1 - H / d) * (k + 0.5) / 6;
-    put(body, [-0.38, 0.38], [top, top + 0.15], [z - 0.02, z + 0.02], c.light);
-  }
-};
-
 /** Tray of robot eyes: six camera modules, one slot empty, one lens cracked. */
 const eyeTray: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -351,6 +336,6 @@ const robotCrate: Builder = ({ body }, { size, color }) => {
 
 export const decorLot13Builders = {
   'wake-pod': wakePod, 'diagnostic-station': diagnosticStation, 'robot-lockers': robotLockers, 'test-track': testTrack,
-  'track-marks': trackMarks, 'researcher-notebook': researcherNotebook, 'robot-parts-bin': partsBin, 'spare-track': spareTrack,
+  'track-marks': trackMarks, 'researcher-notebook': researcherNotebook, 'robot-parts-bin': partsBin,
   'eye-tray': eyeTray, 'robot-crate': robotCrate,
 } satisfies Partial<Record<KitAssetId, Builder>>;

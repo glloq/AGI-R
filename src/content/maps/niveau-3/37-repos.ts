@@ -8,8 +8,8 @@ export default {
   entities: ({ put, add }) => {
     put('kit:bunk-bed', 'lit-1', 'Couchette (équipiers 1 et 2)', [14.95, -7.4]);
     put('kit:bunk-bed', 'lit-2', 'Couchette (équipiers 3 et 4)', [14.95, -5.6]);
-    for (const [k, x, z, turns] of [[1, 12.2, -7.5, 0], [2, 11.4, -7.5, 0], [3, 10.45, -5.6, 1]] as const) {
-      put('kit:old-robot', `dormeur-${k}`, `Équipier ${k} (en arrêt, au propre)`, [x, z], {}, turns);
+    for (const [k, wreck, x, z, turns] of [[1, 'headless', 12.2, -7.5, 0], [2, 'tipped', 11.4, -7.5, 0], [3, 'crushed', 10.45, -5.6, 1]] as const) {
+      put(`kit:wreck-${wreck}`, `dormeur-${k}`, `Équipier ${k} (en arrêt, au propre)`, [x, z], {}, turns);
     }
     put('kit:canteen-table', 'table-repos', 'Table de la pause', [12.4, -3.4]);
     put('kit:coffee-machine', 'cafe', 'Machine à café (décaféiné)', [12.4, -3.4], { position: [12.4, 0.925, -3.4] });

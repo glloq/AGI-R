@@ -1,5 +1,5 @@
 import * as T from 'three';
-import { blows, swayings, type Swaying } from '../content/breeze';
+import { blows, HANGING, swayings, type Swaying } from '../content/breeze';
 import type { Entity } from '../content/room';
 import { localSize, orientationMatrix } from '../content/room-edit';
 
@@ -8,7 +8,7 @@ import { localSize, orientationMatrix } from '../content/room-edit';
  * in front of them. On demand, only the rooms with a grille (`visuals.ts`). Nothing is computed
  * on the graphics card for it: an object is rocked whole about its foot or its top edge, and the
  * ribbons of a room are one small mesh. {@link PACE} poses a second, only while one is near and in
- * the picture: a room without any, or seen from elsewhere, stays at rest.
+ * the picture, or while cables R-01 touched swing (GRAPHISME-24): a room without any, or seen from elsewhere, stays at rest.
  */
 export const PACE = 8;
 /** Farther than this (m), the movement is under a dot or two: nothing is drawn again for it. */
@@ -25,6 +25,10 @@ const phaseOf = ([x, y, z]: readonly number[]) => (x! * 2.7 + y! * 1.9 + z! * 3.
 /** Between 0 and 1, never twice the same: two slow waves. */
 const gust = (seconds: number, phase: number) => 0.5 + 0.32 * Math.sin(seconds * 2.1 + phase) + 0.18 * Math.sin(seconds * 5.3 + phase * 2);
 
+/** Cables R-01 touches, or passes under at speed: how long they swing (s), how far (rad), how fast (rad/s). */
+const KICK = { lasts: 4, angle: 0.34, swing: 5.2 } as const;
+export interface Passer { readonly at: readonly [number, number, number]; readonly top: number; readonly radius: number; readonly heading: number; readonly speed: number }
+
 export class Breeze {
   /** The objects it moves: drawn apart from the merged decor. */
   readonly moved: ReadonlyMap<string, Swaying>;
@@ -38,6 +42,9 @@ export class Breeze {
   private readonly arm = new T.Vector3();
   private readonly point = new T.Vector3();
   private posed = Number.NaN;
+  private readonly kicks = new Map<string, { at: number; force: number; x: number; z: number }>();
+  /** Cables swing: every picture is drawn. */
+  swinging = false;
   /** Something of it is in the picture: the view draws again at the next pose. */
   inSight = false;
 
@@ -99,10 +106,11 @@ export class Breeze {
   }
 
   /** `on`: not in Éco, not « animations réduites »: everything back in its place, ribbons hanging still. */
-  update(seconds: number, camera: T.Camera, things: readonly Posed[], on: boolean) {
+  update(seconds: number, camera: T.Camera, things: readonly Posed[], on: boolean, robot?: Passer) {
+    this.swinging = on && this.kick(seconds, things, robot);
     this.sight.setFromProjectionMatrix(this.toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     this.inSight = on && this.spots.some(spot => spot.center.distanceTo(camera.position) < NEAR && this.sight.intersectsSphere(spot));
-    const pose = on ? Math.floor(seconds * PACE) : -1;
+    const pose = on ? this.swinging ? seconds * PACE : Math.floor(seconds * PACE) : -1;
     if (pose === this.posed || (on && !this.inSight)) return;
     this.posed = pose;
     const now = pose / PACE;
@@ -112,6 +120,10 @@ export class Breeze {
       if (!sway) continue;
       const rest = object.userData.agiRest as T.Quaternion;
       const angle = on ? sway.angle * (0.35 + 0.65 * sway.force) * gust(now, phaseOf(entity.position)) : 0;
+      if (entity.model === HANGING) {
+        this.hang(seconds, entity, object, sway, angle, on);
+        continue;
+      }
       // Bent away from the air; a sheet lifts off its wall instead, held by the top.
       const [x, z] = sway.off ?? [-sway.from[0], -sway.from[1]];
       this.axis.set(z, 0, -x);
@@ -120,6 +132,33 @@ export class Breeze {
       object.position.set(...entity.position).add(this.arm).sub(this.arm.applyQuaternion(this.turn));
       object.quaternion.copy(rest).premultiply(this.turn);
     }
+  }
+
+  /** Cables lean without their plate coming off the ceiling: what is lower goes further, nothing turns. */
+  private hang(seconds: number, { id, position: [x, y, z], size }: Entity, object: T.Object3D, { from, pivot }: Swaying, angle: number, on: boolean) {
+    const kick = this.kicks.get(id), age = kick && on ? seconds - kick.at : Infinity;
+    const force = kick && age < KICK.lasts ? KICK.angle * kick.force * Math.sin(age * KICK.swing) * Math.exp(-age) * (1 - age / KICK.lasts) : 0;
+    const [ax, az] = [-from[0] * angle + (kick?.x ?? 0) * force, -from[1] * angle + (kick?.z ?? 0) * force], top = y + pivot * size[1];
+    object.matrixAutoUpdate = false;
+    object.matrix.compose(object.position.set(x, y, z), object.quaternion, object.scale).premultiply(this.toClip.set(1, -ax, 0, ax * top, 0, 1, 0, 0, 0, -az, 1, az * top, 0, 0, 0, 1));
+    object.matrixWorldNeedsUpdate = true;
+  }
+
+  /** R-01 meets hanging cables: they swing its way. True while some do. */
+  private kick(seconds: number, things: readonly Posed[], robot: Passer | undefined) {
+    let swinging = false;
+    for (const { entity: { id, model, position: [x, y, z], size } } of things) {
+      if (model !== HANGING || !this.moved.has(id)) continue;
+      const last = this.kicks.get(id), bottom = y - size[1] / 2;
+      if (robot && Math.abs(robot.speed) > 0.15 && seconds - (last?.at ?? -9) > 0.7
+        && Math.abs(x - robot.at[0]) < size[0] / 2 + robot.radius && Math.abs(z - robot.at[2]) < size[2] / 2 + robot.radius && bottom > robot.at[1] - 0.1 && robot.at[1] + 2.6 > bottom) {
+        const way = Math.sign(robot.speed), touched = robot.top > bottom - 0.05;
+        // Passing under at speed stirs them a little.
+        if (touched || Math.abs(robot.speed) > 0.8) this.kicks.set(id, { at: seconds, force: touched ? Math.min(1, 0.5 + Math.abs(robot.speed) * 0.5) : 0.25, x: -Math.sin(robot.heading) * way, z: -Math.cos(robot.heading) * way });
+      }
+      swinging ||= seconds - (this.kicks.get(id)?.at ?? -9) < KICK.lasts;
+    }
+    return swinging;
   }
 
   dispose() {

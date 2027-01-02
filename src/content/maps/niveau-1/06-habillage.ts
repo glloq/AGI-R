@@ -54,18 +54,20 @@ function formes({ add }: Kit) {
   );
 }
 
+/** The heights written on the walls of the gymnasium (m). */
+const HEIGHTS = [2, 4, 6, 8, 10];
 /** Test 2: the gymnasium, its padded walls, its mats, its slogans; the heights are written on the walls. */
 function mobilite({ put, add }: Kit) {
   // Wall bars; a bench for the substitutes.
-  put('kit:wall-bars', 'espalier', 'Espalier', [24.2, 21.86], { position: [24.2, 1.25, 21.86], size: [2.06, 2.5, 0.12], solid: false }, 2);
+  put('kit:wall-bars', 'espalier', 'Espalier', [24.2, 27.86], { position: [24.2, 1.25, 27.86], size: [2.06, 2.5, 0.12], solid: false }, 2);
   put('kit:gym-bench', 'banc-remplacants', 'Banc des remplaçants', [20.42, 12.2], { position: [20.42, 0.21, 12.2], size: [0.34, 0.42, 2] }, 1);
   add(
-    ...[2, 4, 6].flatMap(y => [
-      sign(`hauteur-est-${y}`, `${y} m`, [31.915, y + 0.17, 12.2], 'west', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
-      sign(`hauteur-sud-${y}`, `${y} m`, [23, y + 0.17, 21.915], 'north', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
+    ...HEIGHTS.flatMap(y => [
+      sign(`hauteur-est-${y}`, `${y} m`, [37.915, y + 0.17, 12.2], 'west', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
+      sign(`hauteur-sud-${y}`, `${y} m`, [23, y + 0.17, 27.915], 'north', [0.5, 0.22], { background: '#e6ebee', color: '#1d2730' }),
     ]),
     // The motto of the house.
-    ...([[29.3, 13, 'PLUS HAUT'], [21.6, 13, 'PLUS VITE'], [27.6, 16.4, 'PLUS REMPLAÇABLE']] as const).map(([x, z, text], k) => hung(`banniere-${k + 1}`, text, [x, 7.2, z], 'north', [2.5, 0.56], 7.8, { background: ['#d8452e', '#2f7fd0', '#3f9a4a'][k]! })),
+    ...([[30.6, 12, 'PLUS HAUT'], [21.6, 12.6, 'PLUS VITE'], [30.6, 19, 'PLUS REMPLAÇABLE']] as const).map(([x, z, text], k) => hung(`banniere-${k + 1}`, text, [x, 9.4, z], 'north', [2.5, 0.56], 12.6, { background: ['#d8452e', '#2f7fd0', '#3f9a4a'][k]! })),
   );
 }
 
@@ -118,8 +120,8 @@ export default {
     // ---- Test 1.
     glow('sous-table-nord', 'north', [[24.7, 0.44, 2.56], [29.1, 0.44, 2.56]], 'warm', 0.015),
     // ---- Test 2: heights on the walls, lines of the court.
-    ...[2, 4, 6].map(y => band(`hauteur-ligne-${y}`, 'east', round('mobilite', y, [['east', 10.1, 21.9], ['south', 31.9, 20.1]]), 'white', 0.02, 'dashes')),
-    { id: 'terrain-bord', profile: 'floor-line', color: 'white', width: 0.06, points: [[20.7, 10.7], [31.3, 10.7], [31.3, 21.3], [20.7, 21.3], [20.7, 10.7]] },
+    ...HEIGHTS.map(y => band(`hauteur-ligne-${y}`, 'east', round('mobilite', y, [['east', 10.1, 27.9], ['south', 37.9, 20.1]]), 'white', 0.02, 'dashes')),
+    { id: 'terrain-bord', profile: 'floor-line', color: 'white', width: 0.06, points: [[20.7, 10.7], [37.3, 10.7], [37.3, 27.3], [20.7, 27.3], [20.7, 10.7]] },
     // ---- Test 3: a red glow at the foot of the panelling, the ring of the stand.
     ...(['north', 'south'] as const).map(side => shapedLight(PLAN, `lueur-${side}`, { kind: 'room', room: 'observation', height: 0.05, sides: [side] }, { color: 'red', radius: 0.012 })),
     shapedLight(PLAN, 'anneau-estrade', { kind: 'circle', radius: 1.08, face: 3 }, { color: 'red', radius: 0.014 }, [15, 0.012, 15.2]),

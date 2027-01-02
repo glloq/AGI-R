@@ -9,6 +9,7 @@ import { glowDots, glowMesh, tubesMesh } from './tube-mesh';
 import { DOT_TRIANGLES, glowDotsMaterial, glowDotsMesh } from './glow-dots';
 import { patchTones } from './bd-tones';
 import { patchFeet } from './ink-feet';
+import { passagesOf, patchChips } from './line-chips';
 import { finishedWalls, isFinishedWall, withDrawnFinish } from './low-wall-mesh';
 
 export { groundKey, isMover };
@@ -172,11 +173,13 @@ export function buildFloorLines(routes: readonly RouteData[], entities: readonly
   patchTones(material);
   // The foot ink too (nothing inked without its attribute): the program of the kit's bodies, shared.
   patchFeet(material);
+  patchChips(material, passagesOf(valid.filter(isFloorLine), entities));
   const meshOf = (mesh: LineMesh, name: string, shared: T.Material = material) => {
     const geometry = new T.BufferGeometry();
     geometry.setAttribute('position', new T.BufferAttribute(mesh.positions, 3));
     geometry.setAttribute('normal', new T.BufferAttribute(mesh.normals, 3));
     geometry.setAttribute('color', new T.BufferAttribute(mesh.colors, 3));
+    if (mesh.worn) geometry.setAttribute('agiWorn', new T.BufferAttribute(mesh.worn, 1));
     geometry.setIndex(new T.BufferAttribute(mesh.indices, 1));
     geometry.computeBoundingSphere();
     geometry.computeBoundingBox();

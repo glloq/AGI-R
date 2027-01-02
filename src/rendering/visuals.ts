@@ -51,6 +51,11 @@ export interface Visuals {
   readonly doorlight: typeof import('./door-light');
   readonly mist: typeof import('./mist');
   readonly doorspill: typeof import('./door-spill');
+  readonly papers: typeof import('./papers');
+  readonly scrapes: typeof import('./scrapes');
+  readonly fanshades: typeof import('./fan-shades');
+  readonly panes: typeof import('./panes');
+  readonly liftlights: typeof import('./lift-lights');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -145,10 +150,10 @@ export const visuals = new Systems<Visuals>({
     needs: ({ text }) => /"model":"(server-rack|card-rack|tape-drive|ups-unit|control-console|line-console|mimic-board|monitor|robot-controller)"/.test(text),
   },
   breeze: {
-    label: 'air des grilles et des ventilateurs',
+    label: 'air des grilles et câbles suspendus',
     optional: true,
     load: () => import('./breeze'),
-    needs: ({ text }) => /"model":"(wall-ac|vent-cover|extractor-fan|centrifugal-fan|pedestal-fan|greenhouse-fan)"/.test(text),
+    needs: ({ text }) => /"model":"(wall-ac|vent-cover|extractor-fan|centrifugal-fan|pedestal-fan|greenhouse-fan|hanging-cables)"/.test(text),
   },
   puddles: {
     label: 'flaques d’eau et d’huile',
@@ -173,5 +178,35 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./door-spill'),
     needs: ({ text }) => /"doors":\[\{/.test(text) && text.includes('"type":"light"'),
+  },
+  papers: {
+    label: 'papiers qui s’envolent',
+    optional: true,
+    load: () => import('./papers'),
+    needs: ({ text }) => text.includes('"model":"scattered-papers"'),
+  },
+  scrapes: {
+    label: 'éraflures des caisses poussées',
+    optional: true,
+    load: () => import('./scrapes'),
+    needs: ({ text }) => text.includes('"type":"push-block"'),
+  },
+  fanshades: {
+    label: 'ombre des ventilateurs et des grilles',
+    optional: true,
+    load: () => import('./fan-shades'),
+    needs: ({ text }) => /"model":"(fan|greenhouse-fan|pedestal-fan|extractor-fan|vent|vent-cover|cell-bars)"/.test(text),
+  },
+  panes: {
+    label: 'reflets des vitres',
+    optional: true,
+    load: () => import('./panes'),
+    needs: ({ text }) => /"model":"(industrial-window|glass-door|swing-door|trophy-cabinet)"/.test(text),
+  },
+  liftlights: {
+    label: 'lumières des cabines d’ascenseur',
+    optional: true,
+    load: () => import('./lift-lights'),
+    needs: ({ text }) => text.includes('"type":"elevator"') && text.includes('Paroi de la cabine'),
   },
 });

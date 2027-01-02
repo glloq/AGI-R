@@ -93,6 +93,8 @@ export const floorLineSchema = z.strictObject({
   arrows: z._default(z.enum(ROUTE_ARROWS), 'none'),
   /** Arrow head (v78, lot TR-7): absent, a filled triangle. */
   head: z.optional(z.enum(ROUTE_HEADS)),
+  /** The paint as new (GRAPHISME-32): absent, chipped where people and R-01 pass. */
+  fresh: z.optional(z.literal(true)),
   /** How dark a wear is (docs/149): absent, 0.7. */
   strength: z.optional(num(0.1, 1)),
   /** Colour of a wear: absent, it only darkens the floor. */

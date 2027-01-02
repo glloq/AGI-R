@@ -440,6 +440,8 @@ export interface LineMesh {
   readonly positions: Float32Array;
   readonly normals: Float32Array;
   readonly colors: Float32Array;
+  /** 1 where the paint may be chipped, 0 on a line kept as new. */
+  readonly worn?: Float32Array;
   readonly indices: Uint16Array | Uint32Array;
   readonly triangles: number;
 }
@@ -448,6 +450,9 @@ class Builder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly colors: number[] = [];
+  readonly worn: number[] = [];
+  /** The line being added is as new. */
+  fresh = false;
   readonly indices: number[] = [];
 
   /** A convex polygon (3D), facing `normal`, fanned from its first vertex. */
@@ -458,6 +463,7 @@ class Builder {
       this.positions.push(point[0], point[1], point[2]);
       this.normals.push(normal[0], normal[1], normal[2]);
       this.colors.push(color[0], color[1], color[2]);
+      this.worn.push(this.fresh ? 0 : 1);
     }
     // Wound to face `normal`, whichever way the polygon was listed.
     const a = points[0]!;
@@ -481,6 +487,7 @@ class Builder {
       positions: new Float32Array(this.positions),
       normals: new Float32Array(this.normals),
       colors: new Float32Array(this.colors),
+      worn: new Float32Array(this.worn),
       indices: count > 65535 ? new Uint32Array(this.indices) : new Uint16Array(this.indices),
       triangles: this.indices.length / 3,
     };
@@ -625,7 +632,10 @@ export function floorLinesMesh(routes: readonly FloorLine[], entities: readonly 
   const builder = new Builder();
   const builders = new Map(terrain.movers.map(entity => [entity.id, new Builder()]));
   const builderOf = (mover?: string) => (mover ? builders.get(mover)! : builder);
-  for (const route of lines) if (!isWear(route)) addRoute(builderOf, route, terrain);
+  for (const route of lines) if (!isWear(route)) {
+    for (const item of [builder, ...builders.values()]) item.fresh = route.fresh === true;
+    addRoute(builderOf, route, terrain);
+  }
   const worn: WornGround = new Map();
   const wornMovers = new Map(terrain.movers.map((entity): [string, WornGround] => [entity.id, new Map()]));
   for (const route of wornPaths(lines.filter(isWear))) addWear(mover => (mover ? wornMovers.get(mover)! : worn), route, terrain);

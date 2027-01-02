@@ -15,6 +15,7 @@ import type { Mesher } from './kit/mesher';
  * It moves twice a second at most ({@link TICK}), and only while one of them is in the picture: a
  * room without any stays at rest. What says something of the game (an indicator, a clue, a screen of
  * ZIA) has a mechanism: never touched.
+ * They panic a moment when an AI speaks, and turn red when her network falls (GRAPHISME-28).
  */
 
 /** Machines whose small lamps blink; `screen`: their dark glass lights up too. */
@@ -27,6 +28,8 @@ const MACHINES: Partial<Record<KitAssetId, { readonly screen?: true }>> = {
 export const TICK = 0.5;
 /** Farther than this (m), a lamp is a dot: it waits for the next picture drawn. */
 const NEAR = 12;
+/** Changes a second while they panic, and for how long (s): a message, a network lost. */
+export const PANIC = { pace: 8, said: 3.5, lost: 6 } as const;
 /** In front of the face it covers (m). */
 const OVER = 0.004;
 /** A lamp is smaller than this (m²), a screen larger. */
@@ -45,6 +48,9 @@ void main() {
 
 const FRAGMENT = /* glsl */ `
 uniform float agiTick;
+// 0 calm, 1 an AI speaks, 2 her network just fell.
+uniform float agiStir;
+uniform float agiFast;
 varying vec4 vAgiLive;
 varying vec3 vAgiTint;
 float agiHash( float n ) { return fract( sin( n * 12.9898 ) * 43758.5453 ); }
@@ -56,7 +62,9 @@ void main() {
     // A lamp: one in three is steady, the others change at their own pace.
     float pace = floor( agiTick / ( 1.0 + floor( agiHash( seed ) * 4.0 ) ) );
     float lit = agiHash( seed + 7.0 ) < 0.34 ? 1.0 : step( 0.4, agiHash( seed + pace * 0.37 ) );
+    if ( agiStir > 0.5 ) lit = step( 0.45, agiHash( seed + mod( agiFast, 61.0 ) * 0.61 ) );
     tint = vAgiTint * mix( 0.1, 1.0, lit );
+    if ( agiStir > 1.5 ) tint = vec3( 1.0, 0.1, 0.03 ) * mix( 0.06, 1.0, step( 0.5, fract( agiFast * 0.25 + step( 0.5, agiHash( seed + 11.0 ) ) * 0.5 ) ) );
   } else {
     // A screen: lines that scroll, a curve, or bars. From afar, their mean.
     float kind = agiHash( seed ) * 3.0, ink;
@@ -111,6 +119,9 @@ export class LivingMachines {
   private readonly toClip = new T.Matrix4();
   /** One of them is in the picture: the view draws again at the next tick. */
   inSight = false;
+  private signs: { readonly said: number; readonly network: number } | undefined;
+  private spoke = -Infinity;
+  private lost = -Infinity;
 
   constructor(decor: readonly Entity[]) {
     const positions: number[] = [], colors: number[] = [], live: number[] = [];
@@ -151,7 +162,7 @@ export class LivingMachines {
     geometry.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     geometry.setAttribute('agiLive', new T.Float32BufferAttribute(live, 4));
     geometry.computeBoundingSphere();
-    this.mesh = new T.Mesh(geometry, new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { agiTick: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.mesh = new T.Mesh(geometry, new T.ShaderMaterial({ vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { agiTick: { value: 0 }, agiStir: { value: 0 }, agiFast: { value: 0 } }, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
     this.mesh.material.name = 'living-machines';
     this.mesh.name = 'living-machines';
     this.mesh.raycast = () => undefined;
@@ -162,8 +173,20 @@ export class LivingMachines {
     return this.spots.length;
   }
 
-  /** `on`: not in Éco. `calm`: « animations réduites », lit without a change. */
-  update(seconds: number, camera: T.Camera, on: boolean, calm: boolean) {
+  /** How many pictures a second they ask for while in sight. */
+  get pace() { return this.mesh.material.uniforms.agiStir!.value ? PANIC.pace : 1 / TICK; }
+
+  /** `on`: not in Éco. `calm`: « animations réduites », lit without a change. `signs`: the messages said so far, and the network where R-01 is (0 to 3). */
+  update(seconds: number, camera: T.Camera, on: boolean, calm: boolean, signs?: { readonly said: number; readonly network: number }) {
+    if (signs && this.signs) {
+      if (signs.said !== this.signs.said) this.spoke = seconds;
+      if (!signs.network && this.signs.network) this.lost = seconds;
+      if (signs.network) this.lost = -Infinity;
+    }
+    this.signs = signs;
+    const { agiStir, agiFast } = this.mesh.material.uniforms;
+    agiStir!.value = calm ? 0 : seconds - this.lost < PANIC.lost ? 2 : seconds - this.spoke < PANIC.said ? 1 : 0;
+    agiFast!.value = Math.floor(seconds * PANIC.pace) % 4096;
     this.mesh.visible = on;
     this.sight.setFromProjectionMatrix(this.toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse), camera.coordinateSystem);
     this.inSight = on && !calm && this.spots.some(spot => spot.center.distanceTo(camera.position) < NEAR && this.sight.intersectsSphere(spot));
