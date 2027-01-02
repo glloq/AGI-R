@@ -2641,6 +2641,7 @@ export class View {
     leanLamp(entity, object);
     if (entity.mechanism?.type === 'ai-console') {
       const screen = new (visuals.get('screens').ConsoleScreen)(localSize(entity));
+      screen.weak = () => this.networkAt(entity);
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
@@ -2698,6 +2699,7 @@ export class View {
       const rect = ziaScreenRect(entity.model, size);
       // Lot Z-13: a score board draws its rows on a canvas twice as high.
       const screen = new (visuals.get('screens').ConsoleScreen)(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes });
+      if (entity.zia) screen.weak = () => this.networkAt(entity);
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
@@ -3525,6 +3527,11 @@ export class View {
       const still = picture.painted && (screen ? screen.show === 'clip' && !visuals.get('screens').changesAlone(picture.entity, world.player) : !moving.has(picture));
       return [picture, still ? undefined : this.screenOf(world, picture.entity)];
     }));
+  }
+
+  /** The network of the AIs where a screen stands, for the interference on it (GRAPHISME-14); none in the Lab, in Éco nor with « animations réduites ». */
+  private networkAt(entity: Entity) {
+    return this.editable || this.profile === 'eco' || this.steadyIndicators ? undefined : this.world?.zia.network(entity.position);
   }
 
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */

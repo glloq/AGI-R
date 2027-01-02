@@ -12,6 +12,13 @@
 .zia-avatar-big { width: 44px; height: 44px; }
 .zia-avatar-big canvas { width: 40px; height: 40px; }
 
+/* GRAPHISME-14: a weak network tears her picture now and then. Two frames moved by steps, nothing between the bursts. */
+[data-weak] .zia-avatar { position: relative; }
+[data-weak] .zia-avatar::after { content: ''; position: absolute; inset: 0; border-radius: 50%; opacity: 0; mix-blend-mode: screen;
+  background: repeating-linear-gradient(0deg, rgba(200, 255, 190, .55) 0 1px, transparent 1px 4px), linear-gradient(90deg, transparent 20%, rgba(200, 255, 190, .35) 45%, transparent 60%); animation: zia-static 3.6s steps(1) infinite; }
+[data-weak] .zia-avatar canvas { animation: zia-tear 3.6s steps(1) infinite; }
+@keyframes zia-static { 0%, 20%, 100% { opacity: 0; } 2% { opacity: .9; } 6% { opacity: .4; background-position: 0 2px, 9px 0; } 10% { opacity: 1; background-position: 0 1px, -7px 0; } 15% { opacity: .5; } }
+@keyframes zia-tear { 0%, 20%, 100% { transform: none; } 2% { transform: translateX(3px) skewX(12deg); } 6% { transform: translateX(-2px); } 10% { transform: translateX(2px) skewX(-9deg); } 15% { transform: translateY(1px); } }
 .zia-notify { position: absolute; left: 50%; top: 12px; z-index: 8; transform: translateX(-50%); display: flex; align-items: center; gap: 10px;
   width: min(440px, calc(100% - 260px)); min-width: 240px; padding: 8px 8px 8px 10px; border-radius: 16px; cursor: pointer;
   background: rgba(12, 20, 16, .94); color: #eaf5ec; border: 1px solid rgba(166, 255, 58, .4); box-shadow: 0 6px 22px rgba(0, 0, 0, .45);
@@ -83,7 +90,7 @@
 .zia-bubble-name { display: block; font-size: .68rem; letter-spacing: .08em; color: #a6ff3a; }
 .zia-bubble-text { margin: 0; }
 @keyframes zia-float { 50% { margin-top: -5px; } }
-@media (prefers-reduced-motion: reduce) { .zia-bubble, .zia-notify { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .zia-bubble, .zia-notify, [data-weak] .zia-avatar canvas, [data-weak] .zia-avatar::after { animation: none; } }
 
 /* Z-10: a direction she shows, a big symbol before her words. */
 .zia-phone-text[data-symbol]::before, .zia-notify-text[data-symbol]::before, .zia-bubble-text[data-symbol]::before {
