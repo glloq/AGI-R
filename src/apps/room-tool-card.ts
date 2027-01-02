@@ -97,7 +97,7 @@ export function mountRoomCard(host: RoomCardHost) {
     // The room's ambience, the same picker as the inspector's « Lumière de la pièce » (LUMIERE-PIECE).
     const mode = roomAmbiencePicker(room, host.level()?.lighting.ambientColor ?? '#e8f8ff', (patch, done) => host.edit(sp => patchRoom(sp, id, item => {
       let next = item;
-      for (const [key, value] of Object.entries(patch)) next = withField(next, key as 'light' | 'lightLevel', value as never);
+      for (const [key, value] of Object.entries(patch)) next = withField(next, key as 'light' | 'lightLevel' | 'mist', value as never);
       return next;
     }), done));
     const skirting = skirtingFields(room, (make, done) => host.edit(sp => patchRoom(sp, id, make), done), { room: host.level });

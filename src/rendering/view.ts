@@ -18,6 +18,8 @@ import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
 import type { DoorLight } from './door-light';
+import type { Mist } from './mist';
+import type { DoorSpill } from './door-spill';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -29,6 +31,7 @@ import type { PhotoProjection, RobotPhoto, SlideAdjust } from './robot-photo';
 import { photoProjection } from './no-photo';
 import { visuals } from './visuals';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
+import { installVivid } from './vivid';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
@@ -38,7 +41,7 @@ import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
 import { slimePlace } from './slime/place';
 import { Outlines, outlinedEntity } from './outline';
-import { Glint } from './glint';
+import type { Glint } from './glint';
 import { leanShadowMap } from './shadow-target';
 import { ShadowReach } from './shadow-reach';
 import { casterKind, inScene, meshKind, warmDraw, type WarmDraw } from './warm-draw';
@@ -50,6 +53,7 @@ import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-en
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
 installShadowFilter();
+installVivid();
 installSpecularReflections();
 
 /** How long the warm-up works in one go, and how often it looks whether its draws are done (ms). */
@@ -471,7 +475,8 @@ export class View {
   private staticCut = false;
   /** Ink outline of the objects, when the view draws it. */
   private readonly outlines = new Outlines();
-  private readonly glint = new Glint(this.outlines);
+  /** Comes with the dust (`loadDust`): none in Éco. */
+  private glint?: Glint;
   /** The hulls that outline the merged static decor, one per assembly. */
   private decorHulls: T.Mesh[] = [];
 
@@ -567,6 +572,7 @@ export class View {
   private prepareLights(scene: T.Scene, camera: T.Camera, led?: { readonly at: T.Vector3; readonly aim: T.Vector3 }) {
     this.roomMask.prepare(scene, camera, this.lamp, led, this.roomLights.patchMaterial);
     this.roomLights.prepare();
+    this.mist?.update(camera);
   }
 
   /** What the rooms see of each other (a plan of several rooms), and the merged decor of each. */
@@ -898,6 +904,11 @@ export class View {
       this.doorLight = new doors.DoorLight(world.room.entities.filter(drawnInPlay), this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z));
       if (this.doorLight.count) this.scene.add(this.doorLight.mesh);
       this.zoneResources.push(this.doorLight);
+    }
+    const spill = this.editable || !world.room.floorPlan ? undefined : visuals.loaded('doorspill');
+    if (spill) {
+      this.doorSpill = new spill.DoorSpill(world.room.floorPlan!, world.room.entities, this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z), room => this.roomMask.ambienceOf(room));
+      this.roomLights.through(this.doorSpill.stills);
     }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
@@ -1686,8 +1697,12 @@ export class View {
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
-    if (!this.editable) this.glint.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
+    this.glint?.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
     this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco');
+    if (this.doorSpill?.update(id => this.leaves.get(id) ?? 0)) {
+      this.roomLights.through(this.doorSpill.stills);
+      this.changes++;
+    }
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
@@ -2412,6 +2427,9 @@ export class View {
       this.environment = reflectionEnvironment(this.renderer);
       this.expose('environmentMs', first ? (performance.now() - started).toFixed(0) : 'shared');
     }
+    // The work light of the editor and Éco go without the mist.
+    this.mist = this.lookProfile === 'eco' ? undefined : visuals.loaded('mist')?.mistOf(this.editedPlan ?? world.room.floorPlan, this.roomLights.glowLamps(), ambient);
+    this.scene.fog = this.mist?.fog ?? null;
     this.scene.environment = null;
     this.reflections = reflections;
     this.reflectionsDirty = true;
@@ -3486,7 +3504,7 @@ export class View {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
     return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
-      + (this.glint.shining ? `g${Math.floor(world.seconds * 20)}` : '')
+      + (this.glint?.shining ? `g${Math.floor(world.seconds * 20)}` : '')
       // Leaves, sheets and ribbons in the air of a grille: eight pictures a second while one is near and in sight.
       + (this.breeze?.inSight ? `v${Math.floor(world.seconds * 8)}` : '')
       // The marks of the laser cool, then fade: four pictures a second until they are gone.
@@ -3681,6 +3699,10 @@ export class View {
   private puddles?: Puddles;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
+  private mist?: Mist | undefined;
+  /** In the editor: the plan as it is now, for its mist. */
+  editedPlan?: World['room']['floorPlan'];
+  private doorSpill?: DoorSpill;
   private dustLoading?: Promise<void>;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
@@ -3696,9 +3718,10 @@ export class View {
   }
 
   private loadDust() {
-    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust }) => {
+    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint }) => {
       if (this.disposed) return;
       this.robotDust = new RobotDust();
+      this.glint = new Glint(this.outlines);
       this.scene.add(this.robotDust.group);
       this.changes++;
     }, () => undefined);

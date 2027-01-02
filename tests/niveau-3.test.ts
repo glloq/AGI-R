@@ -90,6 +90,10 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     go([0, -11.5]);
     press('armoire-mains', 1);
     press('armoire-start', 1);
+    // It cranks first: the loop of the running set comes in once it has caught.
+    active('groupe-tourne', false);
+    wait(3);
+    active('groupe-tourne');
     wait(5);
     active('armoire-voltage');
     press('armoire-couple', 1);
@@ -250,5 +254,22 @@ describe('Niveau 03 · Relève de nuit', { timeout: 60_000 }, () => {
     settle(world, 3);
     expect(world.player[2]).toBeLessThan(-0.8);
     expect(said(world)).toContain('Ne touchez pas au réveil');
+  });
+
+  it('reste sombre : la lampe de R-01 sert jusqu’à la sortie (greg, 2027-01-02)', () => {
+    expect(room.lighting.ambient).toBeLessThanOrEqual(0.05);
+    const lamps = room.entities.flatMap(({ id, mechanism }) => (mechanism?.type === 'light' ? [{ id, ...mechanism }] : []));
+    // Before the power: only the way out of the capsules, the cabinet and CLERK's nightlight; after it, pools of light, never a whole room.
+    expect(lamps.filter(lamp => lamp.on).map(lamp => lamp.id).sort()).toEqual(['secours0', 'transfo-secours', 'veilleuse-guichet']);
+    for (const lamp of lamps) expect(lamp.range, lamp.id).toBeLessThanOrEqual(4);
+  });
+
+  it('fait entendre un vrai groupe diesel, pas un bruit généré', () => {
+    const { soundLibrary, soundFiles } = room.settings!;
+    for (const id of ['son-diesel-depart', 'son-diesel-marche', 'son-diesel-arret'] as const) {
+      const sound = soundLibrary![id]!;
+      expect(sound.zzfx).toBeUndefined();
+      expect(soundFiles![sound.sample!]?.credit?.license, id).toBe('cc0');
+    }
   });
 });

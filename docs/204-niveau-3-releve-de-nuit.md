@@ -51,6 +51,16 @@ Chaque rangée de rayonnages porte un bandeau de voyants d'emplacement. Depuis l
 
 Après toute modification : `npm run game:package`.
 
+## La nuit (greg, 2 janvier 2027 : « vraiment sombre »)
+
+- Sans courant, presque rien ne se voit hors de la lampe de R-01 : lumière ambiante à 0,05, et trois pièces déclarées noires (`light: 'dark'`). Restent une lueur verte au départ, une lampe sur batterie au-dessus de l'armoire, la veilleuse de CLERK, les écrans, les voyants et les panneaux lumineux.
+- Le courant rallume des îlots de lumière (portée de 2,2 à 4 m), pas des pièces entières : la lampe sert jusqu'à la sortie. Elle coûte peu : 0,03 par seconde sur 600 au départ.
+- Les voyants des rayonnages brillent par eux-mêmes : le mot ressort mieux dans le noir.
+
+## Le bruit du groupe diesel
+
+`diesel-sons.ts` : un vrai petit groupe diesel, [enregistré par jameswrowles](https://freesound.org/s/516759/) (CC0), ralenti de 14 % pour l'alourdir, en Opus (24 ko). Il tousse et prend (`armoire-engine-lamp`), tourne en boucle après 2,9 s (`groupe-tourne`), puis s'éteint en râlant. La version d'avant, un bruit blanc modulé, s'entendait comme une fuite d'air.
+
 ## Limites à respecter
 
 - Vue du hangar : 250 objets au plus (vérifié par le test). La marchandise, les bandeaux et les gaines sont groupés par douze.

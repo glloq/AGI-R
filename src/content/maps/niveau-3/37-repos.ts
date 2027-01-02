@@ -16,7 +16,7 @@ export default {
     put('kit:robot-lockers', 'casiers-repos', 'Casiers de l’équipe', [10.35, -1.5], {}, 1);
     put('kit:alarm-clock', 'reveil', 'Réveil (désactivé d’un commun accord)', [15.6, -4], { position: [15.6, 0.07, -4] });
     add(
-      lamp('veilleuse', 'Veilleuse', [13, 2.7, -4.6], [8, 7], '#b9b4ff'),
+      lamp('veilleuse', 'Veilleuse', [13, 2.7, -4.6], [1.5, 3], '#b9b4ff'),
       covering('repos-tapis', 'Tapis de repos', [10.9, 13.9], [-5, -1.8], ['carpet', '#8a80c9']),
       sign('repos-silence', 'SILENCE\nL’ÉQUIPE DE NUIT DORT LA NUIT', [12.3, 2.15, -7.915], 'south', [2.8, 0.5], { background: '#3b3f6b' }),
       sign('repos-planning', 'PLANNING DE NUIT\nLUN  repos      MAR  repos\nMER  repos      JEU  R-01\nVEN  R-01      SAM  R-01', [10.085, 1.75, -3.6], 'east', [1.9, 0.9], { background: PAPER, color: INK, align: 'left' }),

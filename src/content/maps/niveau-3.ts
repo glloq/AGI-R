@@ -6,7 +6,8 @@ import type { NiveauPart } from './niveau-1/commun';
 import { niveau3Plan, room3Zone, ROOMS, type Room3 } from './niveau-3/commun';
 import capsules from './niveau-3/30-capsules';
 import hangar from './niveau-3/31-hangar';
-import transformateur, { DIESEL_SOUNDS, engineClip } from './niveau-3/32-transformateur';
+import transformateur, { engineClip } from './niveau-3/32-transformateur';
+import { DIESEL_FILES, DIESEL_SOUNDS } from './niveau-3/diesel-sons';
 import guichet from './niveau-3/33-guichet';
 import aeration, { fanClip } from './niveau-3/34-aeration';
 import serveurs from './niveau-3/35-serveurs';
@@ -27,13 +28,13 @@ function niveau3Written(): Room {
   return openedDuct(demoRoom(niveau3Plan(), 'niveau-3-releve-de-nuit', 'Niveau 03 · Relève de nuit', {
     spawn: [0, 0, 11.8],
     lighting: {
-      ambient: 0.42, ambientColor: '#c1d3e2', sun: false, ground: '#303c51', contact: true, reflections: 0.06,
-      fill: { intensity: 0.26, color: '#c5d5ef', azimuth: 15, elevation: 35 },
+      ambient: 0.05, ambientColor: '#c1d3e2', sun: false, ground: '#303c51', contact: true, reflections: 0.06,
+      fill: { intensity: 0.02, color: '#c5d5ef', azimuth: 15, elevation: 35 },
     },
     battery: { ...CAPSULE_BATTERY, startPercent: 50 },
     settings: {
       trainee: true,
-      soundLibrary: DIESEL_SOUNDS as never,
+      soundLibrary: DIESEL_SOUNDS as never, soundFiles: DIESEL_FILES as never,
       // The camera and the boost come from level 2; the projector and the photo memory, from a later level (greg, 2026-12-27).
       capabilities: { lamp: 'start', jump: 'start', zoom: 'start', camera: 'start', boost: 'start', projector: 'off', photoMemory: 'off', gripper: 'off', laser: 'off' },
       robotModes: { allowed: ['compact', 'tall'], start: 'tall' },

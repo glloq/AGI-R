@@ -2748,7 +2748,10 @@ export function startSession(
       spot: (point: readonly [number, number, number]) => view.spot(point),
       gizmo: (mode: 'move' | 'rotate' | 'scale' | undefined, center?: readonly number[], hot?: 'x' | 'y' | 'z', flat?: boolean) => view.setGizmo(mode, center, hot, flat),
       /** Live room lighting (ambient, key light, contact shadows, reflections). */
-      lighting: (lighting: Parameters<View['setLighting']>[0]) => view.setLighting(lighting, world),
+      lighting(lighting: Parameters<View['setLighting']>[0], plan?: View['editedPlan']) {
+        view.editedPlan = plan ?? view.editedPlan;
+        view.setLighting(lighting, world);
+      },
       /** How the edit view is lit: work light, every lamp lit, or the room as it starts. */
       /** Live engine settings of the level (shadow filter, head lamp shadow). */
       engine: (settings: Parameters<View['setEngineSettings']>[0]) => view.setEngineSettings(settings),
