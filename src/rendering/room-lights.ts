@@ -105,6 +105,8 @@ export class RoomLights {
   /** Materials given the fixed path so far (for the diagnostics). */
   patched = 0;
   private stills: readonly FixedLight[] = [];
+  /** The light of these lamps past the open doors (door-spill.ts), lit by the fixed path too. */
+  private doors: readonly FixedLight[] = [];
   private readonly grid?: RoomGrid;
   /** The budget as applied by `setBudget` (document order), and where `follow` last chose. */
   private base?: Pick<LightPlan, 'enabled' | 'casting' | 'fixed'>;
@@ -504,12 +506,18 @@ export class RoomLights {
     return this.lights.filter(item => item.light.intensity > 0).map(item => item.entity.id).join(',');
   }
 
+  /** Gives the small lamps of the openings (`DoorSpill`), or takes their new light. */
+  through(doors: readonly FixedLight[]) {
+    this.doors = doors;
+    this.writeFixed();
+  }
+
   /** Gives the lamps of the fixed path, in their current state, to the shaders. */
   private writeFixed() {
     const fixed = this.lights.filter(item => item.fixed);
     this.fixedCount = fixed.length;
     for (const item of fixed) item.still.color.copy(item.light.color).multiplyScalar(item.light.intensity);
-    this.stills = fixed.map(item => item.still);
+    this.stills = [...fixed.map(item => item.still), ...this.doors];
     writeFixedLights(this.stills);
   }
 
@@ -527,7 +535,7 @@ export class RoomLights {
 
   /** The same for one material of the scene, during the walk of the room mask (`RoomLightMask.prepare`). */
   readonly patchMaterial = (material: T.Material) => {
-    if (this.fixedCount && patchFixedLights(material)) this.patched++;
+    if ((this.fixedCount || this.doors.length) && patchFixedLights(material)) this.patched++;
   };
 
   /**
@@ -535,7 +543,7 @@ export class RoomLights {
    * that may take a place there as the robot moves (all but the clue spots).
    */
   get fixable(): readonly FixedLight[] {
-    return this.fixedCount ? this.lights.filter(item => !item.clue).map(item => (item.rides ? { ...item.still, range: item.still.range + RIDES_ABOUT } : item.still)) : [];
+    return [...this.fixedCount ? this.lights.filter(item => !item.clue).map(item => (item.rides ? { ...item.still, range: item.still.range + RIDES_ABOUT } : item.still)) : [], ...this.doors];
   }
 
   get count() {
@@ -552,7 +560,7 @@ export class RoomLights {
    * is now (switched, dimmed by an animation, a capsule opening). Lit by the fixed path or culled
    * by the budget, a lamp still glows: its glow follows the lamp, not its slot.
    */
-  glowLamps(): (GlowLamp & { readonly range: number; readonly room: number })[] {
+  glowLamps(): (GlowLamp & { readonly range: number; readonly room: number; readonly candela: number })[] {
     return this.lights.map(item => ({
       id: item.entity.id,
       position: item.light.position,
@@ -561,6 +569,7 @@ export class RoomLights {
       ...(item.rides ? { moving: true } : {}),
       range: item.light.distance || 12,
       room: item.room,
+      get candela() { return item.point ? item.light.intensity : 0; },
       get level() { return item.intensity > 0 ? item.light.intensity / item.intensity : 0; },
     }));
   }

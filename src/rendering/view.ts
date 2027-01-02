@@ -18,6 +18,7 @@ import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
 import type { DoorLight } from './door-light';
+import type { DoorSpill } from './door-spill';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -899,6 +900,11 @@ export class View {
       if (this.doorLight.count) this.scene.add(this.doorLight.mesh);
       this.zoneResources.push(this.doorLight);
     }
+    const spill = this.editable || !world.room.floorPlan ? undefined : visuals.loaded('doorspill');
+    if (spill) {
+      this.doorSpill = new spill.DoorSpill(world.room.floorPlan!, world.room.entities, this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z), room => this.roomMask.ambienceOf(room));
+      this.roomLights.through(this.doorSpill.stills);
+    }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
       this.living = new living.LivingMachines(statics);
@@ -1688,6 +1694,10 @@ export class View {
     if (!this.editable) this.followTracks(world, size);
     if (!this.editable) this.glint.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
     this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco');
+    if (this.doorSpill?.update(id => this.leaves.get(id) ?? 0)) {
+      this.roomLights.through(this.doorSpill.stills);
+      this.changes++;
+    }
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
@@ -3681,6 +3691,7 @@ export class View {
   private puddles?: Puddles;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
+  private doorSpill?: DoorSpill;
   private dustLoading?: Promise<void>;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
