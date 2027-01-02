@@ -3,7 +3,7 @@
  * Épaves de R-01 : des GLB de greg (2027-01-02) aux objets du kit (src/rendering/kit/wrecks/*.ts).
  * Voir docs/258.
  *
- *   npm i --no-save meshoptimizer && node tools/r01-epaves/convert.mjs
+ *   node tools/r01-epaves/convert.mjs
  *
  * 1. L'avant passe de −Z à +Z (règle du kit).
  * 2. Le kit ne dessine qu'un côté des faces, les GLB les deux : l'épave est regardée d'un grand nombre
@@ -22,6 +22,10 @@ const MODELS = [
   ['R01-04-ecrase', 'crushed', 2000], ['R01-05-demembre', 'scattered', 2000],
   ['R01-06-tete', 'head', 600], ['R01-07-chenille', 'track', 500], ['R01-08-bras', 'arm', 400],
   ['R01-09-chassis', 'chassis', 900], ['R01-10-batterie', 'battery', 72],
+  ['R01-11-retourne', 'overturned', 2000], ['R01-12-dechenille', 'trackless', 2000], ['R01-13-calcine', 'burnt', 2000],
+  ['R01-14-corrosion', 'rusted', 2000], ['R01-15-sectionne', 'halved', 2000], ['R01-16-levage-bloque', 'raised', 2000],
+  ['R01-17-capot-ouvert', 'opened', 2000], ['R01-18-impact-lateral', 'side-hit', 2000], ['R01-19-avant-enfonce', 'front-hit', 2000],
+  ['R01-20-amas-rebut', 'heap', 2400],
 ];
 const OUT = 'src/rendering/kit/wrecks';
 const VIEWS = 400, PIXELS = 300;
@@ -85,16 +89,24 @@ function look(triangles) {
   return { front, back };
 }
 
+/** Une tôle doublée est séparée de ce nombre de mètres : sans cela, la simplification mêle ses deux côtés. */
+const SHEET = 0.0008;
+
 function oneSided(triangles) {
   const { front, back } = look(triangles);
-  const flipped = ({ p: [a, b, c], c: color }) => ({ p: [a, c, b], c: color });
-  return triangles.flatMap((triangle, t) => {
-    const total = front[t] + back[t];
-    if (total < SEEN) return [];
-    const sides = [];
-    if (front[t] >= SEEN && front[t] > 0.06 * total) sides.push(triangle);
-    if (back[t] >= SEEN && back[t] > 0.06 * total) sides.push(flipped(triangle));
-    return sides;
+  const sides = triangles.map((_, t) => [front[t], back[t]].map(seen => seen >= SEEN && seen > 0.06 * (front[t] + back[t])));
+  const key = p => p.map(v => Math.round(v * 2e4)).join();
+  const normals = new Map();
+  triangles.forEach(({ p }, t) => {
+    if (!sides[t][0] || !sides[t][1]) return;
+    const n = cross(p[1].map((v, k) => v - p[0][k]), p[2].map((v, k) => v - p[0][k]));
+    for (const q of p) normals.set(key(q), (normals.get(key(q)) ?? [0, 0, 0]).map((v, k) => v + n[k]));
+  });
+  const behind = q => { const n = unit(normals.get(key(q))); return q.map((v, k) => v - n[k] * SHEET); };
+  return triangles.flatMap(({ p: [a, b, c], c: color }, t) => {
+    const [seen, turned] = sides[t];
+    if (seen && turned) return [{ p: [a, b, c], c: color }, { p: [a, c, b].map(behind), c: color }];
+    return seen ? [{ p: [a, b, c], c: color }] : turned ? [{ p: [a, c, b], c: color }] : [];
   });
 }
 
@@ -112,7 +124,7 @@ function simplify(triangles, most) {
     if (at === undefined) { points.set(key, at = position.length / 3); position.push(...q); color.push(...c); }
     index.push(at);
   }
-  const [kept, error] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index), new Float32Array(position), 3, new Float32Array(color), 3, [0.1, 0.1, 0.1], null, most * 3, 1);
+  const [kept, error] = MeshoptSimplifier.simplifyWithAttributes(new Uint32Array(index), new Float32Array(position), 3, new Float32Array(color), 3, [0.1, 0.1, 0.1], null, most * 3, 1, ['Permissive']);
   console.log(`  écart ${(error * 100).toFixed(1)} % de la taille`);
   const at = i => position.slice(i * 3, i * 3 + 3);
   const out = [];

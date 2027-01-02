@@ -173,6 +173,177 @@
       "textures": 0,
       "emission": false,
       "collision": "none_or_simple_box"
+    },
+    {
+      "file": "R01-11-retourne.glb",
+      "designation": "Sur le dos",
+      "description": "Carcasse complètement retournée, dessous et train de roulement découverts. Avant-bras arraché.",
+      "triangles": 3272,
+      "bytes": 133868,
+      "bounds_m": [
+        0.501,
+        0.309,
+        0.499
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-12-dechenille.glb",
+      "designation": "Déchenillé",
+      "description": "Bande de chenille sortie et posée au sol, galets manquants, faisceau de motorisation apparent.",
+      "triangles": 3282,
+      "bytes": 133896,
+      "bounds_m": [
+        0.493,
+        0.242,
+        0.472
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-13-calcine.glb",
+      "designation": "Calciné",
+      "description": "Après un incendie : peinture noircie, capot déformé, visière brisée, carte et train gauche endommagés.",
+      "triangles": 4026,
+      "bytes": 184644,
+      "bounds_m": [
+        0.389,
+        0.228,
+        0.457
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-14-corrosion.glb",
+      "designation": "Corrodé",
+      "description": "Corrosion importante avec peinture piquée et oxydation des flancs ; capot de bras, batterie et galets désolidarisés.",
+      "triangles": 4346,
+      "bytes": 169252,
+      "bounds_m": [
+        0.425,
+        0.238,
+        0.525
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-15-sectionne.glb",
+      "designation": "Sectionné en deux",
+      "description": "Deux moitiés de R01 séparées, cassure traversante, structure et nappes de câbles visibles entre les sections.",
+      "triangles": 3888,
+      "bytes": 162024,
+      "bounds_m": [
+        0.447,
+        0.269,
+        0.587
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-16-levage-bloque.glb",
+      "designation": "Levage bloqué",
+      "description": "Le R01 est resté en position de levage asymétrique : mât incliné, visière cassée et vérins apparents.",
+      "triangles": 3528,
+      "bytes": 146964,
+      "bounds_m": [
+        0.456,
+        0.477,
+        0.522
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-17-capot-ouvert.glb",
+      "designation": "Démonté en atelier",
+      "description": "Grand capot d’origine ouvert, électronique visible, batterie débranchée et pièces préparées pour le démontage.",
+      "triangles": 3977,
+      "bytes": 161160,
+      "bounds_m": [
+        0.52,
+        0.443,
+        0.522
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-18-impact-lateral.glb",
+      "designation": "Flanc défoncé",
+      "description": "Carter latéral enfoncé, bras et chenille déformés, ouverture béante et composants internes visibles.",
+      "triangles": 3849,
+      "bytes": 172048,
+      "bounds_m": [
+        0.407,
+        0.247,
+        0.457
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-19-avant-enfonce.glb",
+      "designation": "Face avant écrasée",
+      "description": "Nez du châssis arraché, tête rentrée de travers, bras pliés au sol, deux trains de roulement atteints.",
+      "triangles": 3289,
+      "bytes": 136564,
+      "bounds_m": [
+        0.391,
+        0.235,
+        0.524
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
+    },
+    {
+      "file": "R01-20-amas-rebut.glb",
+      "designation": "Amas de rebut",
+      "description": "Tas de plusieurs R01 démontés ; deux caisses, deux optiques, train de roulement, bras et plaques entremêlés.",
+      "triangles": 4885,
+      "bytes": 198420,
+      "bounds_m": [
+        0.569,
+        0.369,
+        0.664
+      ],
+      "primitives": 1,
+      "animations": 0,
+      "textures": 0,
+      "emission": false,
+      "collision": "manual_simplified"
     }
-  ]
+  ],
+  "version": 2
 }

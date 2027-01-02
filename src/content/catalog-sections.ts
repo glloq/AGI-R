@@ -162,7 +162,7 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         'kit:motorized-valve', 'kit:centrifugal-fan', 'kit:cam-timer', 'kit:mechanical-counter',
       ] },
       { id: 'robotique', label: 'Robotique', items: [
-        kits('wreck-headless', 'old-robot', 'wreck-tipped', 'wreck-crushed', 'wreck-scattered'), kits('robot-head', 'wreck-arm', 'spare-track', 'wreck-chassis', 'wreck-battery'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers',
+        kits('wreck-headless', 'old-robot', 'wreck-tipped', 'wreck-crushed', 'wreck-overturned', 'wreck-trackless', 'wreck-burnt', 'wreck-rusted', 'wreck-halved', 'wreck-raised', 'wreck-opened', 'wreck-side-hit', 'wreck-front-hit', 'wreck-scattered', 'wreck-heap'), kits('robot-head', 'wreck-arm', 'spare-track', 'wreck-chassis', 'wreck-battery'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers',
         kits('servo-motor', 'battery-pack'), kits('lidar-scanner', 'vision-camera'), 'kit:teach-pendant', 'kit:robot-controller', 'kit:ai-compute-rack', 'kit:printer-3d', 'kit:calibration-target',
         kits('parts-bin', 'robot-parts-bin'), 'kit:eye-tray', 'kit:robot-crate', kits('test-track', 'track-marks'),
       ] },

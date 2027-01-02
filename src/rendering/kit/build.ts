@@ -10,7 +10,8 @@ export const KIT_TRIANGLE_BUDGET = 600;
  * a wreck is R-01 whole, drawn with the still decor of its room: no draw call more (ADR 0335).
  */
 const ENSEMBLE_BUDGETS: Partial<Record<KitAssetId, number>> = {
-  'clerk-station': 2000, 'old-robot': 2000, 'wreck-headless': 2000, 'wreck-tipped': 2000, 'wreck-crushed': 2000, 'wreck-scattered': 2000, 'wreck-chassis': 900,
+  'clerk-station': 2000, 'old-robot': 2000, 'wreck-headless': 2000, 'wreck-tipped': 2000, 'wreck-crushed': 2000, 'wreck-scattered': 2000,
+  'wreck-overturned': 2000, 'wreck-trackless': 2000, 'wreck-burnt': 2000, 'wreck-rusted': 2000, 'wreck-halved': 2000, 'wreck-raised': 2000, 'wreck-opened': 2000, 'wreck-side-hit': 2000, 'wreck-front-hit': 2000, 'wreck-heap': 2400, 'wreck-chassis': 900,
 };
 
 /**

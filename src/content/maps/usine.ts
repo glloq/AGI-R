@@ -318,7 +318,7 @@ export function usineRoom(): Room {
       place('welding-cart', 'soudure', 'Chariot de soudure', 0.95, WALL - 0.45);
       place('waste-sorting', 'poubelles', 'Poubelles de tri', 2.1, WALL - 0.36);
       place('pallet', 'palette-reparation', 'Palette de réparation', -8.4, 2.2);
-      place('old-robot', 'robot-a-reparer', 'Robot à réparer', -8.4, 2.2, 2, 0.15 + 0.122);
+      place('wreck-opened', 'robot-a-reparer', 'Robot à réparer', -8.4, 2.2, 2, 0.15 + 0.2215);
       place('toolbox', 'caisse-outils', 'Caisse à outils', -7.65, 3.1, 1);
 
       // Meetings on one's feet: the figures of the day on the wall, a high table.
