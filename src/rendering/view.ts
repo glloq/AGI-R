@@ -3604,16 +3604,28 @@ export class View {
     return this.beamLoading ??= this.addBeam();
   }
 
-  /** The prints and the dust of R-01's tracks (docs/257): fetched when it first drives; none in Éco. */
+  /**
+   * The prints and the dust of R-01's tracks (docs/257): fetched by the warm-up, which draws them once
+   * (linked at the first wheel turn, their programs froze a picture), or when it first drives; none in Éco.
+   */
   private robotDust?: RobotDust;
   private living?: LivingMachines;
-  private dustAsked = false;
+  private dustLoading?: Promise<void>;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
   private thumpOf(world: World) {
     const landed = world.landings !== this.landingsSeen;
     this.landingsSeen = world.landings;
     return { count: `${world.body.mode}${world.landings}`, force: landed ? Math.min(1, world.landingSpeed / 5) : 0.45 };
+  }
+
+  private loadDust() {
+    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust }) => {
+      if (this.disposed) return;
+      this.robotDust = new RobotDust();
+      this.scene.add(this.robotDust.group);
+      this.changes++;
+    }, () => undefined);
   }
 
   private followTracks(world: World, scale: number) {
@@ -3623,15 +3635,7 @@ export class View {
     }
     const { wheel } = world.motion;
     if (!this.robotDust) {
-      if (!this.dustAsked && Math.abs(wheel) > 0.01) {
-        this.dustAsked = true;
-        void import('./robot-dust').then(({ RobotDust }) => {
-          if (this.disposed) return;
-          this.robotDust = new RobotDust();
-          this.scene.add(this.robotDust.group);
-          this.changes++;
-        }, () => undefined);
-      }
+      if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;
     }
     const under = world.groundEntity;
@@ -3694,7 +3698,7 @@ export class View {
   }
 
   private async warmSteps(run: number, plan: { lamp: boolean; spots: number }) {
-    if (plan.lamp) await this.loadBeam().catch(() => undefined);
+    await Promise.all([plan.lamp && this.loadBeam().catch(() => undefined), this.profile !== 'eco' && this.loadDust()]);
     const live = () => run === this.warmRun && !this.disposed && !this.renderer.getContext().isContextLost();
     if (!live()) return;
     // Compiled beside the page where the browser can; elsewhere, and for the set on screen, the
@@ -3753,7 +3757,7 @@ export class View {
     let since = performance.now();
     for (const [withLamp, count] of sets) {
       const lights = [[this.lamp, withLamp] as const, ...spots.map((spot, index) => [spot, index < count] as const)];
-      const owe = (key: string, mesh: T.Mesh, caster?: T.SpotLight) => {
+      const owe = (key: string, mesh: T.Mesh | T.Points, caster?: T.SpotLight) => {
         const id = `${this.profile}|${key}|${withLamp}`;
         if (this.warmed.has(id)) return;
         this.warmOwed.push({ id, mesh, lights, caster });
@@ -3764,6 +3768,7 @@ export class View {
         // finish a program again once it reads a real map instead of none.
         if (this.lamp.castShadow) for (const [key, mesh] of casters) owe(`ombre|${key}`, mesh, this.lamp);
         if (this.lampBeam) owe('faisceau', this.lampBeam.mesh);
+        if (this.lampBeam && this.profile !== 'eco') owe('grains', this.lampBeam.grains);
       }
       // Unlit: the set on screen is enough, the lights change nothing for them.
       for (const [key, mesh] of sets[0]![0] === withLamp && sets[0]![1] === count ? [...meshes, ...undrawn] : meshes) {
