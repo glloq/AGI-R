@@ -19,6 +19,7 @@ import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
 import type { Papers } from './papers';
 import type { Scrapes } from './scrapes';
+import type { Presses } from './presses';
 import type { DoorLight } from './door-light';
 import type { Mist } from './mist';
 import type { DoorSpill } from './door-spill';
@@ -479,6 +480,7 @@ export class View {
   private readonly outlines = new Outlines();
   /** Comes with the dust (`loadDust`): none in Éco. */
   private glint?: Glint;
+  private presses?: Presses;
   /** How much the view is widened by the speed (degrees, GRAPHISME-25). */
   private rush = 0;
   private rushAt = 0;
@@ -1718,6 +1720,7 @@ export class View {
     const lively = this.profile !== 'eco' && !this.steadyIndicators;
     this.breeze?.update(world.seconds, this.camera, this.dynamic, lively, { at: world.player, top: world.player[1] + world.body.height, radius: world.size.radius, heading: world.heading, speed: world.motion.wheel });
     if (this.puddles?.update(world.seconds, this.camera, lively, at => world.obstruction(this.camera.position.toArray(), at as [number, number, number], 0, undefined, 'camera') > 0.97) || this.breeze?.swinging) this.changes++;
+    if (this.presses?.update(world.seconds, world.strikes, () => this.dynamic.find(item => item.entity.id === world.strikeTarget), lively)) this.changes++;
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -3746,10 +3749,11 @@ export class View {
   }
 
   private loadDust() {
-    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint }) => {
+    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint, Presses }) => {
       if (this.disposed) return;
       this.robotDust = new RobotDust(this.playing?.filter(wetFloor));
       this.glint = new Glint(this.outlines);
+      this.presses = new Presses();
       this.scene.add(this.robotDust.group);
       this.changes++;
     }, () => undefined);

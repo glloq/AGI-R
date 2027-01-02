@@ -4,8 +4,9 @@ import type { Entity } from '../content/room';
 import { FloorStrokes } from './floor-strokes';
 import { particlePicture, PICTURE_CELLS } from './particles/picture';
 
-/** In the same download: both come with the warm-up of a level, never in Éco. */
+/** In the same download: they come with the warm-up of a level, never in Éco. */
 export { Glint } from './glint';
+export { Presses } from './presses';
 
 /**
  * What R-01's tracks leave (GRAPHISME-5, docs/257), on demand, never in Éco:
