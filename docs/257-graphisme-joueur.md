@@ -48,6 +48,9 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 | **GRAPHISME-12** éclat des objets utiles : le trait d'encre passe à l'or pendant 0,8 s quand R-01 arrive à portée de ce qu'il peut prendre ou actionner | `src/rendering/glint.ts` : la couleur d'un trait déjà dessiné ; rien sur ce qui ne fait que se pousser | nul |
 | **GRAPHISME-13** filet de lumière sous une porte fermée quand la pièce derrière est au moins 1,6 fois plus claire | `src/rendering/door-light.ts`, rangée `doorlight` : un dessin pour tout le niveau, d'après les lampes de chaque côté ; la lumière des pièces n'est pas touchée | un dessin de plus |
 | **GRAPHISME-14** parasites sur l'image des IA quand le réseau est faible (par à-coups) ou absent (souvent), à l'écran et au téléphone | `src/rendering/console/static.ts` sur la petite toile de l'écran, `zia-ui.css` pour le téléphone et la notification | nul entre deux à-coups, puis 8 petites toiles par seconde au plus |
+| **GRAPHISME-15** fondu aux couleurs du lieu entre deux niveaux | `src/apps/place-fade.ts` : 0,3 s avant le Neural Boot, 0,9 s après l'entrée dans le cube ; le niveau démarre au même moment qu'avant | nul pendant le jeu |
+
+**Total avec GRAPHISME-10 à 15**, même méthode : + 10,4 % (Usine, salle de pause, deux flaques, rubans et lampe à l'image), + 7,4 % (Complexe, accueil), + 1,4 % (Usine, hall) ; rien au-dessus du bruit en Éco. Les flaques comptent pour environ 4 % quand deux sont devant la caméra ; l'air et le filet sous les portes restent dans le bruit.
 
 **Total avec les sols nets** : Usine salle de pause + 16 %, Usine couloir + 6 %, Complexe accueil + 10 %. Les sols nets en font presque tout ; les quatre autres ensemble restent proches du bruit (1,7 %). En Éco : aucun écart au-delà du bruit, les programmes sont les mêmes qu'avant. **NON QUALIFIÉ** : rendu logiciel, où le filtrage des textures coûte bien plus que sur une carte graphique.
 
