@@ -82,16 +82,19 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
 }`;
 
-/** `agiShape`: across, along (-1 to 1), and 1 for a flash (round), 0 for a ribbon. */
+/** `agiShape`: for a flash, across and up (-1 to 1), then 1; for a ribbon, across, metres along, then 0. */
 const FRAGMENT = /* glsl */ `
+uniform float agiNow;
 varying vec3 vAgiGlow;
 varying vec3 vAgiShape;
 void main() {
+  // Along a ribbon, the light runs ahead by beats (GRAPHISME-33).
+  float beat = mix(1.0 + 0.45 * sin(vAgiShape.y * 21.0 - agiNow * 70.0), 1.0, vAgiShape.z);
   float away = clamp(mix(abs(vAgiShape.x), length(vAgiShape.xy), vAgiShape.z), 0.0, 1.0);
   float halo = (1.0 - away) * (1.0 - away);
   float core = smoothstep(0.42, 0.1, away);
   float strength = max(max(vAgiGlow.r, vAgiGlow.g), vAgiGlow.b);
-  gl_FragColor = vec4(vAgiGlow * halo * 0.9 + vec3(strength) * core * 0.85, 1.0);
+  gl_FragColor = vec4(vAgiGlow * halo * 0.9 * beat + vec3(strength) * core * 0.85 * mix(beat, 1.0, 0.6), 1.0);
   #include <colorspace_fragment>
 }`;
 
@@ -214,7 +217,7 @@ export class LaserShow {
 
   constructor(scene: T.Scene) {
     const material = new T.ShaderMaterial({
-      vertexShader: VERTEX, fragmentShader: FRAGMENT, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false, toneMapped: false,
+      vertexShader: VERTEX, fragmentShader: FRAGMENT, uniforms: { agiNow: { value: 0 } }, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, fog: false, toneMapped: false,
     });
     material.name = 'laser-shots';
     this.rays = new T.Mesh(this.geometry, material);
@@ -251,7 +254,9 @@ export class LaserShow {
     this.rays.visible = shots.length > 0;
     if (!shots.length) { this.drawn = 0; return; }
     let quads = 0;
-    for (const shot of shots) quads += shot.segments.length + shot.ends.length;
+    for (const shot of shots) quads += shot.segments.length + shot.ends.length + 1;
+    // Its own clock: the ticks left of the shot.
+    (this.rays.material as T.ShaderMaterial).uniforms.agiNow!.value = -shots[0]!.left / 60;
     if (quads > this.room) this.grow(quads);
     this.drawn = 0;
     for (const shot of shots) {
@@ -260,9 +265,11 @@ export class LaserShow {
       shot.segments.forEach((segment, index) => {
         this.from.fromArray(segment.start);
         if (!index && shot.shooter === undefined && seen && this.head) this.hatch.muzzle(this.from);
-        this.to.fromArray(segment.end);
         glow = this.colour(segment.rgb);
-        this.ribbon(camera, glow, fade * Math.min(1, 0.35 + segment.intensity));
+        // A glare where it leaves, at the start only.
+        const start = index ? 0 : 1 - (1 - shot.left / total) * 3;
+        if (start > 0) this.flash(camera, this.from.toArray(), glow, start, 1.6);
+        this.ribbon(camera, segment.end, glow, fade * Math.min(1, 0.35 + segment.intensity));
       });
       for (const { at } of shot.ends) this.flash(camera, at, glow, fade);
     }
@@ -274,7 +281,8 @@ export class LaserShow {
     return rgb[0] > 0.9 && rgb[1] > 0.9 && rgb[2] > 0.9 ? RED : rgb;
   }
 
-  private ribbon(camera: T.Camera, glow: readonly [number, number, number], strength: number) {
+  private ribbon(camera: T.Camera, to: readonly [number, number, number], glow: readonly [number, number, number], strength: number) {
+    this.to.fromArray(to);
     this.along.subVectors(this.to, this.from);
     // Turned to the camera, seen from the middle of the segment.
     this.up.addVectors(this.from, this.to).multiplyScalar(0.5).sub(camera.position);
@@ -286,15 +294,16 @@ export class LaserShow {
     this.up.set(0, 0, 0);
     this.corner(this.from, -a, 0, glow, strength, -1, 0, 0);
     this.corner(this.from, a, 0, glow, strength, 1, 0, 0);
-    this.corner(this.to, b, 0, glow, strength, 1, 0, 0);
-    this.corner(this.to, -b, 0, glow, strength, -1, 0, 0);
+    const far = this.along.length();
+    this.corner(this.to, b, 0, glow, strength, 1, far, 0);
+    this.corner(this.to, -b, 0, glow, strength, -1, far, 0);
     this.drawn++;
   }
 
-  private flash(camera: T.Camera, at: readonly [number, number, number], glow: readonly [number, number, number], strength: number) {
+  private flash(camera: T.Camera, at: readonly [number, number, number], glow: readonly [number, number, number], strength: number, wide = 1) {
     this.to.fromArray(at);
     const distance = this.to.distanceTo(camera.position);
-    const size = (RAY.flash + RAY.flashPerMetre * distance) * (0.6 + 0.4 * strength);
+    const size = (RAY.flash + RAY.flashPerMetre * distance) * (0.6 + 0.4 * strength) * wide;
     // A little in front of the surface it burns, so that the surface does not cut it.
     this.to.lerp(camera.position, Math.min(0.5, 0.04 / Math.max(distance, 1e-3)));
     this.side.set(1, 0, 0).applyQuaternion(camera.quaternion);

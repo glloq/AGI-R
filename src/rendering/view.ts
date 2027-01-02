@@ -17,6 +17,12 @@ import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
 import type { Puddles } from './puddles';
+import type { Papers } from './papers';
+import type { Scrapes } from './scrapes';
+import type { FanShades } from './fan-shades';
+import type { LiftLights } from './lift-lights';
+import type { Presses } from './presses';
+import type { Sway } from './sway';
 import type { DoorLight } from './door-light';
 import type { Mist } from './mist';
 import type { DoorSpill } from './door-spill';
@@ -151,8 +157,7 @@ const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnde
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { pushOnly } from '../runtime/action-spots';
 import { orbitLook, placeOrbit, roomInterior, TIGHT, tightness, type Interior, type Orbit } from '../runtime/orbit-camera';
-import { LowPolyRobot } from './robot-lowpoly';
-import type { GripEvent, RobotRig } from './robot-rig';
+import { noRobot, type GripEvent, type RobotRig } from './robot-rig';
 import type { HandGesture } from '../content/hand-traits';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
@@ -269,6 +274,8 @@ const EYE_EASE_MS = 900;
 /** What E would act on or take from where R-01 stands; nothing it only reads, nor only pushes (greg: nothing says so). */
 const usefulNow = (world: World) => world.interactables().find(entity => entity.mechanism && ports[entity.mechanism.type].interactive && !pushOnly(entity))?.id ?? world.gripTarget?.id;
 
+/** The boost widens the view this much (degrees) at this speed of the tracks (m/s) and over. */
+const RUSH = { most: 7, at: 2 } as const;
 /** A puddle of the kit, drawn as a wet film (puddles.ts). */
 const wetFloor = (entity: Entity) => entity.model === 'puddle' && !entity.mechanism && !entity.surface;
 
@@ -360,9 +367,8 @@ export class View {
   private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
-  private readonly lowPoly = new LowPolyRobot();
-  /** The robot drawn: the beta model once loaded (robot-beta.ts); before, the low-poly one, hidden unless that fails. */
-  private rig: RobotRig = this.lowPoly;
+  /** The robot drawn: the beta model once loaded (robot-beta.ts); before, none, or the low-poly one if that fails. */
+  private rig: RobotRig = noRobot();
   /** RIG-18: the flight under the robot, in the units of its model. */
   private readonly stairFlight = { riser: 0, tread: 0, steps: 0 };
   /**
@@ -479,6 +485,13 @@ export class View {
   private readonly outlines = new Outlines();
   /** Comes with the dust (`loadDust`): none in Éco. */
   private glint?: Glint;
+  private presses?: Presses;
+  private sway?: Sway;
+  /** Its projection is bent by a shock (GRAPHISME-30). */
+  private bent = false;
+  /** How much the view is widened by the speed (degrees, GRAPHISME-25). */
+  private rush = 0;
+  private rushAt = 0;
   /** The hulls that outline the merged static decor, one per assembly. */
   private decorHulls: T.Mesh[] = [];
 
@@ -883,6 +896,14 @@ export class View {
       if (this.breeze.mesh) this.scene.add(this.breeze.mesh);
       this.zoneResources.push(this.breeze);
     }
+    this.playing = this.editable ? undefined : world.room.entities;
+    const papers = this.editable ? undefined : visuals.loaded('papers');
+    if (papers) this.zoneResources.push(this.papers = new papers.Papers());
+    const scrapes = this.editable ? undefined : visuals.loaded('scrapes');
+    if (scrapes) {
+      this.zoneResources.push(this.scrapes = new scrapes.Scrapes());
+      this.scene.add(this.scrapes.mesh);
+    }
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -914,6 +935,23 @@ export class View {
       this.doorSpill = new spill.DoorSpill(world.room.floorPlan!, world.room.entities, this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z), room => this.roomMask.ambienceOf(room));
       this.roomLights.through(this.doorSpill.stills);
     }
+    const shades = this.editable ? undefined : visuals.loaded('fanshades');
+    if (shades) {
+      this.zoneResources.push(this.fanShades = new shades.FanShades(world.room.entities.filter(drawnInPlay)));
+      if (this.fanShades.count) this.scene.add(this.fanShades.mesh);
+    }
+    const glass = this.editable ? undefined : visuals.loaded('panes');
+    if (glass) {
+      const panes = new glass.Panes(world.room.entities.filter(drawnInPlay), entity => this.dynamic.some(item => item.entity.id === entity.id));
+      this.zoneResources.push(panes);
+      this.scene.add(panes.mesh);
+      for (const { entity, object } of this.dynamic) if (panes.leaves.has(entity.id)) object.add(panes.leaves.get(entity.id)!);
+    }
+    const lifts = this.editable ? undefined : visuals.loaded('liftlights');
+    if (lifts) {
+      this.zoneResources.push(this.liftLights = new lifts.LiftLights(world.room.entities));
+      for (const { mesh } of this.liftLights.cabins) this.scene.add(mesh);
+    }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
       this.living = new living.LivingMachines(statics);
@@ -927,8 +965,6 @@ export class View {
     for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
     this.buildLines(world.room.entities);
 
-    // The low-poly R-01 is a spare only: hidden unless the real one cannot be had (CHARGEMENT-1).
-    this.placeholder.add(this.lowPoly.group);
     this.loadBetaRobot(() => world.straitjacket);
     this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
@@ -1707,8 +1743,13 @@ export class View {
       this.roomLights.through(this.doorSpill.stills);
       this.changes++;
     }
-    this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
-    this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
+    this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators, { said: world.zia.state.seq, network: world.zia.network(world.player) });
+    const lively = this.profile !== 'eco' && !this.steadyIndicators;
+    this.breeze?.update(world.seconds, this.camera, this.dynamic, lively, { at: world.player, top: world.player[1] + world.body.height, radius: world.size.radius, heading: world.heading, speed: world.motion.wheel });
+    if (this.puddles?.update(world.seconds, this.camera, lively, at => world.obstruction(this.camera.position.toArray(), at as [number, number, number], 0, undefined, 'camera') > 0.97) || this.breeze?.swinging) this.changes++;
+    if (this.fanShades?.update(world.seconds, this.camera, lively)) this.changes++;
+    if (this.liftLights?.update(world.seconds, lift => world.position(lift), lively)) this.changes++;
+    if (this.presses?.update(world.seconds, world.strikes, () => this.dynamic.find(item => item.entity.id === world.strikeTarget), lively)) this.changes++;
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -1991,7 +2032,14 @@ export class View {
       const entity = world.room.entities.find(item => item.id === id);
       return entity && !entity.mechanism && !entity.tilt && !entity.angle && staysPut(entity) && !this.animated.has(id) ? entity : undefined;
     });
-    const fov = shot ? shot.fov : zoom;
+    // The boost widens the view a little, and gives it back.
+    const rush = world.motion.boost && !this.still && !this.steadyIndicators && !shot ? RUSH.most * Math.min(1, Math.abs(world.motion.wheel) / RUSH.at) : 0;
+    const before = this.rush;
+    this.rush += (rush - this.rush) * (1 - Math.exp(-Math.min(0.1, Math.max(0, world.seconds - this.rushAt)) * (rush > this.rush ? 5 : 3.5)));
+    if (Math.abs(rush - this.rush) < 0.02) this.rush = rush;
+    this.rushAt = world.seconds;
+    if (this.rush !== before) this.changes++;
+    const fov = shot ? shot.fov : zoom + this.rush;
     // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
     // view opens through the wall. Measured to the corners of a 21:9 picture.
     const near = (hideRobot && !shot && ROBOT_MODES[world.body.mode].folded ? FOLDED_NEAR : 0.1) * Math.min(1, size);
@@ -2000,6 +2048,18 @@ export class View {
       this.camera.near = near;
       this.expose('cameraNear', String(near));
       this.camera.updateProjectionMatrix();
+    }
+    // By its own eyes, a fierce shock sways the picture: its projection is bent, no pass more.
+    const ripple = hideRobot && !shot && !this.still && !this.steadyIndicators ? this.robotDust?.ripple(world.seconds) : undefined;
+    if (ripple || this.bent) {
+      this.camera.updateProjectionMatrix();
+      if (ripple) {
+        this.camera.projectionMatrix.elements[4]! += ripple[0] * this.camera.projectionMatrix.elements[0]!;
+        this.camera.projectionMatrix.elements[5]! *= ripple[1];
+        this.camera.projectionMatrixInverse.copy(this.camera.projectionMatrix).invert();
+      }
+      this.bent = ripple !== undefined;
+      this.changes++;
     }
     this.hideUnseen(world);
   }
@@ -2579,7 +2639,7 @@ export class View {
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
-    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id) && !(wetFloor(entity) && visuals.loaded('puddles'))) {
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id) && !(wetFloor(entity) && visuals.loaded('puddles')) && !this.papers?.loose(entity)) {
       if (entity.mechanism?.type === 'conveyor') {
         const belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
         this.staticBelts.push({ entity, belt });
@@ -2681,6 +2741,7 @@ export class View {
       const moved = this.fixedPosters.has(entity.id) && this.breeze?.moved.has(entity.id);
       ({ object, indicator } = this.kit.instantiate(entity, undefined, moved ? start => this.loosePosters.push({ entity, start }) : undefined));
       if (wetFloor(entity)) this.dressPuddle(entity, object);
+      if (this.papers?.loose(entity)) this.papers.take(object);
     }
     object.position.set(...entity.position);
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
@@ -2795,7 +2856,10 @@ export class View {
       }, () => undefined);
       return;
     }
-    if (!this.puddles) this.zoneResources.push(this.puddles = new module.Puddles(this.profile !== 'eco'));
+    if (!this.puddles) {
+      this.zoneResources.push(this.puddles = new module.Puddles(this.profile !== 'eco', this.playing));
+      if (this.puddles.drops) this.scene.add(this.puddles.drops);
+    }
     object.clear();
     object.add(this.puddles.build(entity));
   }
@@ -3525,7 +3589,7 @@ export class View {
   blinkKey(world: World) {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
-    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * this.living.pace)}` : '')
       + (this.glint?.shining ? `g${Math.floor(world.seconds * 20)}` : '')
       // Leaves, sheets and ribbons in the air of a grille: eight pictures a second while one is near and in sight.
       + (this.breeze?.inSight ? `v${Math.floor(world.seconds * 8)}` : '')
@@ -3719,6 +3783,12 @@ export class View {
   /** What the grilles blow on (GRAPHISME-10), in the game only. */
   private breeze?: Breeze;
   private puddles?: Puddles;
+  /** The objects of the level, in the game only. */
+  private playing?: readonly Entity[] | undefined;
+  private papers?: Papers;
+  private scrapes?: Scrapes;
+  private fanShades?: FanShades;
+  private liftLights?: LiftLights;
   /** Light under the shut doors (GRAPHISME-13), in the game only. */
   private doorLight?: DoorLight;
   private mist?: Mist | undefined;
@@ -3740,10 +3810,12 @@ export class View {
   }
 
   private loadDust() {
-    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint }) => {
+    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint, Presses, Sway }) => {
       if (this.disposed) return;
-      this.robotDust = new RobotDust();
+      this.robotDust = new RobotDust(this.playing?.filter(wetFloor));
       this.glint = new Glint(this.outlines);
+      this.presses = new Presses();
+      this.sway = new Sway();
       this.scene.add(this.robotDust.group);
       this.changes++;
     }, () => undefined);
@@ -3752,17 +3824,20 @@ export class View {
   private followTracks(world: World, scale: number) {
     if (this.profile === 'eco') {
       if (this.robotDust?.group.visible) this.robotDust.clear();
+      this.scrapes?.clear();
       return;
     }
     const { wheel } = world.motion;
+    const ground = world.groundEntity, at = world.player;
+    const onFloor = !world.airborne && !world.sinking && this.robot.visible && (ground ? ground.structure !== undefined && !ground.mechanism : Math.abs(at[1]) < 0.01);
+    const tracks = { at, heading: world.heading, wheel, onFloor, scale };
+    if (this.scrapes?.update(this.dynamic.filter(item => item.entity.mechanism?.type === 'push-block'), onFloor ? at[1] : undefined, world.seconds)) this.changes++;
+    if (this.papers?.update(world.seconds, this.steadyIndicators ? undefined : tracks, (from, to) => world.obstruction(from, to, 0, undefined, 'robot'))) this.changes++;
     if (!this.robotDust) {
       if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;
     }
-    const under = world.groundEntity;
-    const onFloor = !world.airborne && !world.sinking && this.robot.visible && (under ? under.structure !== undefined && !under.mechanism : Math.abs(world.player[1]) < 0.01);
-    const [x, y, z] = world.player;
-    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
+    if (this.robotDust.update({ ...tracks, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward, fierce: world.bumpFierce }, air: world.airborne, thump: this.thumpOf(world) }, this.camera)) this.changes++;
   }
 
   private async addBeam() {
@@ -3981,16 +4056,21 @@ export class View {
   private loadBetaRobot(trainee: () => boolean) {
     let skin: string | null = null;
     try { skin = localStorage.getItem('agi-r-robot'); } catch { /* storage refused: the default */ }
+    // The low-poly R-01 is a spare only: fetched when the real one cannot be had (CHARGEMENT-1).
+    const spare = async () => {
+      const { LowPolyRobot } = await import('./robot-lowpoly');
+      if (this.disposed || this.rig.triangles) return;
+      this.rig = new LowPolyRobot();
+      this.placeholder.add(this.rig.group);
+      this.rewarm();
+      this.changes++;
+    };
     if (skin === 'lowpoly') {
+      this.robotArrival = spare();
       this.expose('robotSkin', 'lowpoly');
       return;
     }
     this.expose('robotSkin', 'loading');
-    this.lowPoly.group.visible = false;
-    const spare = () => {
-      this.lowPoly.group.visible = true;
-      this.changes++;
-    };
     const late = setTimeout(spare, STAND_IN_MS);
     this.robotArrival = import('./robot-beta')
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
@@ -4014,10 +4094,9 @@ export class View {
           robot.dispose();
           return;
         }
-        this.outlines.forget(this.lowPoly.group);
-        this.lowPoly.group.removeFromParent();
-        // Drawn or not before this moment (a slow PC draws it), it leaves nothing behind.
-        this.lowPoly.freeShapes();
+        // The spare drawn meanwhile on a slow PC leaves nothing behind.
+        this.outlines.forget(this.rig.group);
+        this.rig.dispose();
         this.placeholder.add(robot.group);
         this.noCachedShadow(robot.group);
         this.outlines.add(robot.group, ROBOT_INK);
@@ -4031,8 +4110,8 @@ export class View {
       .catch(error => {
         if (this.disposed) return;
         console.warn('R-01 non téléchargé : modèle de secours', error);
-        spare();
         this.expose('robotSkin', 'lowpoly');
+        return spare();
       })
       .finally(() => clearTimeout(late));
   }
@@ -4176,8 +4255,7 @@ export class View {
     this.disposed = true;
     for (const faces of this.arcadeFaces.values()) faces.dispose();
     this.arcadeFaces.clear();
-    this.lowPoly.dispose();
-    if (this.rig !== this.lowPoly) this.rig.dispose();
+    this.rig.dispose();
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
@@ -4299,11 +4377,18 @@ export class View {
       const point = rig.heldPoint(id);
       const item = this.dynamic.find(entry => entry.entity.id === id);
       if (!point || !item) {
-        if (!grip.by.has(id)) grip.drawn.delete(id);
+        if (!grip.by.has(id)) {
+          grip.drawn.delete(id);
+          this.sway?.drop(id, item?.object);
+        }
         continue;
       }
       if (item.object.position.distanceToSquared(this.heldAt.set(...point)) > 1e-10) {
         item.object.position.copy(this.heldAt);
+        this.shadowsDirty ||= castsShadow(item.entity);
+        this.changes++;
+      }
+      if (this.sway && grip.by.has(id) && this.profile !== 'eco' && !this.steadyIndicators && this.sway.update(id, item.object, point, item.entity.physics?.mass ?? 2, world.seconds)) {
         this.shadowsDirty ||= castsShadow(item.entity);
         this.changes++;
       }
