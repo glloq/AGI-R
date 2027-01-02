@@ -1722,7 +1722,7 @@ export class View {
       this.roomLights.through(this.doorSpill.stills);
       this.changes++;
     }
-    this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
+    this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators, { said: world.zia.state.seq, network: world.zia.network(world.player) });
     const lively = this.profile !== 'eco' && !this.steadyIndicators;
     this.breeze?.update(world.seconds, this.camera, this.dynamic, lively, { at: world.player, top: world.player[1] + world.body.height, radius: world.size.radius, heading: world.heading, speed: world.motion.wheel });
     if (this.puddles?.update(world.seconds, this.camera, lively, at => world.obstruction(this.camera.position.toArray(), at as [number, number, number], 0, undefined, 'camera') > 0.97) || this.breeze?.swinging) this.changes++;
@@ -3537,7 +3537,7 @@ export class View {
   blinkKey(world: World) {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
-    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * this.living.pace)}` : '')
       + (this.glint?.shining ? `g${Math.floor(world.seconds * 20)}` : '')
       // Leaves, sheets and ribbons in the air of a grille: eight pictures a second while one is near and in sight.
       + (this.breeze?.inSight ? `v${Math.floor(world.seconds * 8)}` : '')
