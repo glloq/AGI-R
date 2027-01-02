@@ -17,6 +17,11 @@ export const RELIEF_DEPTH = 3;
 export type TextureSource = (id: string, small?: boolean) => Promise<CanvasImageSource | undefined>;
 
 
+/** Floors whose pattern blurs into a smear in the distance, seen from R-01's height. */
+const SHARP_FLOORS = new Set(['tiles', 'wood', 'checker', 'carpet', 'carpet-tiles', 'grating', 'tread-plate', 'perforated', 'marble']);
+/** Anisotropic filtering of these floors in Normal and Qualité (GRAPHISME-2, docs/257); 1 in Éco. */
+const SHARPNESS = 4;
+
 /**
  * One material per surface id, shared by every face and batch that uses it (tints are vertex
  * colours). Imported textures start with a visible fallback and swap their image once loaded:
@@ -83,13 +88,19 @@ export class SurfaceLibrary {
   /**
    * Relief of the surfaces (MS-5): on in the full look (Normal, Qualité), off in Éco. The painted
    * pattern is its own bump map: no image more, only the materials that ask for it change. The light
-   * default grain follows it (one texture read per pixel spared in Éco).
+   * default grain follows it (one texture read per pixel spared in Éco), and so do the sharp floors.
    */
   setRelief(on: boolean) {
     if (on === this.reliefOn) return;
     this.reliefOn = on;
     for (const [material, relief] of this.reliefs) this.shapeRelief(material, relief);
     for (const material of this.liteGrains) showGrainLite(material, on);
+    for (const [id, texture] of this.pictures) {
+      if (!SHARP_FLOORS.has(id)) continue;
+      texture.anisotropy = on ? SHARPNESS : 1;
+      // The filtering is set when the picture goes to the GPU: once more, on the player's own choice.
+      texture.needsUpdate = true;
+    }
   }
 
   get relief() {
@@ -113,6 +124,7 @@ export class SurfaceLibrary {
     texture.needsUpdate = true;
     texture.wrapS = texture.wrapT = RepeatWrapping;
     texture.colorSpace = SRGBColorSpace;
+    if (this.reliefOn && SHARP_FLOORS.has(id)) texture.anisotropy = SHARPNESS;
     this.textures.add(texture);
     this.pictures.set(id, texture);
     if (!procedural) {

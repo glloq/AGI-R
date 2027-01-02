@@ -54,3 +54,19 @@ test('la texture peinte sert de relief en Normal et Qualité, rien en Éco ; seu
   expect(later.bumpMap).toBe(later.map);
   surfaces.dispose();
 });
+
+test('GRAPHISME-2 : les sols à motif restent nets au loin en Normal et Qualité, rien de plus en Éco', () => {
+  vi.stubGlobal('document', { createElement: () => ({ width: 0, height: 0, getContext: () => null }) });
+  const surfaces = new SurfaceLibrary();
+  const tiles = surfaces.texture('tiles');
+  const plaster = surfaces.texture('plaster');
+  expect([tiles.anisotropy, plaster.anisotropy]).toEqual([4, 1]);
+  const [before, untouched] = [tiles.version, plaster.version];
+  surfaces.setRelief(false);
+  expect(tiles.anisotropy).toBe(1);
+  // Sent again to the GPU: the filtering is read there only.
+  expect([tiles.version, plaster.version]).toEqual([before + 1, untouched]);
+  expect(surfaces.texture('wood').anisotropy).toBe(1);
+  surfaces.setRelief(true);
+  expect([tiles.anisotropy, surfaces.texture('wood').anisotropy, plaster.anisotropy]).toEqual([4, 4, 1]);
+});

@@ -13,7 +13,7 @@ Rendu logiciel (SwiftShader), 1280 × 720, Normal, résolution fixe, pages alter
 | Piste | Coût par image | Verdict |
 |---|---|---|
 | Ombre plus dense sous les meubles à pieds | nul par construction (même dessin, une valeur par sommet) | **fait**, GRAPHISME-1 |
-| Sols nets au loin (filtrage anisotrope × 4 sur les sols) | + 8 à 18 % (× 2 : + 5 à 12 %) | écarté : greg ne voit pas la différence sur son PC (2027-01-02) |
+| Sols nets au loin (filtrage anisotrope × 4 sur les sols) | + 8 à 18 % (× 2 : + 5 à 12 %) | **fait**, GRAPHISME-2, choix de greg |
 | Sols nets par décalage des mipmaps (− 0,6) | + 12 %, et le sol scintille plus en roulant | écarté |
 | Relief précalculé de R-01 dans ses couleurs | nul par construction (+ 2,5 ko au modèle) | au choix de greg : c'est son modèle |
 | Textures de 512 pixels | mémoire × 4, change la moquette validée | écarté |
@@ -24,4 +24,8 @@ Rendu logiciel (SwiftShader), 1280 × 720, Normal, résolution fixe, pages alter
 ## GRAPHISME-1
 
 - `legsShade` (`src/rendering/contact-shadows.ts`) : l'ombre sous la boîte d'un meuble à pieds passait à 20 % pour tous. Elle va de 45 % sous une table basse à 25 % environ sous un meuble de 3 m, toujours sous celle des pieds. Ni sommet, ni pixel, ni appel de dessin de plus.
-- Sols nets : essayés par greg avec `?sols=nets` dans l'adresse, 29,9 images/s dans les deux cas (cadence plafonnée, donc coût réel inconnu) et aucune différence à ses yeux. Essai retiré.
+
+## GRAPHISME-2 : sols nets au loin
+
+- Les sols à motif (carrelage, damier, parquet, moquettes, tôles, caillebotis, marbre) sont filtrés en anisotrope × 4 en Normal et Qualité, pas en Éco (`src/rendering/surfaces/library.ts`, avec le relief et le grain). Le béton et la résine n'ont rien à y gagner.
+- greg, 2027-01-02 : d'abord aucune différence vue depuis la salle de départ, en béton ; avec l'image du couloir, « c'est mieux ». Usine tient 29,9 images/s sur son PC avec l'effet : la cadence est plafonnée, le coût réel y reste inconnu.
