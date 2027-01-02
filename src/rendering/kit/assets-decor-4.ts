@@ -1,7 +1,7 @@
 import type { KitAssetId } from '../../content/asset-kit';
 import { mix, rgb, type RGB, type Vec3 } from './mesher';
 import {
-  alarm, black, copper, darkSteel, digit, fitted, glass, grass, hazard, paper, rod, rust, shades, skin, slab, steel, stroke, tri, white, wood,
+  alarm, black, copper, darkSteel, digit, fitted, glass, grass, hazard, paper, rod, shades, skin, slab, steel, stroke, tri, white, wood,
   type Builder,
 } from './parts';
 
@@ -18,46 +18,6 @@ const green = rgb('#3f8f4a');
 const gray = rgb('#9aa3a9');
 
 /* ---------- Ceux d’avant ---------- */
-
-/** An older robot, switched off for good: two tracks, a boxy body with its wires out, head slumped forward. */
-const oldRobot: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const wheel = Math.min(0.12 * h, 0.08 * d);
-  for (const side of [-1, 1]) {
-    put(body, side < 0 ? [-0.49, -0.33] : [0.33, 0.49], [0.02, 0.26], [-0.42, 0.42], darkSteel);
-    for (const z of [-0.42, 0.42]) body.prism([0, y0 + 0.14 * h, z * d], 0, side < 0 ? -0.5 * w : 0.32 * w, side < 0 ? -0.32 * w : 0.5 * w, wheel, 8, black);
-  }
-  put(body, [-0.3, 0.3], [0.2, 0.66], [-0.34, 0.3], c.base);
-  // Open service panel: dark cavity, three wires hanging to the floor.
-  body.face([0, y0 + 0.42 * h, 0.3 * d + skin], [0.34 * w, 0.2 * h, 0], 2, 1, black);
-  const wire = Math.min(0.006, 0.02 * d, 0.02 * h, 0.02 * w);
-  for (const [x, tint] of [[-0.08, copper], [0, alarm], [0.08, blue]] as const) {
-    rod(body, [x * w, y0 + 0.4 * h, 0.3 * d + wire], [(x * 1.6 + 0.02) * w, y0 + 0.06 * h, 0.5 * d - wire], wire, tint);
-  }
-  body.face([0.3 * w + skin, y0 + 0.5 * h, 0.05 * d], [0, 0.14 * h, 0.24 * d], 0, 1, rust);
-  body.face([-0.1 * w, y0 + 0.66 * h + skin, -0.2 * d], [0.16 * w, 0, 0.18 * d], 1, 1, rust);
-  // Head nodding forward, resting on the body: one dark lens, one cracked.
-  const a = 0.3;
-  const hy = Math.min(0.1 * h, 0.2 * d);
-  const hz = Math.min(0.2 * d, 0.25 * h);
-  const reach = Math.cos(a) * hy + Math.sin(a) * hz;
-  const head: Vec3 = [0.02 * w, y0 + 0.64 * h + reach, 0.02 * d];
-  const axes: [Vec3, Vec3, Vec3] = [[1, 0, 0], [0, Math.cos(a), Math.sin(a)], [0, -Math.sin(a), Math.cos(a)]];
-  body.orientedBox(head, axes, [0.2 * w, hy, hz], c.light);
-  const eye = Math.min(0.05 * w, 0.4 * hy);
-  for (const [x, tint] of [[-0.08, black], [0.08, mix(glass, black, 0.3)]] as const) {
-    const at: Vec3 = [head[0] + x * w, head[1] + 0.2 * hy * axes[1][1] + (hz + skin) * axes[2][1], head[2] + 0.2 * hy * axes[1][2] + (hz + skin) * axes[2][2]];
-    body.orientedBox(at, axes, [eye, eye, skin], tint);
-  }
-  // One arm hanging down onto its track, the other one torn off.
-  const arm = Math.min(0.03 * w, 0.03 * h, 0.05 * d);
-  rod(body, [0.31 * w, y0 + 0.58 * h, 0], [0.38 * w, y0 + 0.32 * h, 0.12 * d], arm, darkSteel);
-  body.box([0.38 * w, y0 + 0.3 * h, 0.12 * d], [3 * arm, 0.06 * h, 3 * arm], steel);
-  body.prism([0, y0 + 0.58 * h, 0], 0, -0.36 * w, -0.3 * w, 1.5 * arm, 6, darkSteel);
-};
 
 /** Charging dock: low base with two contact rails, back tower with the charge lamp and a bolt. */
 const chargingDock: Builder = ({ body, light }, { size, color }) => {
@@ -581,7 +541,7 @@ const wallHatch: Builder = ({ body }, { size, color }) => {
 };
 
 export const decorLot4Builders = {
-  'old-robot': oldRobot, 'charging-dock': chargingDock, 'parts-bin': partsBin,
+  'charging-dock': chargingDock, 'parts-bin': partsBin,
   'evacuation-plan': evacuationPlan, 'room-plate': roomPlate, 'floor-arrow': floorArrow, typewriter, 'rubber-stamp': rubberStamp,
   'file-stack': fileStack, 'investigation-board': investigationBoard, 'drafting-table': draftingTable,
   'photo-enlarger': photoEnlarger, 'developing-trays': developingTrays, 'drying-line': dryingLine, safelight,

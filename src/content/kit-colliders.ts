@@ -36,6 +36,11 @@ const shapedColliders: Readonly<Record<string, readonly (readonly number[])[]>> 
   'winners-podium': [[0, 0, 0, 0.3333, 0.67, 1], [0.3333, 0, 0, 0.6667, 1, 1], [0.6667, 0, 0, 1, 0.43, 1]],
   'simon-cabinet': [[0, 0, 0, 1, 0.29, 0.32], [0, 0, 0.32, 0.136, 0.29, 1], [0.864, 0, 0.32, 1, 0.29, 1]],
   'start-gantry': [[0, 0, 0, 0.05, 1, 1], [0.95, 0, 0, 1, 1, 1], [0.05, 0.85, 0, 0.95, 1, 1]],
+  // The wrecks of R-01 (docs/258): the hull and the large pieces; the small ones on the floor stop nobody.
+  'wreck-headless': [[0, 0, 0, 0.6, 1, 0.7], [0, 0, 0.7, 0.27, 0.75, 1], [0.66, 0, 0.18, 1, 0.45, 0.76]],
+  'old-robot': [[0.29, 0, 0, 0.84, 1, 1], [0.16, 0, 0.04, 0.29, 0.45, 0.95]],
+  'wreck-tipped': [[0.2, 0, 0, 1, 1, 0.72], [0.08, 0, 0.72, 0.46, 0.75, 1], [0.04, 0, 0.04, 0.2, 0.35, 0.36]],
+  'wreck-scattered': [[0, 0, 0.19, 0.2, 0.9, 0.77], [0.29, 0, 0, 0.79, 0.9, 0.74], [0.79, 0, 0.28, 1, 0.9, 0.68], [0.16, 0, 0.78, 0.46, 0.5, 1]],
 };
 
 type Collider = { min: [number, number, number]; max: [number, number, number] };

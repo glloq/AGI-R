@@ -18,3 +18,4 @@
 - **Z-PET** (Z-PET-1, 2026-12-27) : 503 triangles, un appel de dessin ; redessiné seulement quand une articulation bouge, 20 fois par seconde au plus endormi, 10 de loin, 0 hors de l'image ; pas de lumière, ombre non redessinée à chaque pose.
 - **Revu le** : 2026-12-23.
 - **Affichages sur support** (KAKEMONO-1, 2026-12-31) : dessinés opaques, avec un matériau à part par page d'atlas ; un appel de plus par page qui en porte un.
+- **Épaves de R-01** (EPAVES-1, 2027-01-02) : 2 000 triangles par carcasse, 72 à 897 par pièce ; 0 appel de dessin de plus (décor fusionné) ; 1 à 18 ko gz par modèle, à la demande.

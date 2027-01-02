@@ -64,7 +64,7 @@ function reserve({ put, add }: Kit) {
     sign('reserve-regle', 'NE RIEN TOUCHER.\nSAUF SIMONE ET LE Z-PET.', [5.6, 1.85, 13.915], 'north', [2.4, 0.4], { background: PAPER, color: INK }),
   );
   put('kit:mobile-shelving', 'rayon-souvenirs', 'Rayonnage des souvenirs', [3.72, 9.85], {}, 1);
-  put('kit:old-robot', 'ancien-stagiaire', 'Ancien stagiaire (contrat terminé)', [6.5, 13.5], {}, 2);
+  put('kit:wreck-headless', 'ancien-stagiaire', 'Ancien stagiaire (contrat terminé)', [6.5, 13.5], {}, 2);
   put('kit:robot-crate', 'caisse-depart', 'Caisse de départ', [6.45, 9.15]);
   put('kit:lost-and-found', 'objets-trouves', 'Objets trouvés, propriétaires perdus', [5.6, 13.55], {}, 2);
   put('kit:archive-boxes', 'boites-souvenirs', 'Souvenirs à trier', [6.55, 10.4], {}, 3);

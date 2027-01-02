@@ -180,7 +180,15 @@ const kitAssetLabels = {
   'cleaning-cart': { label: 'Chariot de ménage', size: [0.9, 1, 0.5], category: 'décor' },
   stepladder: { label: 'Escabeau', size: [0.5, 1.2, 0.7], category: 'décor' },
   // Lot 4 : ceux d’avant, supports d’indices, labo photo, échelle du robot (docs/38).
-  'old-robot': { label: 'Carcasse de robot', size: [0.5, 0.42, 0.45], category: 'décor' },
+  // Lot EPAVES-1 (docs/258) : R-01 en épaves et en pièces.
+  'old-robot': { label: 'Carcasse de R-01 éventrée', size: [0.57, 0.244, 0.446], category: 'décor' },
+  'wreck-headless': { label: 'Carcasse de R-01 décapitée', size: [0.454, 0.236, 0.58], category: 'décor' },
+  'wreck-tipped': { label: 'Carcasse de R-01 renversée', size: [0.392, 0.333, 0.6], category: 'décor' },
+  'wreck-crushed': { label: 'Carcasse de R-01 écrasée', size: [0.403, 0.139, 0.47], category: 'décor' },
+  'wreck-scattered': { label: 'R-01 en morceaux', size: [0.684, 0.238, 0.706], category: 'décor' },
+  'wreck-chassis': { label: 'Châssis de R-01 dépouillé', size: [0.16, 0.176, 0.37], category: 'décor' },
+  'wreck-arm': { label: 'Bras de R-01 arraché', size: [0.12, 0.083, 0.184], category: 'décor' },
+  'wreck-battery': { label: 'Cellules de batterie de R-01', size: [0.116, 0.027, 0.04], category: 'décor' },
   'charging-dock': { label: 'Station de recharge', size: [0.5, 0.24, 0.35], category: 'mécanisme' },
   'robot-arm': { label: 'Bras robotisé d’atelier', size: [0.6, 1.2, 0.5], category: 'décor' },
   'parts-bin': { label: 'Bac de pièces détachées', size: [0.5, 0.25, 0.35], category: 'décor' },
@@ -283,7 +291,7 @@ const kitAssetLabels = {
   // Lot 9 : robotique et IA (docs/38).
   'safety-fence': { label: 'Barrière de cellule robotisée', size: [1.2, 1.8, 0.06], category: 'décor' },
   agv: { label: 'Robot mobile autonome', size: [0.6, 0.2, 0.6], category: 'décor' },
-  'robot-head': { label: 'Tête de robot démontée', size: [0.3, 0.28, 0.3], category: 'décor' },
+  'robot-head': { label: 'Tête de R-01 cassée', size: [0.146, 0.113, 0.123], category: 'décor' },
   'servo-motor': { label: 'Servomoteur', size: [0.07, 0.055, 0.04], category: 'décor' },
   drone: { label: 'Drone quadrirotor', size: [0.56, 0.16, 0.56], category: 'décor' },
   quadruped: { label: 'Robot chien', size: [0.56, 0.5, 0.56], category: 'décor' },
@@ -355,7 +363,7 @@ const kitAssetLabels = {
   'track-marks': { label: 'Traces de chenilles', size: [1.5, 0.01, 0.6], category: 'décor' },
   'researcher-notebook': { label: 'Carnet de chercheur', size: [0.22, 0.02, 0.16], category: 'décor' },
   'robot-parts-bin': { label: 'Bac de pièces de robot', size: [0.5, 0.3, 0.35], category: 'décor' },
-  'spare-track': { label: 'Chenille de rechange', size: [0.12, 0.08, 0.4], category: 'décor' },
+  'spare-track': { label: 'Chenille de R-01 arrachée', size: [0.114, 0.105, 0.418], category: 'décor' },
   'eye-tray': { label: 'Plateau d’yeux-caméras', size: [0.3, 0.05, 0.2], category: 'décor' },
   'robot-crate': { label: 'Caisse d’expédition de robot', size: [0.6, 0.5, 0.6], category: 'décor' },
   // Lot 14 : cantine et cuisine collective (docs/38).

@@ -74,6 +74,7 @@ const loaders: Readonly<Record<number, () => Promise<Readonly<Record<string, Bui
     Object.assign(kitRigs, module.decorLot43Rigs);
     return module.decorLot43Builders;
   }),
+  44: () => import('./assets-decor-44').then(module => module.decorLot44Builders),
 };
 
 const lotOf = new Map<string, number>(Object.entries(DECOR_LOTS).flatMap(([lot, ids]) => ids.map(id => [id, Number(lot)] as const)));
