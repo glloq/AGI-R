@@ -492,11 +492,11 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     expect(height()).toBeLessThan(0.9);
     [world.player[0], world.player[1], world.player[2]] = before as [number, number, number];
     leap('marche-3', 1); leap('monte-charge', 0.3);
-    // The music of the climb (greg, 2027-01-01): silence below, then a track more at each landing.
-    expect(heardTracks(world)).toEqual([]);
+    // The music of the climb (greg, 2027-01-02): the piano from the door on, then a track more at each landing.
+    expect(heardTracks(world)).toEqual(['Piano']);
     settle(world, 2.6);
     leap('palier-1', 0.3, 0.12, 0.5);
-    expect(heardTracks(world)).toEqual(['Piano']);
+    expect(heardTracks(world)).toEqual(['Percussions', 'Piano']);
     expect(said(world)).toContain('Palier enregistré');
     // A step into the void: the pit gives R-01 back to the landing.
     for (let i = 0; i < 60 && height() > 1; i++) world.step(-1, 0, 1 / 30);
@@ -518,7 +518,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     leap('ascenseur', 0.6);
     comes('ascenseur', true); leap('plateau', 0.6);
     leap('palier-2', 0.6, 0.12, 0.5);
-    expect(heardTracks(world)).toEqual(['Percussions', 'Piano']);
+    expect(heardTracks(world)).toEqual(['Percussions', 'Piano', 'Violoncelle']);
 
     // 3 · What does not hold.
     for (const id of ['dalle-1', 'dalle-2', 'corniche'] as const) leap(id, 0.6, 0.12, 0);
@@ -529,7 +529,7 @@ describe('Niveau 01 · Recrutement', { timeout: 30_000 }, () => {
     pulse('a');
     leap('rythme-3', 0.6);
     leap('palier-3', 0.6, 0.12, 0.5);
-    expect(heardTracks(world)).toEqual(['Percussions', 'Piano', 'Violoncelle']);
+    expect(heardTracks(world)).toEqual(['Clarinette', 'Percussions', 'Piano', 'Violoncelle']);
 
     // 4 · What pushes: on a belt, R-01 drives on without a stop.
     leap('tapis-1', 0.6, 0.12, 0);

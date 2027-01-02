@@ -7,7 +7,7 @@ import type { Entity } from '../../room';
 import type { Music } from '../../music';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Dialogue } from '../../dialogues';
-import { add as count, call, first, flat, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
+import { add as count, MUSIC_GAIN, call, first, flat, platform, poster, REPLAY, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from './commun';
 import { form } from './surfaces';
 
 /** How long the room stays shut after the last wrong answer (s): the first time, and for who has played before. */
@@ -110,7 +110,7 @@ export default {
       { id: 'estrade-cible', label: 'Marque du candidat', position: [STAND.at[0], STAND.top + 0.006, STAND.at[1]], size: [1.1, 0.01, 1.1], color: '#ff6a5a', solid: false, parent: 'estrade-direction',
         mechanism: { type: 'decal', facing: '+y', content: 'symbol', symbol: 'circle', frame: 'none', clue: false, reveal: 'always' } } as Entity,
       ...SPOTS.flatMap(([x, z], k) => spotlight(k + 1, x, z)),
-      piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 16, mechanism: { type: 'speaker', message: '♪ (tension) ♪', tones: '', seconds: 4, music: tension() } }, 3),
+      piece(structure, 'speaker', 'tension', 'Haut-parleur de la direction', [19.85, 17], { position: [19.85, 2.4, 17], soundReach: 16, soundGain: MUSIC_GAIN, mechanism: { type: 'speaker', message: '♪ (tension) ♪', tones: '', seconds: 4, music: tension() } }, 3),
       ...[13.9, 16.1].map((x, k) => form(`jury-table-${k + 1}`, 'Table du jury', 'worktable', { w: 2.2, h: 0.8, d: 0.5, legs: 1 }, [x, 0.4, 13.2], '#a8743f', { solid: true, surface: undefined } as Partial<Entity>)),
       // The seats, by their number; why each is empty stands on the table, on a folded card.
       ...JURY.flatMap((x, k) => [

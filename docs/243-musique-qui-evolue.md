@@ -51,11 +51,12 @@ Demande de greg du 2027-01-01. Rien d'autre ne change dans ces niveaux.
 
 | Endroit | Musique | Ce qui la fait avancer |
 |---|---|---|
-| Niveau 1, salle des sauts | Bascule entraînante ; silence en bas | un palier, une piste : piano, percussions, violoncelle, clarinette (compteur « paliers atteints ») |
+| Niveau 1, salle des sauts | Bascule entraînante ; piano seul dès l'entrée | un palier, une piste : percussions, violoncelle, clarinette ; tout joue dès le palier 3 (compteur « paliers atteints ») |
 | Niveau 1, question de Rouge | la tension du niveau ; cœur seul au départ | une relance ou une mauvaise réponse, une piste : horloge, cordes, piano (compteur « relances de Rouge ») |
 | Niveau 2, test 06 | Galop des pistons, première moitié ; flûte seule | l'étape de la course : basse et percussions au « GO », thème après l'arrêt ; flûte seule après un échec ; silence à l'arrivée |
 | Niveau 3 | Quart de nuit ; silence sans courant | les objectifs, avec les lumières des rayonnages : courant, conduit de CLERK, ventilation, serveurs |
 
+- Toutes les musiques de ces niveaux, cérémonie du niveau 1 comprise, jouent à 60 % (`MUSIC_GAIN`, `niveau-1/commun.ts`), retour de greg du 2027-01-02.
 - Niveau 3 : un haut-parleur par pièce de travail, tous sur le courant. Ils jouent ensemble, le plus proche s'entend.
 - Les musiques sont dans `niveau-1/musique-montee.ts`, `niveau-2/musique-course.ts`, `niveau-3/musique.ts`.
 - Un portillon de muret n'étouffe plus le son (`soundBarriers`) : au niveau 2, la musique baissait d'un coup derrière chacun.

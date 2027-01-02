@@ -13,6 +13,9 @@ const HEIGHT = 2.8;
 export type Rect = readonly [x: number, z: number, width: number, depth: number];
 type PlanRoom = FloorPlanInput['rooms'][number];
 type WallBases = NonNullable<PlanRoom['wallBases']>;
+/** The speakers of the musics of levels 1 to 3: 40 % softer than elsewhere (greg, 2027-01-02). */
+export const MUSIC_GAIN = 0.6;
+
 /** A zone of the floor of a room (question 3193), given in the level's metres: a rug, a track, a lawn. */
 export const floorZone = ([x, z]: Rect, [x0, x1]: readonly [number, number], [z0, z1]: readonly [number, number], [material, tint]: readonly [string, string]) => {
   const near = (value: number) => Math.round(value * 1e4) / 1e4;

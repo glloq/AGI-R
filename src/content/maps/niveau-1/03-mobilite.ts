@@ -6,7 +6,7 @@ import { piece, say, turnOff, turnOn } from '../../demos/demo-kit';
 import { CABINET_COLORS, MINI_GAMES } from '../../mini-games';
 import type { Entity } from '../../room';
 import { MONTEE } from './musique-montee';
-import { add as count, box, first, flat, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
+import { add as count, MUSIC_GAIN, box, first, flat, painted, paper, platform, poster, set, sign, wait, when, zia, zone, type NiveauPart } from './commun';
 
 /** Seconds in the room, or battery left (%), from which ZIA gives the way out away. */
 export const HINT_AFTER = 480;
@@ -177,8 +177,8 @@ export default {
       { ...painted('disquette-saut-mot', 'SAUT', [25, 11.38], [0.6, 0.18], '#1d2730'), position: [25, 0.016, 11.38], yaw: 2 } as Entity,
       { ...piece(structure, 'floppy', 'disquette-saut', 'Disquette « Saut »', [25, 11], { color: '#d8452e', mechanism: { type: 'item', disk: { kind: 'system', label: 'SAUT' } } }) });
     // ---- Around: safety for show, a charger, the rules.
-    // Silent down here: each landing brings a track of its music in (greg, 2027-01-01).
-    add(piece(structure, 'speaker', 'musique-montee', 'Haut-parleur de la montée', [23.5, 21.85], { position: [23.5, 6.4, 21.85], soundReach: 30, mechanism: { type: 'speaker', message: '♪ (la montée) ♪', tones: '', seconds: 4, music: MONTEE } }, 2));
+    // On from the door: the landings bring the other tracks of its music in (greg, 2027-01-02).
+    add(piece(structure, 'speaker', 'musique-montee', 'Haut-parleur de la montée', [23.5, 21.85], { position: [23.5, 6.4, 21.85], soundReach: 30, soundGain: MUSIC_GAIN, mechanism: { type: 'speaker', message: '♪ (la montée) ♪', tones: '', seconds: 4, music: MONTEE } }, 2));
     put('capsule-station', 'recharge-mobilite', 'Station de recharge', [20.47, 17.2], {}, 1);
     put('kit:fire-extinguisher', 'extincteur-mobilite', 'Extincteur', [23.6, 10.16], { position: [23.6, 0.75, 10.16] });
     put('kit:first-aid-cabinet', 'boulons', 'Boulons de rechange', [31.85, 19.8], { position: [31.85, 1, 19.8] }, 3);
@@ -191,7 +191,7 @@ export default {
   },
   reactions: [
     { id: 'mobilite-debut', label: 'Test 2 : ZIA montre la disquette de saut', group: '03 Test 2', once: true, when: [{ on: 'turns-on', entity: 'zone-mobilite' }],
-      do: [wait(0.8), when([{ memory: 'saut-installe', is: false }], [zia('Test deux : la mobilité. La disquette de saut est devant vous, par terre. C’est notre façon de remettre du matériel.', 'happy'), wait(25),
+      do: [turnOn('musique-montee'), wait(0.8), when([{ memory: 'saut-installe', is: false }], [zia('Test deux : la mobilité. La disquette de saut est devant vous, par terre. C’est notre façon de remettre du matériel.', 'happy'), wait(25),
         when([{ memory: 'saut-installe', is: false }, { entity: 'zone-mobilite', is: true }], [zia('La disquette de saut est toujours à l’entrée, sur le carré jaune. Elle ne sautera pas toute seule.', 'mischief')])])] },
     { id: 'saut-pris', label: 'Disquette : le saut est installé', group: '03 Test 2', once: true, when: [{ on: 'activated', entity: 'disquette-saut' }],
       do: [set('saut-installe', true), { do: 'capability', capability: 'jump', op: 'grant' }, { do: 'sound', cue: 'insert' }, say('Bouton « Saut » ou [Espace]. Restez appuyé pour sauter plus haut.', 7), wait(5),
@@ -216,7 +216,7 @@ export default {
       do: [turnOn('rythme-a'), wait(PULSE.both), turnOff('rythme-b'), wait(PULSE.period / 2 - PULSE.both), turnOn('rythme-b'), wait(PULSE.both), turnOff('rythme-a')] },
     // A landing keeps the climb: ZIA says so at the first one, a word on the screen at each.
     ...LANDINGS.map(({ id }, k) => ({ id: `reprise-${k + 1}`, label: `Point de reprise ${k + 1}`, group: '03 Test 2', once: true as const, when: [{ on: 'turns-on' as const, entity: `reprise-${id}` }],
-      do: [count('paliers-atteints'), ...(k === 0 ? [turnOn('musique-montee')] : []), { do: 'sound' as const, cue: 'success' as const }, say(`Point de reprise ${k + 1} sur ${LANDINGS.length}`, 4),
+      do: [count('paliers-atteints'), { do: 'sound' as const, cue: 'success' as const }, say(`Point de reprise ${k + 1} sur ${LANDINGS.length}`, 4),
         ...(k === 0 ? [zia('Palier enregistré. La fosse vous y ramène à chaque chute. À côté de la fosse aussi, si vous retournez vous y jeter. C’est la procédure.', 'neutral')] : [])] })),
     { id: 'fosse-commentee', label: 'Première chute dans la fosse', group: '03 Test 2', once: true, when: [{ on: 'becomes-true', if: { mode: 'all', terms: [{ stat: 'pit-falls', compare: 'at-least', value: 1 }] } }],
       do: [wait(1), zia('La fosse vous a rendu. Elle garde rarement les stagiaires.', 'mischief')] },
