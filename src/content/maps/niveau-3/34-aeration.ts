@@ -5,7 +5,7 @@ import { band } from '../niveau-1/surfaces';
 import type { Entity } from '../../room';
 import { bars, bleu, box, gate, INK, lamp, lit, NAVY, STEP, YELLOW } from './commun';
 
-const GROUP = '34 Aération', TIN = '#b4bec4', sheet = { surface: { material: 'panels' as const, tint: '#aeb9bf', scale: 0.5, emission: 0.16 } };
+const GROUP = '34 Aération', TIN = '#b4bec4', sheet = { surface: { material: 'panels' as const, tint: '#aeb9bf', scale: 0.5, emission: 0.03 } };
 /** Air, once the ventilation runs, out of a grille. */
 const blows = (to: string) => ({ particles: [{ kind: 'dust', at: [0, 0, 0], to, amount: 10, size: 0.05, speed: 0.9, life: 1.6, spread: 0.3, area: 0.15, color: '#dfe9ee', when: 'signal', on: 'baies-cooling' }] }) as Partial<Entity>;
 
@@ -21,18 +21,18 @@ export default {
       ...bars('gaines-serveurs', 'Gaines du plafond', TIN, sheet.surface, [...along(-13.7, 0.08, 4), ...along(-10.42, 0.08, 4)]),
       ...bars('gaine-travers', 'Gaine du plafond', TIN, sheet.surface, [[[-12.06, y - 0.02, -1.3], [2.68, 0.5, 0.5]], [[-12.4, y - 0.02, -1.3], [0.06, 0.6, 0.6]], [[-11.4, y - 0.02, -1.3], [0.06, 0.6, 0.6]], [[-15, y - 0.02, -6.6], [1.8, 0.5, 0.5]], [[-15, y - 0.02, -6.6], [0.06, 0.6, 0.6]]]),
     );
-    add(...bars('gaine-basse-1', 'Gaine à mi-hauteur', '#9fb0b8', { material: 'panels', tint: '#99a9b0', scale: 0.5, emission: 0.16 }, [
+    add(...bars('gaine-basse-1', 'Gaine à mi-hauteur', '#9fb0b8', { material: 'panels', tint: '#99a9b0', scale: 0.5, emission: 0.03 }, [
       [[-14.4, 2.45, -5.7], [3, 0.42, 0.42]], [[-15.2, 2.45, -5.7], [0.06, 0.5, 0.5]], [[-13.4, 2.45, -5.7], [0.06, 0.5, 0.5]], [[-12.7, 2.45, -6.7], [0.42, 0.42, 2.42]], [[-12.7, 2.45, -6.9], [0.5, 0.5, 0.06]],
     ]));
     // Along the walls, low enough for R-01 to look at: a duct for every direction.
     add(
-      ...bars('gaine-est', 'Gaine murale', '#9fb0b8', { material: 'panels', tint: '#99a9b0', scale: 0.5, emission: 0.16 }, [
+      ...bars('gaine-est', 'Gaine murale', '#9fb0b8', { material: 'panels', tint: '#99a9b0', scale: 0.5, emission: 0.03 }, [
         [[-10.32, 1.95, -2.3], [0.42, 0.42, 4.2]], [[-10.32, 1.95, -1], [0.5, 0.5, 0.06]], [[-10.32, 1.95, -2.4], [0.5, 0.5, 0.06]], [[-10.32, 1.95, -3.8], [0.5, 0.5, 0.06]], [[-10.32, 2.45, -0.4], [0.42, 0.62, 0.42]],
       ]),
       ...bars('gaine-nord', 'Gaine murale', TIN, sheet.surface, [
         [[-14.7, 1.2, -7.72], [1.9, 0.4, 0.4]], [[-14.2, 1.2, -7.72], [0.06, 0.48, 0.48]], [[-15.45, 2.1, -7.72], [0.4, 1.4, 0.4]], [[-15.45, 2, -7.72], [0.48, 0.06, 0.48]],
       ]),
-      ...bars('gaine-sud', 'Gaine murale', '#8fa0a8', { material: 'panels', tint: '#8a9ba3', scale: 0.5, emission: 0.16 }, [
+      ...bars('gaine-sud', 'Gaine murale', '#8fa0a8', { material: 'panels', tint: '#8a9ba3', scale: 0.5, emission: 0.03 }, [
         [[-14.6, 1.85, -0.3], [1.3, 0.36, 0.36]], [[-14.1, 1.05, -0.3], [0.36, 1.3, 0.36]], [[-14.1, 1.2, -0.3], [0.44, 0.06, 0.44]], [[-14.6, 1.85, -0.3], [0.06, 0.44, 0.44]],
       ]),
     );
@@ -60,9 +60,9 @@ export default {
         mesh: { robot: false, camera: false, optics: false }, colliders: [{ min: [0, 0.42, 0], max: [1, 0.58, 1] }, { min: [0, 0, 0.42], max: [1, 1, 0.58] }] } as unknown as Entity,
       box('ventilateur-barre', 'Garde du ventilateur', [-15.72, 1.75, -4.3], [0.03, 1.7, 0.05], '#5b666d'), box('ventilateur-barre-2', 'Garde du ventilateur', [-15.72, 1.75, -4.3], [0.03, 0.05, 1.7], '#5b666d'),
       gate('helice-tourne', 'Le grand ventilateur tourne', { type: 'animation', clip: 'ventilation', mode: 'follow' }),
-      lamp('aeration-neon', 'Néon de l’aération', [-13, 3.6, -3.4], [11, 8], '#e4f1f5'),
+      lamp('aeration-neon', 'Néon de l’aération', [-13, 3.6, -3.4], [1.5, 3], '#e4f1f5'),
       // Low, it lights the ducts from below: from the floor R-01 mostly sees their undersides.
-      lamp('aeration-bas', 'Rampe basse de l’aération', [-14.6, 0.12, -2.2], [7, 7], '#d5ecf2'),
+      lamp('aeration-bas', 'Rampe basse de l’aération', [-14.6, 0.12, -2.2], [0.8, 2.2], '#d5ecf2'),
       lit('plaque-c2', 'C2 · CONDUIT ROUGE', [-15, 0.56, -6.03], 'north', [0.7, 0.16], STEP.duct, '#10202c'),
       lit('plaque-vent', '03 · VENTILATION', [-11.2, 0.98, -0.09], 'north', [0.9, 0.18], STEP.air, '#10202c'),
       lit('plaque-serveurs', '04 · SERVEURS', [-13, 2.35, -0.09], 'north', [1.4, 0.22], STEP.servers, '#10202c'),
