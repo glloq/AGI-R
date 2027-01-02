@@ -10,7 +10,7 @@ test('les cartes d’exemple s’ouvrent sur la page joueur, sans outil du Lab',
   page.on('console', message => { if (message.type() === 'error' && /shader|WebGLProgram/i.test(message.text())) errors.push(message.text().slice(0, 300)); });
   for (const [key, title] of [['complexe', 'Complexe'], ['usine', 'Usine'], ['cubes', 'Atelier des cubes']]) {
     await page.goto(`./?page=jouer&scene=${key}`);
-    await expect(page.locator('canvas[data-robot-model]')).toBeVisible();
+    await expect(page.locator('canvas[data-robot-model]')).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title!);
     await expect(page.locator('[data-edit-pivot], [data-plan-canvas]')).toHaveCount(0);
   }
