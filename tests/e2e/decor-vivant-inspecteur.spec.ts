@@ -1,4 +1,4 @@
-// GRAPHISME-10 and 11 (docs/257): the air of a grille and the liquid of a puddle are chosen in the inspector.
+// GRAPHISME-10, 11 and 23 (docs/257): the air of a grille and the liquid of a puddle are chosen in the inspector.
 import { expect, test } from '@playwright/test';
 import { fixtureRoom, openTestRoom, selectEntity } from './helpers';
 
@@ -15,6 +15,8 @@ test('air soufflé d’un climatiseur et liquide d’une flaque, réglés dans l
   await selectEntity(page, 'flaque');
   await expect(liquid).toBeVisible();
   await expect(air).toBeHidden();
+  await page.locator('[data-drips]').selectOption('off');
+  await expect(page.locator('[data-drips]')).toHaveValue('off');
   await liquid.selectOption('oil');
   await selectEntity(page, 'clim');
   await expect(air).toHaveValue('ribbons');
