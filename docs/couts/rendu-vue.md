@@ -45,3 +45,7 @@ Sur un plan d'au moins 6 pièces à un étage, le décor fixe est fusionné par 
 ## Aides de l'éditeur hors du jeu (RESSOURCES-1, 2027-01-01)
 
 451,3 → 446 ko gz au démarrage hors boot : `rendering/editor-aids.ts` n'est créé que pour une vue d'édition ([docs/153](../153-demarrage-en-peu-de-fichiers.md)). Le jeu ne crée plus ces objets ; l'image est la même.
+
+## Caméra d'arrivée et passages étroits (JOUEUR-2, 2027-01-02)
+
++ 0,4 ko au démarrage. En vue de derrière, la largeur libre autour de R-01 est lue à chaque image (8 segments contre les solides à 1,2 m) : 24 µs par image dans Complexe sur la machine de mesure (le placement de la caméra en prend 127). Une borne d'arcade dessine en plus la lumière de son écran au sol : 1 dessin, 120 triangles, rien en Éco. Voir docs/status/2027-01-02-joueur-2.md.

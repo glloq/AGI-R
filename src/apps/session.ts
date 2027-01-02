@@ -1413,8 +1413,9 @@ export function startSession(
     const [yaw, pitch, roll] = world.body.aim;
     const cinematic = cinematicCamera();
     const slowTransition = capsuleGlide();
+    const arriving = !booted && !options.editable && !options.autopilot && !world.capsules.start && !reducedAnimations();
     // Seen from outside, the robot is drawn: the robot view waits for the end of the shot.
-    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition };
+    return { firstPerson: firstPerson && !cinematic, height: world.body.head, yaw, pitch, roll: firstPerson && !cinematic && !projector.on && dizzy ? roll + dizzy.eyeRoll() : roll, projecting: projector.on, throwRatio: projector.throwRatio, charge: chargeSeconds(), toss: tossing && { id: tossing.entity, power: tossPower() }, laser: laser && world.can('laser') ? laser.open : undefined, adjust: { keystone: projector.keystone, flip: projector.flip }, mood: editPose ?? moodPose, cinematic, slowTransition, arriving };
   }
 
   /** The head turning back straight slowly (humanoid, camera past its limits): rate per second. */

@@ -1,7 +1,7 @@
 import { Box3, Float32BufferAttribute, Mesh, MeshBasicMaterial, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { compactCabinets } from '../../content/arcade-variants';
-import { cabinetGame, cabinetLook, glassTexture } from './arcade-faces';
+import { cabinetGame, cabinetLook, glassTexture, screenSpill } from './arcade-faces';
 import logic from '../../../tools/arcade-cabinet/variants/arcade-g0.glb?url';
 import industrial from '../../../tools/arcade-cabinet/variants/arcade-g2.glb?url';
 import neural from '../../../tools/arcade-cabinet/variants/arcade-g3.glb?url';
@@ -42,7 +42,7 @@ export function mapGlass(glass: Mesh, id: Compact) {
 }
 
 /** `mechanism`: the terminal whose game the glass shows; without it the glass stays neutral (pictures of the Lab). */
-export async function loadShell(id: Compact, size: readonly number[], mechanism?: unknown, painted: () => void = () => undefined) {
+export async function loadShell(id: Compact, size: readonly number[], mechanism?: unknown, painted: () => void = () => undefined, lights = false) {
   const { scene } = await new GLTFLoader().parseAsync(await source(id), '');
   const bounds = new Box3().setFromObject(scene);
   const center = bounds.getCenter(new Vector3());
@@ -64,14 +64,21 @@ export async function loadShell(id: Compact, size: readonly number[], mechanism?
       child.material = glass;
     }
   });
+  const spill = lights && mechanism ? screenSpill(size as [number, number, number], cabinetGame(mechanism), cabinetLook(mechanism)) : undefined;
   return {
     scene,
+    /** Its light on the floor, in the cabinet's own frame. */
+    spill,
     lit(on: boolean) {
       glass?.color.setScalar(on ? 1 : 0.72);
+      spill?.material.color.setScalar(on ? 1 : 0.6);
     },
     dispose() {
       scene.removeFromParent();
       glass?.map?.dispose();
+      spill?.removeFromParent();
+      spill?.geometry.dispose();
+      spill?.material.dispose();
       const resources = new Set<{ dispose(): void }>();
       scene.traverse(child => {
         if (!(child instanceof Mesh)) return;
