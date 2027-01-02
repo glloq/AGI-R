@@ -147,10 +147,10 @@ export const visuals = new Systems<Visuals>({
     needs: ({ text }) => /"model":"(server-rack|card-rack|tape-drive|ups-unit|control-console|line-console|mimic-board|monitor|robot-controller)"/.test(text),
   },
   breeze: {
-    label: 'air des grilles et des ventilateurs',
+    label: 'air des grilles et câbles suspendus',
     optional: true,
     load: () => import('./breeze'),
-    needs: ({ text }) => /"model":"(wall-ac|vent-cover|extractor-fan|centrifugal-fan|pedestal-fan|greenhouse-fan)"/.test(text),
+    needs: ({ text }) => /"model":"(wall-ac|vent-cover|extractor-fan|centrifugal-fan|pedestal-fan|greenhouse-fan|hanging-cables)"/.test(text),
   },
   puddles: {
     label: 'flaques d’eau et d’huile',
