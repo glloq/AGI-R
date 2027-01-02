@@ -46,6 +46,7 @@ export interface Visuals {
   readonly standing: typeof import('../runtime/standing-moods');
   /** Lamps that blink and screens that move on the machines of the decor (docs/257). */
   readonly living: typeof import('./living-machines');
+  readonly breeze: typeof import('./breeze');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -138,5 +139,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./living-machines'),
     needs: ({ text }) => /"model":"(server-rack|card-rack|tape-drive|ups-unit|control-console|line-console|mimic-board|monitor|robot-controller)"/.test(text),
+  },
+  breeze: {
+    label: 'air des grilles et des ventilateurs',
+    optional: true,
+    load: () => import('./breeze'),
+    needs: ({ text }) => /"model":"(wall-ac|vent-cover|extractor-fan|centrifugal-fan|pedestal-fan|greenhouse-fan)"/.test(text),
   },
 });

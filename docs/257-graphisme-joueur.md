@@ -43,6 +43,7 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 | **GRAPHISME-7** voyants qui clignotent, écrans qui défilent | `src/rendering/living-machines.ts`, rangée `living` de `visuals.ts` : chargé si le niveau a une de ces machines, un seul dessin | 0,7 à 0,9 % |
 | **GRAPHISME-8** étincelles quand R-01 cogne du métal ; marque du laser qui refroidit puis s'efface en 12 s | `robot-dust.ts` ; `laser-show.ts` (`Burns`), chargé avec le laser | nul hors du choc ou du tir |
 | **GRAPHISME-9** souffle de poussière et image secouée de 1,6 cm au plus pendant 0,3 s, quand R-01 se déplie ou retombe lourdement | `robot-dust.ts` ; pas de secousse avec les animations réduites | nul hors du moment |
+| **GRAPHISME-10** air des grilles : plantes et affiches bougent à moins de 3 m devant, rubans au choix | `src/content/breeze.ts` (qui bouge), `src/rendering/breeze.ts`, rangée `breeze` de `visuals.ts` : 12 objets au plus, sortis du décor fusionné | par image, dans le bruit ; une pièce où l'on voit bouger est redessinée 8 fois par seconde au lieu de rester au repos |
 
 **Total avec les sols nets** : Usine salle de pause + 16 %, Usine couloir + 6 %, Complexe accueil + 10 %. Les sols nets en font presque tout ; les quatre autres ensemble restent proches du bruit (1,7 %). En Éco : aucun écart au-delà du bruit, les programmes sont les mêmes qu'avant. **NON QUALIFIÉ** : rendu logiciel, où le filtrage des textures coûte bien plus que sur une carte graphique.
 

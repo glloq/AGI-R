@@ -15,6 +15,7 @@ import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
 import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
+import type { Breeze } from './breeze';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -853,6 +854,12 @@ export class View {
     this.kit.footless = footless(world.room.entities);
     const statics = [];
     this.fixedPosters = fixedPosters(world.room);
+    const breeze = this.editable ? undefined : visuals.loaded('breeze');
+    if (breeze) {
+      this.breeze = new breeze.Breeze(world.room.entities.filter(drawnInPlay), entity => (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.animated.has(entity.id));
+      if (this.breeze.mesh) this.scene.add(this.breeze.mesh);
+      this.zoneResources.push(this.breeze);
+    }
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -1656,6 +1663,7 @@ export class View {
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
+    this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -2505,7 +2513,7 @@ export class View {
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
-    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id)) {
       if (entity.mechanism?.type === 'conveyor') {
         const belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
         this.staticBelts.push({ entity, belt });
@@ -3431,6 +3439,8 @@ export class View {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
     return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+      // Leaves, sheets and ribbons in the air of a grille: eight pictures a second while one is near and in sight.
+      + (this.breeze?.inSight ? `v${Math.floor(world.seconds * 8)}` : '')
       // The marks of the laser cool, then fade: four pictures a second until they are gone.
       + (this.laserShow?.burns.mesh.visible ? `b${Math.floor(world.seconds * 4)}` : '');
   }
@@ -3607,6 +3617,8 @@ export class View {
   /** The prints and the dust of R-01's tracks (docs/257): fetched when it first drives; none in Éco. */
   private robotDust?: RobotDust;
   private living?: LivingMachines;
+  /** What the grilles blow on (GRAPHISME-10), in the game only. */
+  private breeze?: Breeze;
   private dustAsked = false;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
