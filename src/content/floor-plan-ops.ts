@@ -7,6 +7,7 @@ import { DUCT, ductElevation, ductFootprint, ductHeight, ductLevels, ductSides, 
 
 const grown = (rect: Rect, by: number): Rect => ({ x: rect.x - by, z: rect.z - by, width: rect.width + by * 2, depth: rect.depth + by * 2 });
 import { floorPlanSchema, type FloorPlan, type FloorPlanInput } from './room';
+import { parsedPlan } from './parsed-plan';
 import { storeyElevation, storeyFall, storeyPlan } from './floor-plan-storeys';
 
 /**
@@ -98,7 +99,7 @@ function keepPlacedDoors(plan: FloorPlan): FloorPlan {
  * style), or why it may not hang there. Returns the plan and the lamp's entity id.
  */
 export function placeLamp(input: FloorPlanInput, [x, z]: Point, look?: LampLook, turn = false): { plan: FloorPlan; entity: string } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const problem = lampProblem(plan, { x, z });
   if (problem) return { reason: `La lampe ${problem}` };
   const id = nextId('lampe', plan.lamps);
@@ -153,7 +154,7 @@ function opening(plan: FloorPlan, segment: Segment, centre: number, width: numbe
  * are dropped; two sides in line make one.
  */
 export function interpretPartition(input: FloorPlanInput, corners: readonly Point[]): Stroke {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const points: Point[] = [];
   for (const corner of corners) {
     const last = points.at(-1);
@@ -183,7 +184,7 @@ export function interpretPartition(input: FloorPlanInput, corners: readonly Poin
  * stays an interior wall). A free end within half a wall of a wall of the room reaches it.
  */
 export function splitByWall(input: FloorPlanInput, points: readonly Point[]): { plan: FloorPlan; room: string; rooms: readonly string[] } | { reason: string } | undefined {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   if (points.length < 2) return undefined;
   const room = partitionRoom(plan, { points: points as [number, number][] });
   if (!room) return undefined;
@@ -285,7 +286,7 @@ function keptOf(partition: FloorPlan['partitions'][number], pieceAt: (x: number,
  * lies on the low side keeps the room, the high side becomes a new room with the same finishes.
  */
 export function splitRoom(input: FloorPlanInput, roomId: string, axis: 'x' | 'z', at: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const room = plan.rooms.find(item => item.id === roomId);
   if (!room) throw new Error('Pièce introuvable.');
   const [low, high] = cut(roomRects(room), axis, at);
@@ -301,7 +302,7 @@ export function splitRoom(input: FloorPlanInput, roomId: string, axis: 'x' | 'z'
  * (the first keeps its name and finishes) and the openings between them go.
  */
 export function mergeRooms(input: FloorPlanInput, a: string, b: string): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const first = plan.rooms.find(item => item.id === a);
   const second = plan.rooms.find(item => item.id === b);
   if (!first || !second) throw new Error('Pièce introuvable.');
@@ -340,7 +341,7 @@ function newRoom(plan: FloorPlan, rects: readonly Rect[], model: PlanRoom | unde
 
 /** A new room of these rectangles (lot PIECES-6: a room drawn beside another in the view), checked like a stroke's room. */
 export function roomOfRects(input: FloorPlanInput, rects: readonly Rect[], model?: PlanRoom): Stroke {
-  return newRoom(floorPlanSchema.parse(input), rects, model);
+  return newRoom(parsedPlan(input), rects, model);
 }
 
 /** The rectangle between two snapped points, or undefined when it is flat. */
@@ -359,7 +360,7 @@ function between(a: Point, b: Point): Rect | undefined {
  * - any other drag: a room (starting on a wall, it is set against it).
  */
 export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, options: StrokeOptions): Stroke {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const { step, reach } = options;
   const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const start = segmentAt(plan, a, reach);
@@ -441,7 +442,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
  * with the corner it needs): the shape is cut into rectangles, checked like any new room.
  */
 export function interpretPolygon(input: FloorPlanInput, corners: readonly Point[], options: Pick<StrokeOptions, 'model'>): Stroke {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const path = closePath(corners);
   const problem = polygonProblem(path);
   if (problem) return { kind: 'invalid', reason: problem };
@@ -457,7 +458,7 @@ export function interpretPolygon(input: FloorPlanInput, corners: readonly Point[
  * go up to the rooms of the storeys above.
  */
 export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], hatches?: readonly [boolean, boolean], height: number = DUCT.height, elevation = 0, style: { readonly look?: DuctLook | undefined; readonly light?: boolean | undefined; readonly levels?: readonly number[] | undefined; readonly fans?: readonly number[] | undefined; readonly capped?: readonly [boolean, boolean] | undefined; readonly incline?: boolean | undefined; readonly rampless?: readonly [boolean, boolean] | undefined; readonly width?: number | undefined; readonly storey?: number | undefined } = {}): Stroke {
-  const whole = floorPlanSchema.parse(input);
+  const whole = parsedPlan(input);
   const storey = style.storey ?? 0;
   const plan = whole.storeys?.length ? storeyPlan(whole, storey) : whole;
   // Its width (lot CONDUITS-11): the usual one unless chosen.
@@ -580,7 +581,7 @@ export function interpretDuct(input: FloorPlanInput, corners: readonly Point[], 
  * hatches and teleports.
  */
 export function setDuctLayout(input: FloorPlanInput, id: string, change: DuctLayoutChange): { plan: FloorPlan } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   if (!plan.ducts.some(item => item.id === id)) return { reason: 'Ce conduit n’existe plus.' };
   // The ducts joined to it by a teleport must keep its height (the jump would show): they take
   // its new inside height and height of laying too (greg 2026-12-10, « les boutons ne marchent
@@ -602,7 +603,7 @@ export function setDuctLayout(input: FloorPlanInput, id: string, change: DuctLay
  * joined in turn to its own); `falls`: through falls between storeys too (PL-6c).
  */
 export function linkedDucts(input: FloorPlanInput, id: string, falls = true): string[] {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const found = [id];
   for (let at = 0; at < found.length; at++) {
     for (const portal of plan.portals) {
@@ -616,7 +617,7 @@ export function linkedDucts(input: FloorPlanInput, id: string, falls = true): st
 
 /** A duct's look or light (PL-10c), and the same for the ducts joined to it by a teleport. */
 export function restyleDuct(input: FloorPlanInput, id: string, patch: { readonly look?: DuctLook; readonly light?: boolean; readonly fill?: DuctFill | 'none'; readonly leds?: boolean }): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const ids = new Set(linkedDucts(plan, id));
   return { ...plan, ducts: plan.ducts.map(item => {
     if (!ids.has(item.id)) return item;
@@ -634,7 +635,7 @@ export function restyleDuct(input: FloorPlanInput, id: string, patch: { readonly
  * that fell into it now falls into the room or the dark below (its target forgotten).
  */
 export function removeDuct(input: FloorPlanInput, id: string): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   return {
     ...plan,
     ducts: plan.ducts.filter(item => item.id !== id).map(item => (item.openings?.some(opening => opening.to === id)
@@ -681,7 +682,7 @@ function layoutDuct(plan: FloorPlan, id: string, change: DuctLayoutChange): { pl
  * follow it across (a side along X keeps one Z: the neighbour on it takes the new Z).
  */
 export function moveDuctPoint(input: FloorPlanInput, id: string, index: number, to: Point): { plan: FloorPlan } | { reason: string } {
-  const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
+  const duct = parsedPlan(input).ducts.find(item => item.id === id);
   if (!duct || !duct.points[index]) return { reason: 'Ce point n’existe plus.' };
   const points = followedPoints(duct.points.map(([x, z]) => [x, 0, z]), new Map([[index, [to[0], 0, to[1]]]])).map(([x, , z]) => [x, z] as [number, number]);
   return setDuctLayout(input, id, { points });
@@ -693,7 +694,7 @@ export function moveDuctPoint(input: FloorPlanInput, id: string, index: number, 
  * pierced again where it now crosses them.
  */
 export function moveDuct(input: FloorPlanInput, id: string, dx: number, dz: number): { plan: FloorPlan } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const duct = plan.ducts.find(item => item.id === id);
   if (!duct) return { reason: 'Ce conduit n’existe plus.' };
   const points = duct.points.map(([x, z]) => [round(x + dx), round(z + dz)] as Point);
@@ -706,7 +707,7 @@ export function moveDuct(input: FloorPlanInput, id: string, dx: number, dz: numb
  * has, clear of its bends, climbs and fans), or the reason they cannot be.
  */
 export function setDuctOpenings(input: FloorPlanInput, id: string, openings: NonNullable<FloorPlan['ducts'][number]['openings']>): { plan: FloorPlan } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   if (!plan.ducts.some(item => item.id === id)) return { reason: 'Ce conduit n’existe plus.' };
   return checked(() => ({ ...plan, ducts: plan.ducts.map(item => {
     if (item.id !== id) return item;
@@ -748,7 +749,7 @@ const withPlaced = (plan: FloorPlan, id: string, move: (item: Placed) => Placed 
 
 /** A point added on a side of a duct (PL-19), where it was clicked: the side is cut in two, at the height of its start. */
 export function insertDuctPoint(input: FloorPlanInput, id: string, side: number, at: Point): { plan: FloorPlan; index: number } | { reason: string } {
-  const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
+  const duct = parsedPlan(input).ducts.find(item => item.id === id);
   const a = duct?.points[side];
   const b = duct?.points[side + 1];
   if (!duct || !a || !b) return { reason: 'Ce côté n’existe plus.' };
@@ -765,7 +766,7 @@ export function insertDuctPoint(input: FloorPlanInput, id: string, side: number,
   // Openings (PL-21): those after the new point move one side on, or onto its second half.
   const cut = Math.abs(t - (alongX ? a[0] : a[1]));
   const placed = (item: Placed): Placed => (item.side > side ? { ...item, side: item.side + 1 } : item.side === side && item.at > cut ? { side: side + 1, at: item.at - cut } : item);
-  const parsed = floorPlanSchema.parse(input);
+  const parsed = parsedPlan(input);
   const extras = withSideExtras(parsed, id, points.length - 1, next => (next <= side ? next : next - 1));
   const made = setDuctLayout(withPlaced(extras, id, placed), id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans } : {}) });
   return 'reason' in made ? made : { plan: made.plan, index: side + 1 };
@@ -773,7 +774,7 @@ export function insertDuctPoint(input: FloorPlanInput, id: string, side: number,
 
 /** A point taken off a duct (PL-19): an end (the duct is shorter), or a point in a straight line; a bend stays. */
 export function removeDuctPoint(input: FloorPlanInput, id: string, index: number): { plan: FloorPlan } | { reason: string } {
-  const duct = floorPlanSchema.parse(input).ducts.find(item => item.id === id);
+  const duct = parsedPlan(input).ducts.find(item => item.id === id);
   if (!duct || !duct.points[index]) return { reason: 'Ce point n’existe plus.' };
   if (duct.points.length <= 2) return { reason: 'Un conduit garde au moins deux points : supprimez le conduit.' };
   const before = duct.points[index - 1];
@@ -793,7 +794,7 @@ export function removeDuctPoint(input: FloorPlanInput, id: string, index: number
     if (last) return item.side === index - 1 ? undefined : item;
     return item.side < index ? item : { side: item.side - 1, at: item.side === index ? item.at + firstLength : item.at };
   };
-  const plan = withSideExtras(floorPlanSchema.parse(input), id, points.length - 1, next => (next < gone ? next : next + 1));
+  const plan = withSideExtras(parsedPlan(input), id, points.length - 1, next => (next < gone ? next : next + 1));
   const base = withPlaced(plan, id, placed);
   return setDuctLayout(base, id, { points, ...(levels ? { levels } : {}), ...(fans ? { fans: [...new Set(fans)] } : {}) });
 }
@@ -806,7 +807,7 @@ export function removeDuctPoint(input: FloorPlanInput, id: string, index: number
  * straight line, it is taken off (one side instead of two).
  */
 export function extendDuct(input: FloorPlanInput, id: string, end: 0 | 1, added: readonly Point[], levels: readonly number[]): { plan: FloorPlan } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const duct = plan.ducts.find(item => item.id === id);
   if (!duct) return { reason: 'Ce conduit n’existe plus.' };
   if (!added.length) return { plan };
@@ -841,7 +842,7 @@ export function extendDuct(input: FloorPlanInput, id: string, end: 0 | 1, added:
  * and may then go down to that storey.
  */
 export function withDuctStorey(input: FloorPlanInput, id: string, storey: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   return { ...plan, ducts: plan.ducts.map(duct => {
     if (duct.id !== id || (duct.storey ?? 0) <= storey) return duct;
     const up = storeyElevation(plan, duct.storey ?? 0) - storeyElevation(plan, storey);
@@ -867,7 +868,7 @@ export const SOFTEN_REACH = 0.8;
  * of the mean grade; each crease turns by half as much. Done again, it softens further.
  */
 export function softenDuctPoint(input: FloorPlanInput, id: string, index: number): { plan: FloorPlan; index: number } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const duct = plan.ducts.find(item => item.id === id);
   const [a, p, b] = [duct?.points[index - 1], duct?.points[index], duct?.points[index + 1]];
   if (!duct || !a || !p || !b) return { reason: 'Choisissez un point entre deux côtés du conduit.' };
@@ -893,7 +894,7 @@ export function softenDuctPoint(input: FloorPlanInput, id: string, index: number
 
 /** The hatches inside a duct (lot CONDUITS-23) replaced: checked with the plan, or the reason they cannot be. */
 export function setDuctGates(input: FloorPlanInput, id: string, hatches: NonNullable<FloorPlan['ducts'][number]['hatches']>): { plan: FloorPlan } | { reason: string } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   if (!plan.ducts.some(item => item.id === id)) return { reason: 'Ce conduit n’existe plus.' };
   return checked(() => ({ ...plan, ducts: plan.ducts.map(item => {
     if (item.id !== id) return item;

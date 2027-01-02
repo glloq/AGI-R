@@ -63,11 +63,43 @@ function returned(node: ts.ReturnStatement) {
   return ts.isBlock(body) && ts.isFunctionDeclaration(owner!) && Boolean(owner.modifiers?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword));
 }
 
+const known = (node: ts.Expression): boolean | undefined => node.kind === ts.SyntaxKind.FalseKeyword ? false : node.kind === ts.SyntaxKind.TrueKeyword ? true
+  : ts.isParenthesizedExpression(node) ? known(node.expression) : undefined;
+
+/** What `false` in the editor's place makes unreachable goes before the names are read: what only it calls goes too. */
+const withoutDeadBranches: ts.TransformerFactory<ts.SourceFile> = context => source => {
+  const { factory } = context;
+  const visit = (node: ts.Node): ts.Node => {
+    const next = ts.visitEachChild(node, visit, context);
+    if (ts.isPrefixUnaryExpression(next) && next.operator === ts.SyntaxKind.ExclamationToken) {
+      const value = known(next.operand);
+      if (value !== undefined) return value ? factory.createFalse() : factory.createTrue();
+    }
+    if (ts.isBinaryExpression(next)) {
+      const left = known(next.left), and = next.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken;
+      if (left !== undefined && (and || next.operatorToken.kind === ts.SyntaxKind.BarBarToken)) return left === and ? next.right : next.left;
+    }
+    if (ts.isConditionalExpression(next)) {
+      const value = known(next.condition);
+      if (value !== undefined) return factory.createParenthesizedExpression(value ? next.whenTrue : next.whenFalse);
+    }
+    if (ts.isIfStatement(next)) {
+      const value = known(next.expression);
+      if (value !== undefined) return (value ? next.thenStatement : next.elseStatement) ?? factory.createEmptyStatement();
+    }
+    return next;
+  };
+  return ts.visitNode(source, visit) as ts.SourceFile;
+};
+
 /** A module of ours without its types, nor what is only for the editor. */
-function scriptOf(file: string, code: string) {
+export function scriptOf(file: string, code: string) {
   if (!file.endsWith('.ts')) return code;
   const editor = EDITOR.find(([end]) => file.endsWith(end));
-  return ts.transpileModule(editor ? code.replace(editor[1], 'false') : code, { compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true, useDefineForClassFields: true } }).outputText;
+  return ts.transpileModule(editor ? code.replace(editor[1], 'false') : code, {
+    compilerOptions: { target: ts.ScriptTarget.ESNext, module: ts.ModuleKind.ESNext, removeComments: true, useDefineForClassFields: true },
+    ...(editor ? { transformers: { before: [withoutDeadBranches] } } : {}),
+  }).outputText;
 }
 
 /** Every module the game may load, `import()` included, without its types: an import of a type alone brings nothing. */

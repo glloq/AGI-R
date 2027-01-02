@@ -8,8 +8,10 @@ import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
 import { FRAME_SIZES, frameFor } from './opening-frame';
 import { coreDoorProblems, settledCores } from './core-doors';
+import { fittedStairs } from './stairs-fit';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
 import { ductName } from './duct-name';
+import { numberedName } from './numbered-name';
 import { closetDoorOf, closetDoorTo, closetLinks } from './floor-plan-stair-trims';
 import { standsAt } from './entity-boxes';
 import { hatchProblems, withFloorHatches } from './floor-plan-hatches';
@@ -19,6 +21,7 @@ import { tallRoomProblems, voidProblems, wellProblems, wellRect, withOnePieceTal
 import { inRoom, roomCeilingY, roomFloorY } from './room-rects';
 import { area, bounds, connected, contains, intersection, normalize, subtractAll, type Rect } from './plan-rects';
 import { currentRoomSchema, floorPlanSchema, ROOM_LIMITS, ROOM_SCHEMA_VERSION, STANDARD_LIGHTING, type Entity, type FloorPlan, type FloorPlanInput, type Room } from './room';
+import { parsedPlan } from './parsed-plan';
 
 /**
  * Floor plan → room structure (ADR 0019). Pure: the same plan always gives the same walls,
@@ -247,7 +250,7 @@ const metres = (value: number) => String(Math.round(value * 100) / 100).replace(
  * not there, it is checked with the whole building (lot CONDUITS-15).
  */
 export function checkFloorPlan(input: FloorPlanInput, alone = false): string[] {
-  const plan = settledCores(floorPlanSchema.parse(input));
+  const plan = settledCores(fittedStairs(parsedPlan(input)));
   // Only the upper part of a tall room is lower than that (PIECES-23): it has no floor.
   const low = plan.rooms.filter(room => !room.open && room.height !== undefined && room.height < 2 - EPS);
   return [...low.map(room => `« ${room.label} » : 2 m sous plafond au moins.`), ...coreDoorProblems(plan), ...planProblems(withCoreHeights(plan), undefined, alone)];
@@ -259,17 +262,17 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
   if (storeyCount(plan) > 1 || plan.stairs.length || plan.hatches?.length) {
     const stairs = plan.stairs.flatMap(item => {
       const storey = item.storey ?? 0;
-      if (storey + 1 >= storeyCount(plan)) return [`Escalier ${item.id} : il n’y a pas d’étage au-dessus de ${storeyLabel(plan, storey)}.`];
+      if (storey + 1 >= storeyCount(plan)) return [`${numberedName('Escalier', item.id)} : il n’y a pas d’étage au-dessus de ${storeyLabel(plan, storey)}.`];
       const shape = stairsShape(plan, item);
       const below = storeyPlan(plan, storey);
       const above = storeyPlan(plan, storey + 1);
-      if (!roomAt(below, item.x, item.z)) return [`Escalier ${item.id} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
-      if (!roomAt(above, shape.top[0], shape.top[1])) return [`Escalier ${item.id} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}.`];
+      if (!roomAt(below, item.x, item.z)) return [`${numberedName('Escalier', item.id)} : son départ n’est dans aucune pièce de ${storeyLabel(plan, storey)}.`];
+      if (!roomAt(above, shape.top[0], shape.top[1])) return [`${numberedName('Escalier', item.id)} : son arrivée n’est dans aucune pièce de ${storeyLabel(plan, storey + 1)}${shape.cage ? '' : ` ; il faut ${shape.run.toFixed(2).replace('.', ',')} m de marches pour monter de ${shape.rise.toFixed(2).replace('.', ',')} m : agrandissez la pièce, ou prenez une cage d’escalier`}.`];
       // A stairwell of the tank (lot ES-3) stands wholly inside a room, on both storeys.
       if (shape.cage) {
         const { rect } = shape;
         const corners = [[rect.x + 0.01, rect.z + 0.01], [rect.x + rect.width - 0.01, rect.z + 0.01], [rect.x + 0.01, rect.z + rect.depth - 0.01], [rect.x + rect.width - 0.01, rect.z + rect.depth - 0.01]] as const;
-        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`Escalier ${item.id} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut.`];
+        if (!corners.every(([x, z]) => roomAt(below, x, z) && roomAt(above, x, z))) return [`${numberedName('Escalier', item.id)} : la cage (${rect.width.toFixed(2)} × ${rect.depth.toFixed(2)} m) doit tenir dans une pièce, en bas comme en haut${item.core === undefined ? '' : ' ; une pièce voisine l’empêche de s’agrandir'}.`];
       }
       return [];
     });
@@ -1309,7 +1312,7 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
 export function floorPlanEntities(input: FloorPlanInput): Entity[] {
   // Storeys (PL-5): each built as a plan of its own, raised to its elevation.
   // A room taller than its storey (PIECES-19) built as itself, then open rooms over it.
-  const whole = withCoreHeights(floorPlanSchema.parse(input));
+  const whole = withCoreHeights(parsedPlan(input));
   const plan = withTallRooms(whole);
   // Falls between storeys (PL-6c): the lower duct's roof is opened where the upper one falls in.
   // An opening in a duct's floor upstairs falls into a room of the storey below (PL-21).
@@ -1666,7 +1669,7 @@ function lampPlaces(item: { x: number; z: number; width: number; depth: number }
 
 /** Every lamp of the plan: the generated grids of the rooms whose `lights` (or `fixtures`) are on, then the placed ones. */
 export function planLamps(input: FloorPlanInput): PlanLamp[] {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const lamps: PlanLamp[] = [];
   // A pitch dark room (EX-1) gets no lamp of its own grid; lamps placed there by hand stay.
   for (const room of plan.rooms.filter(roomHasLamps)) {
@@ -1689,7 +1692,7 @@ export function planLamps(input: FloorPlanInput): PlanLamp[] {
 
 /** Ceiling lights of the plan: the generated ones (about one per 9 m², on a grid in each part) and the placed ones. */
 export function roomLights(input: FloorPlanInput): Entity[] {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const lit = new Set<string>();
   const lamps = planLamps(plan), ranks = new Map<string, number>();
   return lamps.map(lamp => {
@@ -1728,7 +1731,7 @@ export function roomLights(input: FloorPlanInput): Entity[] {
  * Returns the plan and the placed lamp of each generated one (entity id → lamp id).
  */
 export function ownRoomLamps(input: FloorPlanInput, roomId: string): { plan: FloorPlan; owned: Map<string, string> } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const owned = new Map<string, string>();
   const room = plan.rooms.find(item => item.id === roomId);
   if (!room || !roomHasLamps(room)) return { plan, owned };
@@ -1754,7 +1757,7 @@ export function ownRoomLamps(input: FloorPlanInput, roomId: string): { plan: Flo
  * lamps placed ones. Returns the plan and the lamp's entity id after the change.
  */
 export function editLamp(input: FloorPlanInput, entity: string, change: (lamp: PlanLampData) => PlanLampData | undefined): { plan: FloorPlan; entity?: string } {
-  let plan = floorPlanSchema.parse(input);
+  let plan = parsedPlan(input);
   let id = plan.lamps.find(lamp => `plan-lamp-${lamp.id}` === entity)?.id;
   if (!id) {
     const generated = planLamps(plan).find(lamp => lamp.entity === entity && !lamp.own);
@@ -1836,7 +1839,7 @@ export function roomLampLook(input: FloorPlanInput, roomId: string, look: LampLo
 
 /** Wires of the generated structure: each self-opening door obeys its approach volume. */
 export function floorPlanLinks(input: FloorPlanInput): { from: string; to: string }[] {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   // Closets under stairs (greg 2026-12-11, answer 284): each low door obeys its approach volume.
   if (storeyCount(plan) > 1) return [...Array.from({ length: storeyCount(plan) }, (_, storey) => floorPlanLinks({ ...storeyPlan(plan, storey), stairs: [] })).flat(), ...closetLinks(plan)];
   const segments = planSegments(plan);
@@ -1914,7 +1917,7 @@ function readerFor(content: readonly Entity[]) {
  * with their wires: for a room built in code (demo maps), whose objects come after its plan.
  */
 export function hatchReaders(input: FloorPlanInput, content: readonly Entity[]): { entities: Entity[]; links: { from: string; to: string }[] } {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const entities = floorPlanEntities(plan).filter(entity => isHatchReader(entity.id)).filter(readerFor(content));
   const ids = new Set(entities.map(entity => entity.id));
   return { entities, links: floorPlanLinks(plan).filter(link => ids.has(link.from)) };
@@ -1925,7 +1928,7 @@ const floorsOf = (own: FloorPlan) => (x: number, z: number) => roomFloorY(roomAt
 
 /** A new room document built from a plan, with the standard light (no sun, fill suns, ADR 0137). */
 export function floorPlanRoom(input: FloorPlanInput, id: string, title: string): Room {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   // A new room has no object yet: the readers of hatches opened by an object (CD-4) wait for one.
@@ -1985,9 +1988,9 @@ function routesAfter(routes: Room['routes'], before: FloorPlan | undefined, afte
  * tools of the Lab, whose `commitPlan` says so and checks the room (LIENS-16, docs/140).
  */
 export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
-  const asked = floorPlanSchema.parse(input);
+  const asked = parsedPlan(input);
   // A stairwell follows its opening moved (docs/252).
-  const plan = settledCores(room.floorPlan ? withStepsOnlyAsked(floorPlanSchema.parse(room.floorPlan), asked) : asked, room.floorPlan);
+  const plan = settledCores(fittedStairs(room.floorPlan ? withStepsOnlyAsked(parsedPlan(room.floorPlan), asked) : asked, room.floorPlan), room.floorPlan);
   const problems = checkFloorPlan(plan);
   if (problems.length) throw new Error(problems.join(' '));
   const previous = new Map(room.entities.map(entity => [entity.id, entity]));
@@ -2027,7 +2030,7 @@ export function rebuiltByPlan(room: Room, input: FloorPlanInput): Room {
   const ids = new Set([...structure.map(entity => entity.id), ...room.entities.filter(entity => !entity.structure).map(entity => entity.id)]);
   // Content resting on a floor (or hanging from a wall) that the new plan removes is set free.
   // Content on the floor of a room whose floor goes up or down (PL-10b-3) goes with it.
-  const before = room.floorPlan ? floorPlanSchema.parse(room.floorPlan) : undefined;
+  const before = room.floorPlan ? parsedPlan(room.floorPlan) : undefined;
   // Everything in a room set higher or lower (PIECES-23: `elevation`, another storey, a storey under it
   // that grows) goes with it; only what stands on the floor follows a raised floor.
   const placeOf = (whole: FloorPlan, item: PlanRoom) => round(storeyElevation(whole, item.storey ?? 0) + (item.elevation ?? 0));
@@ -2174,7 +2177,7 @@ export function officeFloorPlan(): FloorPlan {
 
 /** Applies a style preset to a room of the plan (its finishes, and the theme it came from). */
 export function applyRoomTheme(input: FloorPlanInput, roomId: string, theme: RoomTheme): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const preset = ROOM_THEMES[theme];
   return floorPlanSchema.parse({ ...plan, rooms: plan.rooms.map(room => room.id === roomId
     ? { ...room, theme, floor: preset.floor, ceiling: preset.ceiling, walls: preset.walls } : room) });
@@ -2195,7 +2198,7 @@ export interface WallRun {
 
 /** The straight walls of the plan (contiguous pieces on the same line). */
 export function wallRuns(input: FloorPlanInput): WallRun[] {
-  const segments = planSegments(floorPlanSchema.parse(input));
+  const segments = planSegments(parsedPlan(input));
   const runs: WallRun[] = [];
   for (const segment of [...segments].sort((a, b) => a.axis.localeCompare(b.axis) || a.line - b.line || a.from - b.from)) {
     const last = runs.at(-1);
@@ -2225,7 +2228,7 @@ export function wallAt(input: FloorPlanInput, x: number, z: number, reach = 0.25
  * would get narrower than 1 m or vanish.
  */
 export function moveWall(input: FloorPlanInput, run: WallRun, line: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   if (Math.abs(line - run.line) < EPS) return plan;
   const forward = line > run.line;
   const gains = new Map<string, Rect[]>();
@@ -2259,7 +2262,7 @@ export function moveWall(input: FloorPlanInput, run: WallRun, line: number): Flo
 
 /** Moves a room and all its parts: the openings on its walls move with it (they stay on their walls). */
 export function moveRoom(input: FloorPlanInput, roomId: string, x: number, z: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const room = plan.rooms.find(item => item.id === roomId);
   if (!room) return plan;
   const dx = x - room.x;
@@ -2287,19 +2290,19 @@ const shiftPartition = (partition: PlanPartition, dx: number, dz: number): PlanP
 
 /** Moves an interior wall by (dx, dz) (the plan check says whether it still stands in its room). */
 export function movePartition(input: FloorPlanInput, partitionId: string, dx: number, dz: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   return floorPlanSchema.parse({ ...plan, partitions: plan.partitions.map(item => item.id === partitionId ? shiftPartition(item, dx, dz) : item) });
 }
 
 /** Moves a pillar to (x, z) (the plan check says whether it still stands inside a room). */
 export function movePillar(input: FloorPlanInput, pillarId: string, x: number, z: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   return floorPlanSchema.parse({ ...plan, pillars: plan.pillars.map(pillar => pillar.id === pillarId ? { ...pillar, x: round(x), z: round(z) } : pillar) });
 }
 
 /** Slides an opening along its wall to `along` (clamped to the wall), keeping it on the wall. */
 export function slideOpening(input: FloorPlanInput, doorId: string, along: number): FloorPlan {
-  const plan = floorPlanSchema.parse(input);
+  const plan = parsedPlan(input);
   const door = plan.doors.find(item => item.id === doorId);
   const at = door && doorPlacement(plan, door);
   if (!door || !at) return plan;

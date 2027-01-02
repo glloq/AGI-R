@@ -10,7 +10,7 @@
  * plan): they stay when the plan is rebuilt, are chosen, moved or removed like any object.
  */
 import type { Entity, FloorPlan, Room } from '../content/room';
-import { floorPlanSchema } from '../content/room';
+import { parsedPlan } from '../content/parsed-plan';
 import { doorRooms, wallAt } from '../content/floor-plan';
 import { storeyCount, storeyElevation, storeyPlan } from '../content/floor-plan-storeys';
 import { pickHit } from '../runtime/editor-pick';
@@ -93,7 +93,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
 
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
-    return current ? floorPlanSchema.parse(current) : undefined;
+    return current ? parsedPlan(current) : undefined;
   };
   function say(text: string | undefined, kind: 'error' | 'info' = 'error') {
     message = text;

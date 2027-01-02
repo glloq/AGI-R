@@ -138,3 +138,7 @@ node tools/bundle-budget.mjs --check
 | Recettes JS à la demande | 13 165 | 14 224 | +1 059 | +1 058 |
 
 Les trois fichiers du Lab ajoutent ensemble 3 861 octets gzip. Le script mesure les fichiers bruts puis remplace les empreintes des noms générés et le cartouche de build (date, branche, commit, numéro) par des marqueurs constants. Il compare aussi le texte normalisé des modules initiaux, identique pour les deux entrées. Les écarts de quelques octets au démarrage viennent des métadonnées et de la compression. Le delta normalisé est un diagnostic, pas une mesure réseau. Les recettes utilisées dans un niveau s’ajoutent séparément.
+
+## Plan lu une fois par changement (RESSOURCES-1, 2027-01-01)
+
+Outil Conduits, calcul par mouvement de souris dans Complexe (rendu logiciel) : 6 → 2,9 ms. `content/parsed-plan.ts` garde une lecture par plan, libérée avec lui ([docs/236](../236-passe-optimisation-jeu-et-lab.md) § 5).

@@ -1,7 +1,7 @@
 import { AXIS_NAMES, grabAt as grabPoint, lockOf, nudgeOf, toggledLock, type Axis } from '../content/points-3d';
 import { POINT_COLORS } from './point-marks';
 import type { Entity, FloorPlan, Room } from '../content/room';
-import { floorPlanSchema } from '../content/room';
+import { parsedPlan } from '../content/parsed-plan';
 import { rebuiltByPlan } from '../content/floor-plan';
 import { ROBOT_HATCH_TINTS } from '../content/floor-plan-data';
 import { DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, DUCT, ductFit, ductHeight, ductSpan, DUCT_WIDTHS, ductWidth, ductLevels, ductLook, junctionAt, levelAlong, portalPlacement, sideClimb, climbGrade, DUCT_SLIDE, DUCT_STEEPEST, downOnly, TRAP_LENGTH, type DuctLook, type PlanDuct } from '../content/floor-plan-ducts';
@@ -208,7 +208,7 @@ export function mountDuctTool(stage: HTMLElement, host: DuctHost) {
 
   const plan = (): FloorPlan | undefined => {
     const current = host.room()?.floorPlan;
-    return current ? floorPlanSchema.parse(current) : undefined;
+    return current ? parsedPlan(current) : undefined;
   };
   const ducts = () => plan()?.ducts ?? [];
   /** The plan with the landing a branch or a shaft from a slope leaves (lot CONDUITS-19): laid with it, not before. */

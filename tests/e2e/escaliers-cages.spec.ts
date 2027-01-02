@@ -253,3 +253,34 @@ test('cage à tapis roulant collée au mur, comme l’ascenseur : aperçu, entr�
   await expect(side.locator('[data-room-message]')).toContainText('ouverte sur « Cage d’escalier (étage 1) »');
   await page.screenshot({ path: test.info().outputPath('cage-tapis.png') });
 });
+
+test('la hauteur d’une pièce change : la cage posée contre elle suit, puis revient', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  await openTestRoom(page, fixtureRoom('salles/conduit'), { atelier: 'construire' });
+  const view = page.locator('canvas[data-robot-model]');
+  const left = page.locator('[data-panel="left"]');
+  await left.locator(hooks.leftTab.outils).click();
+  await openTool(left, 'stairs');
+  const side = page.locator('[data-room-side], [data-room-inspector]');
+  await side.locator('[data-room-core-preset="belt"]').click();
+  const [[x, y]] = await screen(view, [[2.6, 0, 3]]) as [[number, number]];
+  await page.mouse.move(x - 20, y);
+  await page.mouse.move(x, y, { steps: 3 });
+  await expect(view).toHaveAttribute('data-room-preview', '+x ok entrée');
+  await page.mouse.click(x, y);
+  await expect(view).toHaveAttribute('data-room-cores', /^cage-1 belt robot 0 1$/);
+  const boxes = await view.getAttribute('data-room-boxes');
+  await openTool(left, 'rooms');
+  await side.locator('[data-room-storey-pick="0"]').click();
+  await side.locator('[data-room-item="hall"]').click();
+  await openMeasures(page);
+  const height = side.locator('[data-room-height-value]');
+  await height.fill('4');
+  await height.press('Enter');
+  await expect(view).toHaveAttribute('data-room-heights', /hall 4 0/);
+  await expect(view).not.toHaveAttribute('data-room-boxes', boxes!);
+  await page.screenshot({ path: test.info().outputPath('cage-haute.png') });
+  await height.fill('2.6');
+  await height.press('Enter');
+  await expect(view).toHaveAttribute('data-room-boxes', boxes!);
+});
