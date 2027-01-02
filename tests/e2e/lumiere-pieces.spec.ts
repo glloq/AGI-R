@@ -16,7 +16,7 @@ async function downloadRoom(page: Page) {
   const { readFileSync } = await import('node:fs');
   return JSON.parse(readFileSync((await (await pending).path())!, 'utf8'));
 }
-const hallOf = (room: { floorPlan: { rooms: { id: string; light?: string; lightLevel?: number }[] } }) => room.floorPlan.rooms.find(item => item.id === 'hall')!;
+const hallOf = (room: { floorPlan: { rooms: { id: string; light?: string; lightLevel?: number; mist?: number }[] } }) => room.floorPlan.rooms.find(item => item.id === 'hall')!;
 
 test('lumière des pièces : la pièce copie le niveau, prend une couleur et une force dans l’inspecteur', async ({ page }) => {
   test.setTimeout(process.env.CI ? 180_000 : 90_000);
@@ -48,6 +48,18 @@ test('lumière des pièces : la pièce copie le niveau, prend une couleur et une
   await expect(tree.locator('[data-tree-item="room-light:hall"]')).toContainText('Lumière chaude');
   expect(hallOf(await downloadRoom(page))).toMatchObject({ light: 'warm', lightLevel: 0.6 });
 
+  // Its mist (docs/257): none by default, kept by the level, taken away at zero.
+  const mist = room.locator('[data-room-mist]');
+  const veil = room.locator('.room-ambience-mist output');
+  await expect(veil).toHaveText('aucune');
+  await mist.fill('0.4');
+  await mist.dispatchEvent('change');
+  await expect(veil).toHaveText('40 %');
+  expect(hallOf(await downloadRoom(page)).mist).toBe(0.4);
+  await mist.fill('0');
+  await mist.dispatchEvent('change');
+  await expect(veil).toHaveText('aucune');
+
   // Back to the level: the hall says its own light; « Comme le niveau » and 100 % give the base back.
   await room.locator('[data-light-back]').click();
   await expect(level.locator('[data-light-room="hall"] em')).toHaveText('Lumière chaude · 60 %');
@@ -58,6 +70,7 @@ test('lumière des pièces : la pièce copie le niveau, prend une couleur et une
   const hall = hallOf(await downloadRoom(page));
   expect(hall.light).toBeUndefined();
   expect(hall.lightLevel).toBeUndefined();
+  expect(hall.mist).toBeUndefined();
 });
 
 test('arborescence : les lampes sont dans la partie « Lumière » de leur pièce, la lumière du niveau reste seule en tête', async ({ page }) => {

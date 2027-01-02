@@ -49,6 +49,7 @@ export interface Visuals {
   readonly breeze: typeof import('./breeze');
   readonly puddles: typeof import('./puddles');
   readonly doorlight: typeof import('./door-light');
+  readonly mist: typeof import('./mist');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -159,5 +160,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./door-light'),
     needs: ({ text }) => text.includes('"type":"door"') && text.includes('"type":"light"'),
+  },
+  mist: {
+    label: 'brume des pièces',
+    optional: true,
+    load: () => import('./mist'),
+    needs: ({ text }) => text.includes('"mist":'),
   },
 });

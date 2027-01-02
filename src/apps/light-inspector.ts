@@ -56,11 +56,11 @@ function modeColour(mode: RoomLightMode | undefined, sky: string) {
 }
 
 /**
- * The ambience of a room in two controls, shared by the inspector and the « Pièces » tool: the
- * colour in chips (« Comme le niveau » first, the default) and the strength. `change` receives the
+ * The ambience of a room in three controls, shared by the inspector and the « Pièces » tool: the
+ * colour in chips (« Comme le niveau » first, the default), the strength and the mist (none by default). `change` receives the
  * fields to set (undefined: taken away, the room copies the level again).
  */
-export function roomAmbiencePicker(room: Pick<PlanRoom, 'light' | 'lightLevel'>, sky: string, change: (patch: { light?: RoomLightMode | undefined; lightLevel?: number | undefined }, done: string) => void) {
+export function roomAmbiencePicker(room: Pick<PlanRoom, 'light' | 'lightLevel' | 'mist'>, sky: string, change: (patch: { light?: RoomLightMode | undefined; lightLevel?: number | undefined; mist?: number | undefined }, done: string) => void) {
   const root = el('div', { className: 'room-ambience' });
   root.dataset.roomLight = '';
   const chips = el('div', { className: 'room-ambience-chips', role: 'group', ariaLabel: 'Couleur de la lumière de la pièce' });
@@ -90,6 +90,14 @@ export function roomAmbiencePicker(room: Pick<PlanRoom, 'light' | 'lightLevel'>,
   reset.onclick = () => change({ lightLevel: undefined }, 'Force de la lumière de la pièce : 100 %.');
   root.append(chips, el('label', { className: 'surface-finish-slider room-ambience-strength', title: 'Ambiance et lampes du plafond de la pièce ensemble : 100 % = comme choisi' },
     el('span', {}, 'Force'), strength, shown), reset);
+  const haze = (value: number | undefined) => value ? percent(value) : 'aucune';
+  const mist = el('input', { type: 'range', min: '0', max: '1', step: '0.05', value: String(room.mist ?? 0), ariaLabel: 'Brume de la pièce' });
+  mist.dataset.roomMist = '';
+  const veil = el('output', {}, haze(room.mist));
+  mist.oninput = () => { veil.textContent = haze(mist.valueAsNumber); };
+  mist.onchange = () => change({ mist: mist.valueAsNumber || undefined }, `Brume de la pièce : ${haze(mist.valueAsNumber)}.`);
+  root.append(el('label', { className: 'surface-finish-slider room-ambience-mist', title: 'Voile ce qui est loin, seulement dans cette pièce. Se voit en jeu et avec la vue « Lumière du jeu », pas en profil Éco' },
+    el('span', {}, 'Brume'), mist, veil));
   return root;
 }
 
