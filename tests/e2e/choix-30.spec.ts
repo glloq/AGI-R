@@ -41,12 +41,14 @@ test('la fin du niveau : une cible verte au sol en jeu, seulement si son auteur 
   await expect(mark).toBeChecked();
   await page.locator(hooks.tester).click();
   await expect.poll(() => greens(page), { timeout: 30_000 }).toBeGreaterThan(1500);
+  const marked = await greens(page);
   await page.locator(hooks.editer).click();
   await pick();
   await mark.uncheck();
   await page.locator(hooks.tester).click();
   await expect(page.locator(hooks.editer)).toBeVisible();
-  await expect.poll(() => greens(page), { timeout: 30_000 }).toBeLessThan(500);
+  // The target gone, the green left is that of the room (lights over the doors, R-01's LEDs).
+  await expect.poll(() => greens(page), { timeout: 30_000 }).toBeLessThan(marked / 2);
 });
 
 test('un objectif se lit et se règle comme une phrase', async ({ page }) => {
