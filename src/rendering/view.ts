@@ -13,6 +13,7 @@ import { behindDoors } from '../content/cabinet-doors';
 import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
 import type { RobotDust } from './robot-dust';
+import type { LivingMachines } from './living-machines';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -866,6 +867,12 @@ export class View {
     if (this.editable) this.scene.add(...this.aids.objects);
     this.statics = statics;
     this.followSight(world.room);
+    const living = this.editable ? undefined : visuals.loaded('living');
+    if (living) {
+      this.living = new living.LivingMachines(statics);
+      if (this.living.count) this.scene.add(this.living.mesh);
+      this.zoneResources.push(this.living);
+    }
     if (models) this.dressStatics(entity => modelVisual(models, entity), true);
     this.buildStatics();
     this.followWalls();
@@ -1647,6 +1654,7 @@ export class View {
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
+    this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -3413,7 +3421,7 @@ export class View {
   blinkKey(world: World) {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
-    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat;
+    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '');
   }
 
   /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
@@ -3587,6 +3595,7 @@ export class View {
 
   /** The prints and the dust of R-01's tracks (docs/257): fetched when it first drives; none in Éco. */
   private robotDust?: RobotDust;
+  private living?: LivingMachines;
   private dustAsked = false;
   private followTracks(world: World, scale: number) {
     if (this.profile === 'eco') {
