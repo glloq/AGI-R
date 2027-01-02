@@ -60,12 +60,14 @@ export class DoorSpill {
         return share > 0 && Math.hypot(lamp.position.x - door.x, lamp.position.y - y, lamp.position.z - door.z) < lamp.range ? [[lamp, share] as const] : [];
       });
       const leaf = `plan-door-${door.id}`;
+      // A door is shut until its leaf is drawn open, even with no leaf in the level (as `spills`); a passage is open.
+      const shuts = door.kind === 'door' || door.kind === 'sliding' || ids.has(leaf);
       return sides.flatMap(({ dx, dz, room }, side): Opening[] => {
         const dim = Math.max(0, 1 - ambienceOf(room));
         const behind = reaching(sides[1 - side]!.room);
         if (!behind.length || dim < 0.05) return [];
         const still: FixedLight = { position: new T.Vector3(door.x + dx * PAST, y, door.z + dz * PAST), color: new T.Color(0), range: 1.6 + 0.9 * Math.max(door.width, height), room, up: 0.6 };
-        return [{ still, leaf: ids.has(leaf) ? leaf : undefined, dim, lamps: behind, own: reaching(room) }];
+        return [{ still, leaf: shuts ? leaf : undefined, dim, lamps: behind, own: reaching(room) }];
       });
     });
   }
