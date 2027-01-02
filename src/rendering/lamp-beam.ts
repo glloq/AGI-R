@@ -44,7 +44,9 @@ void main() {
  * box ahead of the lamp, which the same grains fill again as R-01 moves on. Outside the cone they
  * are not drawn. No texture, nothing to send each picture but where the lamp is.
  */
-export const GRAINS = { count: 420, box: 2.6, size: 0.008, strength: 0.8 } as const;
+/** The colour of the dust itself, as what the tracks raise: never white (greg, 2027-01-02), whatever the lamp. */
+const DUST = new T.Color(0x8f7552);
+export const GRAINS = { count: 420, box: 2.6, size: 0.008, strength: 0.32 } as const;
 
 const GRAIN_VERTEX = /* glsl */ `
 uniform vec3 agiLamp;
@@ -135,7 +137,7 @@ export class LampBeam {
     (agiDrift!.value as T.Vector3).addScaledVector(DRIFT, gone);
     (agiCone!.value as T.Vector2).y = lamp.distance;
     agiPixels!.value = pixels;
-    (agiBeam!.value as T.Vector3).set(lamp.color.r, lamp.color.g, lamp.color.b).multiplyScalar(GRAINS.strength);
+    (agiBeam!.value as T.Vector3).set(lamp.color.r * DUST.r, lamp.color.g * DUST.g, lamp.color.b * DUST.b).multiplyScalar(GRAINS.strength);
   }
 
   /**
