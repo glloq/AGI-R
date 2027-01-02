@@ -3,6 +3,8 @@
 // gives the hangar its light back, a zone per feeder. Its diagram says the order; ZIA says what went wrong.
 import { dieselCabinet } from '../../diesel-cabinet-prefab';
 import { piece } from '../../demos/demo-kit';
+import type { Entity } from '../../room';
+import { DIESEL_CATCH } from './diesel-sons';
 import { painted, poster, sign, wait, when, zia, type NiveauPart } from '../niveau-1/commun';
 import { band, cladding, covering } from '../niveau-1/surfaces';
 import { assembly, bleu, gate, INK, lamp, lit, ROOMS, STEP, YELLOW } from './commun';
@@ -18,13 +20,15 @@ const mistake = (id: string, label: string, signal: string, words: string) => ({
 export default {
   entities: ({ structure, put, add }) => {
     const r = ROOMS.transfo;
-    // The exhaust and the engine shake while it runs; its sound is on its light (a lamp can hum).
-    add(...cabinet.entities.map(entity => (entity.id === 'armoire-engine-lamp' ? { ...entity, soundReach: 9, soundEvents: { start: 'son-diesel-depart', run: 'son-diesel-marche', stop: 'son-diesel-arret' } } as typeof entity : entity)));
+    // The exhaust and the engine shake while it runs. Its light is heard starting and stopping; the
+    // loop has its own block, in the engine, that waits for the set to catch.
+    add(...cabinet.entities.map(entity => (entity.id === 'armoire-engine-lamp' ? { ...entity, soundReach: 9, soundEvents: { start: 'son-diesel-depart', stop: 'son-diesel-arret' } } as typeof entity : entity)));
     add(
+      { ...gate('groupe-tourne', 'Le groupe a pris', { type: 'signal-timer', seconds: DIESEL_CATCH, mode: 'hold' }), position: [1.15, 0.6, -13.37], soundReach: 9, soundEvents: { run: 'son-diesel-marche' } } as Entity,
       gate('secteur', 'Courant rétabli', { type: 'latch', initial: false }),
       { ...gate('groupe-tremble', 'Le groupe tremble quand il tourne', { type: 'animation', clip: 'groupe-marche', mode: 'follow' }) },
-      { ...lamp('transfo-secours', 'Éclairage sur batterie', [-0.9, 2.5, -12.6], [5, 6], '#ffc98a'), mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 5, range: 6, on: true, shadows: false } } as never,
-      lamp('transfo-neon', 'Néon du local transformateur', [1.6, 3, -11], [9, 8], '#fff1d0'),
+      { ...lamp('transfo-secours', 'Éclairage sur batterie', [-0.9, 2.5, -12.6], [1.1, 2.4], '#ffc98a'), mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 1.1, range: 2.4, on: true, shadows: false } } as never,
+      lamp('transfo-neon', 'Néon du local transformateur', [1.6, 3, -11], [1.8, 3.2], '#fff1d0'),
       piece(structure, 'kit:monitor', 'zia-blue2', 'Écran de Bleu', [3.3, -13.6], { position: [3.3, 0.75, -13.6], size: [1.12, 0.84, 0.32], zia: { tint: 'blue', gaze: true, react: true, who: 'bleu' } }),
       lit('message-blue2', 'ENSUITE : CLERK\nLIGNE ORANGE', [3.3, 0.2, -13.4], 'south', [1.1, 0.26], STEP.clerk),
     );
@@ -52,7 +56,7 @@ export default {
   links: [
     ...cabinet.links,
     { from: 'armoire-on', to: 'secteur', input: 'set' }, { from: 'armoire-coupled', to: 'transfo-neon', input: 'in' },
-    { from: 'armoire-running', to: 'groupe-tremble', input: 'start' },
+    { from: 'armoire-running', to: 'groupe-tremble', input: 'start' }, { from: 'armoire-running', to: 'groupe-tourne', input: 'in' },
   ],
   reactions: [
     { id: 'transfo-debut', label: 'Local transformateur : ZIA montre l’armoire', group: GROUP, once: true, when: [{ on: 'turns-on', entity: 'zone-transfo' }],
@@ -71,10 +75,4 @@ export default {
 export const engineClip = {
   id: 'groupe-marche', label: 'Groupe diesel en marche', duration: 4, loop: 'loop', end: 'hold', autoplay: false,
   tracks: [{ id: 'tremble', type: 'behaviour', enabled: true, targets: ['armoire-engine', 'armoire-exhaust'], property: 'motion.offset', behaviour: 'shake', params: { amplitude: [0.004, 0.004, 0.004], rate: 18, seed: 3 }, start: 0 }],
-};
-/** The set, made of a few numbers (ZzFX): a cough, a slow chug, a sigh. */
-export const DIESEL_SOUNDS = {
-  'son-diesel-depart': { label: 'Groupe diesel · Départ', base: 'lift', recipe: { pitch: 1, gain: 1 }, zzfx: [0.4, 0.05, 48, 0.05, 0.5, 0.4, 4, null, 0.4, null, null, null, 0.11, 1.4] },
-  'son-diesel-marche': { label: 'Groupe diesel · Marche', base: 'lift', recipe: { pitch: 1, gain: 1 }, zzfx: [0.26, 0, 52, null, 0.96, 0, 4, null, null, null, null, null, 0.12, 1.2] },
-  'son-diesel-arret': { label: 'Groupe diesel · Arrêt', base: 'door-close', recipe: { pitch: 1, gain: 1 }, zzfx: [0.3, 0, 50, 0.01, 0.1, 0.7, 4, null, -0.3, null, null, null, 0.14, 1.2] },
 };
