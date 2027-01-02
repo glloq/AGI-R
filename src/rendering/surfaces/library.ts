@@ -3,6 +3,7 @@ import { GrainTextures } from '../material-grain';
 import { MeshStandardMaterial, RepeatWrapping, SRGBColorSpace, Texture } from 'three';
 import { finishDefaults, surfaceMaterials, type ProceduralMaterialId } from '../../content/surface-materials';
 import { paintMissing, paintSurface } from './procedural';
+import { patchWallWear, showWallWear } from './wall-wear';
 import { patchFeet } from '../ink-feet';
 import { patchMapRelief, pilotReliefApplies } from './relief-pilot';
 import { previewSurfaceDepth, previewSurfaceGrain } from './surface-preview';
@@ -39,6 +40,8 @@ export class SurfaceLibrary {
   private reliefOn = true;
   /** Materials with the light default grain (grain-lite.ts): shown with the relief, off in Éco. */
   private readonly liteGrains = new Set<MeshStandardMaterial>();
+  /** Materials whose walls are a little worn (wall-wear.ts): with the relief too. */
+  private readonly worn = new Set<MeshStandardMaterial>();
 
   constructor(private readonly source?: TextureSource, private readonly resolution = 256, private readonly onChange?: () => void, private readonly reliefPilot = false, private readonly preview = { grain: false, smoothLight: false }) {}
 
@@ -81,6 +84,11 @@ export class SurfaceLibrary {
     // No flat tones on walls, floors and ceilings (LUMIERE-3, docs/170, ADR 0242): on a large plain
     // face each step of the light draws a ring round its lamp. The objects keep them (bd-tones.ts).
     patchFeet(material, true);
+    if (!emission) {
+      patchWallWear(material);
+      showWallWear(material, this.reliefOn);
+      this.worn.add(material);
+    }
     this.materials.set(key, material);
     return material;
   }
@@ -95,6 +103,7 @@ export class SurfaceLibrary {
     this.reliefOn = on;
     for (const [material, relief] of this.reliefs) this.shapeRelief(material, relief);
     for (const material of this.liteGrains) showGrainLite(material, on);
+    for (const material of this.worn) showWallWear(material, on);
     for (const [id, texture] of this.pictures) {
       if (!SHARP_FLOORS.has(id)) continue;
       texture.anisotropy = on ? SHARPNESS : 1;
