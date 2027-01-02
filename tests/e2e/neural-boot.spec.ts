@@ -174,8 +174,12 @@ test('passer dans la salle suivante rouvre le mini-monde, avec le titre et le me
   await expect.poll(shown).toEqual({ title: 'Annexe de test', text: 'Message de l’annexe' });
   await expect(page.getByRole('heading', { level: 1 })).toHaveText(/annexe/i, { timeout: 30_000 });
   await expect(page.locator('canvas[data-robot-model]')).toHaveAttribute('data-held', 'true');
+  // The colour of the annex waits under the boot (GRAPHISME-15): it lifts once the player is in, never before.
+  const veil = page.locator('.stage [data-place-fade]');
+  await expect(veil).toHaveCount(1);
   // The player enters the cube: the annex starts, the boot is freed (one game canvas left).
   await enterThroughBoot(page);
+  await expect(veil).toHaveCount(0);
   expect(await page.evaluate(() => document.querySelectorAll('canvas').length)).toBe(await page.locator('.stage canvas').count());
   await expect(page.locator('[data-progress]')).toContainText('Salle 2/7');
 });

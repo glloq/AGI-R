@@ -542,18 +542,25 @@ export class RoomLights {
     return this.lights.length;
   }
 
+  /** The room of the floor plan at a place: index + 1, 0 outside or without a plan. */
+  roomAt(x: number, y: number, z: number) {
+    return this.grid ? gridRoom(this.grid, x, z, y) : 0;
+  }
+
   /**
    * The lamps as their glows read them (GR-13): live position and colour, power, and how lit each
    * is now (switched, dimmed by an animation, a capsule opening). Lit by the fixed path or culled
    * by the budget, a lamp still glows: its glow follows the lamp, not its slot.
    */
-  glowLamps(): GlowLamp[] {
+  glowLamps(): (GlowLamp & { readonly range: number; readonly room: number })[] {
     return this.lights.map(item => ({
       id: item.entity.id,
       position: item.light.position,
       color: item.light.color,
       power: item.capsule ? CAPSULE_LIGHT.intensity : (item.entity.mechanism as { intensity?: number } | undefined)?.intensity ?? 1,
       ...(item.rides ? { moving: true } : {}),
+      range: item.light.distance || 12,
+      room: item.room,
       get level() { return item.intensity > 0 ? item.light.intensity / item.intensity : 0; },
     }));
   }

@@ -1,6 +1,7 @@
 import './zia-ui.css';
 import { consoleFaces, type FaceId } from '../../content/console-faces';
 import { ZIA_ANSWER_NETWORK, ZIA_MOODS, ZIA_NETWORK_WORDS, type ZiaNetwork } from '../../content/zia';
+import { reducedAnimations } from '../layout';
 import { paintFace } from '../../rendering/console/face-painter';
 import type { ZiaPost } from '../../runtime/zia-memory';
 import { aiCast, aiCastIds, type AiCastId } from '../../content/ai-cast';
@@ -565,6 +566,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
         }
         wifi.innerHTML = bars(now);
         wifi.dataset.level = String(now);
+        // GRAPHISME-14: her picture is disturbed on a weak network (zia-ui.css).
+        for (const place of [notify, phone]) place.toggleAttribute('data-weak', now <= 1 && !reducedAnimations());
         badge = -1;
         phoneShown = '-';
         changed = true;

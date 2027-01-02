@@ -2156,6 +2156,10 @@ export const roomDocumentSchema = z.strictObject({
     fittings: z.optional(list(z.strictObject({ kind: z.enum(FITTINGS), side: z.optional(z.enum(FITTING_SIDES)), inside: z.optional(z.literal(true)) }), 1, FITTINGS.length)),
     /** What comes out of it: steam, sparks, drops… (docs/175, content/particles.ts). `[]`: a machine that lets nothing out. */
     particles: z.optional(particlesSchema),
+    /** The air of a grille or a fan (GRAPHISME-10, content/breeze.ts): none, or with ribbons tied to it. Absent: it blows, without ribbons. */
+    breeze: z.optional(z.enum(['off', 'ribbons'])),
+    /** What a puddle is made of (GRAPHISME-11). Absent: water. */
+    liquid: z.optional(z.enum(['oil'])),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),

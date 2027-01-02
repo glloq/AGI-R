@@ -4,7 +4,7 @@ import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { ceilingsOf, shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
-import { DEFAULT_REFLECTIONS, operated } from '../content/room';
+import { DEFAULT_REFLECTIONS, operated, ports } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
@@ -15,6 +15,9 @@ import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
 import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
+import type { Breeze } from './breeze';
+import type { Puddles } from './puddles';
+import type { DoorLight } from './door-light';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -35,6 +38,7 @@ import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
 import { slimePlace } from './slime/place';
 import { Outlines, outlinedEntity } from './outline';
+import { Glint } from './glint';
 import { leanShadowMap } from './shadow-target';
 import { ShadowReach } from './shadow-reach';
 import { casterKind, inScene, meshKind, warmDraw, type WarmDraw } from './warm-draw';
@@ -141,6 +145,7 @@ const ROBOT_INK = 'robot';
 /** The robot's ground rules, handed to the floor lines. */
 const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } as const;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
+import { pushOnly } from '../runtime/action-spots';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
@@ -255,6 +260,12 @@ const packable = (entity: Entity) => !entity.surface && !compactModel(entity) &&
 const EYE_EASE_MS = 900;
 
 /** Where the small picture of a camera is drawn over the view (CSS pixels). */
+/** What E would act on or take from where R-01 stands; nothing it only reads, nor only pushes (greg: nothing says so). */
+const usefulNow = (world: World) => world.interactables().find(entity => entity.mechanism && ports[entity.mechanism.type].interactive && !pushOnly(entity))?.id ?? world.gripTarget?.id;
+
+/** A puddle of the kit, drawn as a wet film (puddles.ts). */
+const wetFloor = (entity: Entity) => entity.model === 'puddle' && !entity.mechanism && !entity.surface;
+
 /** `near`: what stands closer to the camera (m) is cut away. */
 export interface InsetBox { readonly left: number; readonly top: number; readonly width: number; readonly height: number; readonly near?: number }
 
@@ -460,6 +471,7 @@ export class View {
   private staticCut = false;
   /** Ink outline of the objects, when the view draws it. */
   private readonly outlines = new Outlines();
+  private readonly glint = new Glint(this.outlines);
   /** The hulls that outline the merged static decor, one per assembly. */
   private decorHulls: T.Mesh[] = [];
 
@@ -853,6 +865,12 @@ export class View {
     this.kit.footless = footless(world.room.entities);
     const statics = [];
     this.fixedPosters = fixedPosters(world.room);
+    const breeze = this.editable ? undefined : visuals.loaded('breeze');
+    if (breeze) {
+      this.breeze = new breeze.Breeze(world.room.entities.filter(drawnInPlay), entity => (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.animated.has(entity.id));
+      if (this.breeze.mesh) this.scene.add(this.breeze.mesh);
+      this.zoneResources.push(this.breeze);
+    }
     let backstage = 0;
     for (const entity of world.room.entities) {
       // Backstage logic blocks are part of the simulation only: in play they have no object at all,
@@ -868,6 +886,12 @@ export class View {
     if (this.editable) this.scene.add(...this.aids.objects);
     this.statics = statics;
     this.followSight(world.room);
+    const doors = this.editable ? undefined : visuals.loaded('doorlight');
+    if (doors) {
+      this.doorLight = new doors.DoorLight(world.room.entities.filter(drawnInPlay), this.roomLights.glowLamps(), (x, y, z) => this.roomLights.roomAt(x, y, z));
+      if (this.doorLight.count) this.scene.add(this.doorLight.mesh);
+      this.zoneResources.push(this.doorLight);
+    }
     const living = this.editable ? undefined : visuals.loaded('living');
     if (living) {
       this.living = new living.LivingMachines(statics);
@@ -1655,7 +1679,10 @@ export class View {
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
+    if (!this.editable) this.glint.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
+    this.doorLight?.update(id => this.leaves.get(id) ?? 0, this.profile !== 'eco');
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
+    this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -2273,6 +2300,7 @@ export class View {
     // Relief of the surfaces (MS-5) in Normal and Qualité, flat in Éco. The editor's work light
     // keeps it: only the materials that ask for relief pay for it, and the author sees what he set.
     this.surfaces.setRelief(fullLook(this.profile));
+    this.puddles?.mirror(this.profile !== 'eco');
     this.renderer.domElement.dataset.surfaceRelief = this.surfaces.relief ? 'on' : 'off';
     // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
     this.shadowPlan = this.roomLights.setBudget(this.lookProfile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
@@ -2505,7 +2533,7 @@ export class View {
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
-    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id)) {
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id) && !(wetFloor(entity) && visuals.loaded('puddles'))) {
       if (entity.mechanism?.type === 'conveyor') {
         const belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
         this.staticBelts.push({ entity, belt });
@@ -2605,6 +2633,7 @@ export class View {
       object.rotation.set((entity.tilt?.[0] ?? 0) * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, (entity.tilt?.[1] ?? 0) * Math.PI / 2, 'ZXY');
     } else {
       ({ object, indicator } = this.kit.instantiate(entity));
+      if (wetFloor(entity)) this.dressPuddle(entity, object);
     }
     object.position.set(...entity.position);
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
@@ -2612,6 +2641,7 @@ export class View {
     leanLamp(entity, object);
     if (entity.mechanism?.type === 'ai-console') {
       const screen = new (visuals.get('screens').ConsoleScreen)(localSize(entity));
+      screen.weak = () => this.networkAt(entity);
       object.add(screen.mesh);
       this.screens.set(entity.id, { entity, screen });
     }
@@ -2669,6 +2699,7 @@ export class View {
       const rect = ziaScreenRect(entity.model, size);
       // Lot Z-13: a score board draws its rows on a canvas twice as high.
       const screen = new (visuals.get('screens').ConsoleScreen)(size, { rect, canvas: ziaCanvasSize(rect, entity.screen?.show === 'scores' ? 2 : 1), colours: screenColours(entity.zia), who: entity.zia?.who, eyes: entity.zia?.eyes });
+      if (entity.zia) screen.weak = () => this.networkAt(entity);
       object.add(screen.mesh);
       this.ziaScreens.set(entity.id, { entity, screen, painted: false });
     }
@@ -2703,6 +2734,22 @@ export class View {
     if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
     return true;
+  }
+
+  /** A puddle takes its film (GRAPHISME-11) in place of the blot of the kit; in the Lab, once its module is there. */
+  private dressPuddle(entity: Entity, object: T.Object3D) {
+    const module = visuals.loaded('puddles');
+    if (!module) {
+      void visuals.loadOne('puddles').then(() => {
+        if (this.disposed || !this.dynamic.some(item => item.object === object)) return;
+        this.dressPuddle(entity, object);
+        this.changes++;
+      }, () => undefined);
+      return;
+    }
+    if (!this.puddles) this.zoneResources.push(this.puddles = new module.Puddles(this.profile !== 'eco'));
+    object.clear();
+    object.add(this.puddles.build(entity));
   }
 
   /**
@@ -3431,6 +3478,9 @@ export class View {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
     return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+      + (this.glint.shining ? `g${Math.floor(world.seconds * 20)}` : '')
+      // Leaves, sheets and ribbons in the air of a grille: eight pictures a second while one is near and in sight.
+      + (this.breeze?.inSight ? `v${Math.floor(world.seconds * 8)}` : '')
       // The marks of the laser cool, then fade: four pictures a second until they are gone.
       + (this.laserShow?.burns.mesh.visible ? `b${Math.floor(world.seconds * 4)}` : '');
   }
@@ -3477,6 +3527,11 @@ export class View {
       const still = picture.painted && (screen ? screen.show === 'clip' && !visuals.get('screens').changesAlone(picture.entity, world.player) : !moving.has(picture));
       return [picture, still ? undefined : this.screenOf(world, picture.entity)];
     }));
+  }
+
+  /** The network of the AIs where a screen stands, for the interference on it (GRAPHISME-14); none in the Lab, in Éco nor with « animations réduites ». */
+  private networkAt(entity: Entity) {
+    return this.editable || this.profile === 'eco' || this.steadyIndicators ? undefined : this.world?.zia.network(entity.position);
   }
 
   /** What every console screen shows now: part of the frame signature (boot, blink, floppy). */
@@ -3610,6 +3665,11 @@ export class View {
    */
   private robotDust?: RobotDust;
   private living?: LivingMachines;
+  /** What the grilles blow on (GRAPHISME-10), in the game only. */
+  private breeze?: Breeze;
+  private puddles?: Puddles;
+  /** Light under the shut doors (GRAPHISME-13), in the game only. */
+  private doorLight?: DoorLight;
   private dustLoading?: Promise<void>;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
