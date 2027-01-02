@@ -30,7 +30,7 @@ export default {
     const s = ROOMS.serveurs, d = ROOMS.reception;
     add(
       gate('reseau', 'Réseau rétabli', { type: 'latch', initial: false }),
-      lamp('neon1', 'Néon des serveurs', [-13, 3.3, 2.4], [13, 8], '#cfe6ff'),
+      lamp('neon1', 'Néon des serveurs', [-13, 3.3, 2.4], [1.6, 3.2], '#cfe6ff'),
       covering('serveurs-dalle', 'Dalles techniques', [-14.6, -11.4], [0.2, 4.5], ['tread-plate', '#93a7b3']),
       cladding('serveurs-fond', 'Panneau acoustique', s, 'south', [-15.9, -10.1], [0, 2.4], ['panels', '#7f9db0']),
       sign('serveurs-regle', 'AVEZ-VOUS ESSAYÉ\nD’ÉTEINDRE LA NUIT ?', [-13, 2.95, 7.6], 'north', [2.4, 0.46], { background: NAVY }),
@@ -44,7 +44,7 @@ export default {
     put('kit:plant-snake', 'plante-reception', 'Plante de nuit', [15.7, 7.6]);
     put('kit:coat-rack', 'porte-manteau', 'Porte-manteau (un seul manteau)', [15.6, 0.5]);
     add(
-      lamp('neon2', 'Néon de la réception', [12.6, 3.3, 4.2], [10, 8]),
+      lamp('neon2', 'Néon de la réception', [12.6, 3.3, 4.2], [1.8, 3.4]),
       covering('reception-tapis', 'Paillasson', [10.1, 11.1], [0.45, 1.55], ['carpet', '#7a3f48']),
       cladding('reception-lambris', 'Lambris', d, 'south', [10.08, 15.92], [0, 1], ['wood', '#a67a5c']),
       sign('reception-nom', 'RÉCEPTION\nOUVERTE LE JOUR. IL FAIT NUIT.', [12, 2.4, 7.915], 'north', [2.8, 0.5], { background: PAPER, color: INK }),

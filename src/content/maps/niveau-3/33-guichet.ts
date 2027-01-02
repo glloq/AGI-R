@@ -25,7 +25,7 @@ export default {
     put('block', 'fin-bout', 'Fond invisible du conduit', [-4.9, -19], { mesh: { hidden: true }, solid: true, size: [0.7, 0.5, 0.2], position: [-4.9, 0.25, -19] });
     add(
       gate('au-guichet', 'Réseau rétabli et R-01 au guichet', { type: 'and' }), gate('depart', 'Départ accordé', { type: 'latch', initial: false }),
-      lamp('guichet-lux', 'Lampe du guichet', [-6.8, 2.45, -9.6], [7, 5], '#ffd9a0'),
+      lamp('guichet-lux', 'Lampe du guichet', [-6.8, 2.45, -9.6], [1.3, 2.4], '#ffd9a0'),
       lit('plaque-c1', 'C1 · AÉRATION', [-8.47, 0.56, -9.8], 'east', [0.62, 0.16], STEP.clerk, '#10202c'),
       lit('plaque-c3', 'C3 · SORTIE', [-4.9, 0.56, -10.47], 'south', [0.62, 0.16], STEP.out, '#10202c'),
       sign('guichet-nom', 'GUICHET DE NUIT\n1 AGENT · 0 FILE D’ATTENTE', [-8.3, 2.05, -8.085], 'north', [1.5, 0.4], { background: NAVY }),

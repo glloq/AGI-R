@@ -42,11 +42,12 @@ export function niveau3Plan(): FloorPlanInput {
   const slide = (id: string, x: number, z: number, auto = true) => ({ id, x, z, kind: 'door' as const, width: 1.1, auto, look: 'industrial' as const, motion: 'slide2' as const, frame: 'metal' as const });
   return {
     version: 1, height: 4, wall: WALL,
-    // Eight rooms: the level draws only those in sight (docs/162).
+    // Eight rooms: the level draws only those in sight (docs/162). `dark` where a lamp on from the
+    // start would otherwise give the room the full ambience of the level.
     rooms: [
-      room('piece-1', 'Hangar', ROOMS.hangar, 'technical', { ...none, floor: concrete('#7d8589'), walls: { material: 'plaster', tint: '#465866' }, ceiling: { material: 'panels', tint: '#3c4a55' } }),
-      room('transfo', 'Local transformateur', ROOMS.transfo, 'technical', { ...none, height: 3.4, floor: concrete('#8a8574'), walls: { material: 'plaster', tint: '#c9b98c' }, ceiling: { material: 'panels', tint: '#6f6a5c' } }),
-      room('guichet', 'Guichet de nuit', ROOMS.guichet, 'office', { ...none, height: 2.8, floor: { material: 'linoleum', tint: '#8f7f6a' }, walls: { material: 'plaster', tint: '#b98f5e' }, ceiling: { material: 'ceiling-tiles' } }),
+      room('piece-1', 'Hangar', ROOMS.hangar, 'technical', { ...none, light: 'dark', floor: concrete('#7d8589'), walls: { material: 'plaster', tint: '#465866' }, ceiling: { material: 'panels', tint: '#3c4a55' } }),
+      room('transfo', 'Local transformateur', ROOMS.transfo, 'technical', { ...none, light: 'dark', height: 3.4, floor: concrete('#8a8574'), walls: { material: 'plaster', tint: '#c9b98c' }, ceiling: { material: 'panels', tint: '#6f6a5c' } }),
+      room('guichet', 'Guichet de nuit', ROOMS.guichet, 'office', { ...none, light: 'dark', height: 2.8, floor: { material: 'linoleum', tint: '#8f7f6a' }, walls: { material: 'plaster', tint: '#b98f5e' }, ceiling: { material: 'ceiling-tiles' } }),
       room('aeration', 'Aération', ROOMS.aeration, 'technical', { ...none, floor: { material: 'tread-plate', tint: '#7b868c' }, walls: { material: 'panels', tint: '#93a3a8' }, ceiling: { material: 'panels', tint: '#4d5a60' } }),
       room('serveurs', 'Serveurs', ROOMS.serveurs, 'lab', { ...none, floor: { material: 'linoleum', tint: '#6d8494' }, walls: { material: 'plaster', tint: '#a9c0cc' }, ceiling: { material: 'panels', tint: '#5b6c78' } }),
       room('reception', 'Réception de nuit', ROOMS.reception, 'office', { ...none, floor: { material: 'checker', tint: '#b7ab97' }, walls: { material: 'wallpaper', tint: '#8f7c86' }, ceiling: { material: 'ceiling-tiles' } }),

@@ -36,7 +36,7 @@ const SIDE = { z: VIEWPOINT.z - 0.325, y0: VIEWPOINT.floor, y1: VIEWPOINT.floor 
 
 /** C2 is « the red duct »: painted so, and clear enough to be seen from below in a dark room. */
 const painted = (entity: Entity): Entity => (/^plan-duct-vue-(roof-|climb-)?\d+$/.test(entity.id) && entity.surface
-  ? { ...entity, color: '#b4493f', surface: { ...entity.surface, tint: '#b4493f', emission: 0.2, faces: { ...entity.surface.faces, bottom: { material: 'plaster', tint: '#a8443b', emission: 0.2 } } } } as Entity : entity);
+  ? { ...entity, color: '#b4493f', surface: { ...entity.surface, tint: '#b4493f', emission: 0.04, faces: { ...entity.surface.faces, bottom: { material: 'plaster', tint: '#a8443b', emission: 0.04 } } } } as Entity : entity);
 
 /** The plan, its duct C2 without the plain north side between -5 and 5 m: `windows` puts it back with three openings. */
 export function openedDuct(structure: Room): Room {

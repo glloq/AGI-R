@@ -43,9 +43,9 @@ export default {
     for (const [k, z] of [-6.6, -2, 1.4, 6].entries()) put('kit:truss-beam', `poutre-${k + 1}`, 'Poutre du hangar', [0, z], { position: [0, 3.72, z], size: [19.8, 0.44, 0.16], color: '#6d5a4a' });
     put('kit:exit-sign', 'evac', 'Bloc de secours', [0, 7.81], { position: [0, 2.35, 7.81], size: [0.66, 0.25, 0.1] }, 2);
     add(
-      { ...lamp('secours0', 'Éclairage de secours', [0, 1.9, 7.6], [2.5, 5], '#87ffd4'), mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 2.5, range: 5, on: true, shadows: false } } as never,
-      lamp('hangar-o', 'Hangar, allées ouest', [-5, 3.4, -4.6], [7, 8]), lamp('hangar-e', 'Hangar, allées est', [5, 3.4, -4.6], [7, 8]),
-      lamp('neon3', 'Néon du hangar, est', [6, 3.4, 4.6], [9, 8]), lamp('neon4', 'Néon du hangar, ouest', [-6, 3.4, 4.6], [9, 8]),
+      { ...lamp('secours0', 'Éclairage de secours', [0, 1.9, 7.6], [0.7, 2.2], '#87ffd4'), mechanism: { type: 'light', kind: 'point', style: 'strip', intensity: 0.7, range: 2.2, on: true, shadows: false } } as never,
+      lamp('hangar-o', 'Hangar, allées ouest', [-5, 3.4, -4.6], [2.6, 4]), lamp('hangar-e', 'Hangar, allées est', [5, 3.4, -4.6], [2.6, 4]),
+      lamp('neon3', 'Néon du hangar, est', [6, 3.4, 4.6], [2.6, 4]), lamp('neon4', 'Néon du hangar, ouest', [-6, 3.4, 4.6], [2.6, 4]),
       sign('hangar-nom', 'HANGAR 3 · NUIT', [-6.6, 2.6, 7.915], 'north', [3.2, 0.5], { background: NAVY }),
       sign('hangar-regle', 'LA NUIT, LE BRUIT EST FACTURÉ', [6.6, 2.4, 7.915], 'north', [2.8, 0.3], { background: YELLOW, color: INK }),
       sign('hangar-heure', 'FIN DE SERVICE : 06 H 00\nIL EST : 03 H 12 (DEPUIS MARDI)', [-9.915, 2.6, 0.6], 'east', [2.4, 0.46], { background: '#14181b', color: '#ff8a5a' }),
