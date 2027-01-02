@@ -12,6 +12,7 @@ import { fixedPosters } from '../content/static-entity';
 import { behindDoors } from '../content/cabinet-doors';
 import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
+import type { RobotDust } from './robot-dust';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -1644,6 +1645,7 @@ export class View {
     this.contact.follow(world.player, world.heading, away ? undefined : this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
+    if (!this.editable) this.followTracks(world, size);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -3582,6 +3584,33 @@ export class View {
     return this.beamLoading ??= this.addBeam();
   }
 
+  /** The prints and the dust of R-01's tracks (docs/257): fetched when it first drives; none in Éco. */
+  private robotDust?: RobotDust;
+  private dustAsked = false;
+  private followTracks(world: World, scale: number) {
+    if (this.profile === 'eco') {
+      if (this.robotDust?.group.visible) this.robotDust.clear();
+      return;
+    }
+    const { wheel } = world.motion;
+    if (!this.robotDust) {
+      if (!this.dustAsked && Math.abs(wheel) > 0.01) {
+        this.dustAsked = true;
+        void import('./robot-dust').then(({ RobotDust }) => {
+          if (this.disposed) return;
+          this.robotDust = new RobotDust();
+          this.scene.add(this.robotDust.group);
+          this.changes++;
+        }, () => undefined);
+      }
+      return;
+    }
+    const under = world.groundEntity;
+    const onFloor = !world.airborne && !world.sinking && this.robot.visible && (under ? under.structure !== undefined && !under.mechanism : Math.abs(world.player[1]) < 0.01);
+    const [x, y, z] = world.player;
+    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds }, this.camera)) this.changes++;
+  }
+
   private async addBeam() {
     const { LampBeam } = await import('./lamp-beam');
     if (this.disposed) return;
@@ -4015,6 +4044,7 @@ export class View {
     this.roomLights.dispose();
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
+    this.robotDust?.dispose();
     this.laserShow?.dispose();
     this.lifeBars?.dispose();
     this.throwAim?.dispose();
