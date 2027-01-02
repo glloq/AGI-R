@@ -47,6 +47,7 @@ export interface Visuals {
   /** Lamps that blink and screens that move on the machines of the decor (docs/257). */
   readonly living: typeof import('./living-machines');
   readonly breeze: typeof import('./breeze');
+  readonly puddles: typeof import('./puddles');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -145,5 +146,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./breeze'),
     needs: ({ text }) => /"model":"(wall-ac|vent-cover|extractor-fan|centrifugal-fan|pedestal-fan|greenhouse-fan)"/.test(text),
+  },
+  puddles: {
+    label: 'flaques d’eau et d’huile',
+    optional: true,
+    load: () => import('./puddles'),
+    needs: ({ text }) => text.includes('"model":"puddle"'),
   },
 });

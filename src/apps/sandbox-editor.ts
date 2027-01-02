@@ -1257,21 +1257,23 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
     ...(host.pickPoint ? { pick: done => host.pickPoint!(done) } : {}),
     play: (id, jets) => host.session().edit.particles(id, jets),
   });
-  /** « Air soufflé » of a grille or a fan (GRAPHISME-10), in « Apparence ». */
-  const breeze = q<HTMLSelectElement>('[data-breeze]');
-  function showBreeze(current: Entity | undefined) {
-    q<HTMLElement>('[data-breeze-label]').hidden = !current || Boolean(current.mechanism) || !(BLOWERS as readonly string[]).includes(current.model ?? '');
-    breeze.value = current?.breeze ?? '';
-  }
-  breeze.addEventListener('change', () => {
-    const current = prop();
-    if (!draft || !current) return;
-    commit({ ...draft, entities: draft.entities.map(item => {
-      if (item.id !== current.id) return item;
-      const next = { ...item, breeze: breeze.value as NonNullable<Entity['breeze']> };
-      if (!breeze.value) delete (next as Entity).breeze;
-      return next;
-    }) }, current.id);
+  /** A choice of « Apparence » only a few objects have: « Air soufflé » of a grille (GRAPHISME-10), « Liquide » of a puddle (11). */
+  const fewHave = ([['breeze', item => (BLOWERS as readonly string[]).includes(item.model ?? '')], ['liquid', item => item.model === 'puddle']] as const satisfies readonly (readonly [string, (item: Entity) => boolean])[]).map(([key, has]) => {
+    const field = q<HTMLSelectElement>(`[data-${key}]`);
+    field.addEventListener('change', () => {
+      const current = prop();
+      if (!draft || !current) return;
+      commit({ ...draft, entities: draft.entities.map(item => {
+        if (item.id !== current.id) return item;
+        const next: Entity = { ...item, [key]: field.value };
+        if (!field.value) delete next[key];
+        return next;
+      }) }, current.id);
+    });
+    return (current: Entity | undefined) => {
+      q<HTMLElement>(`[data-${key}-label]`).hidden = !current || Boolean(current.mechanism) || !has(current);
+      field.value = current?.[key] ?? '';
+    };
   });
   let ambianceShownFor: string | undefined;
   function showAmbiance(current: Entity | undefined) {
@@ -1683,7 +1685,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       + q('[data-object-reactions]').querySelectorAll(':scope > .connection-row').length;
     q<HTMLElement>('[data-links-summary]').textContent = count ? `· ${count}` : '';
     showParticles(current);
-    showBreeze(current);
+    for (const show of fewHave) show(current);
     showSounds(current);
     showAmbiance(current);
     showExtras();

@@ -16,6 +16,7 @@ import type { RoomParticles } from './particles/room';
 import type { RobotDust } from './robot-dust';
 import type { LivingMachines } from './living-machines';
 import type { Breeze } from './breeze';
+import type { Puddles } from './puddles';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -256,6 +257,9 @@ const packable = (entity: Entity) => !entity.surface && !compactModel(entity) &&
 const EYE_EASE_MS = 900;
 
 /** Where the small picture of a camera is drawn over the view (CSS pixels). */
+/** A puddle of the kit, drawn as a wet film (puddles.ts). */
+const wetFloor = (entity: Entity) => entity.model === 'puddle' && !entity.mechanism && !entity.surface;
+
 /** `near`: what stands closer to the camera (m) is cut away. */
 export interface InsetBox { readonly left: number; readonly top: number; readonly width: number; readonly height: number; readonly near?: number }
 
@@ -2281,6 +2285,7 @@ export class View {
     // Relief of the surfaces (MS-5) in Normal and Qualité, flat in Éco. The editor's work light
     // keeps it: only the materials that ask for relief pay for it, and the author sees what he set.
     this.surfaces.setRelief(fullLook(this.profile));
+    this.puddles?.mirror(this.profile !== 'eco');
     this.renderer.domElement.dataset.surfaceRelief = this.surfaces.relief ? 'on' : 'off';
     // The editor keeps every object apart, uncut: its lamps stay computed per pixel.
     this.shadowPlan = this.roomLights.setBudget(this.lookProfile, this.sunOn, lampShadowRule(this.lighting, this.engine, this.darkPlan), !this.editable);
@@ -2513,7 +2518,7 @@ export class View {
     const packed = own ? this.lease.adopt(own.object) : instance && this.lease.adopt(instance);
     if (own && packed) this.surfaces.grains.applyModel(packed);
     const source = glb ?? packed;
-    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id)) {
+    if (!source && (isStatic(entity) || this.fixedPosters.has(entity.id)) && !this.editable && !this.animated.has(entity.id) && !this.breeze?.moved.has(entity.id) && !(wetFloor(entity) && visuals.loaded('puddles'))) {
       if (entity.mechanism?.type === 'conveyor') {
         const belt = new (visuals.get('machines').BeltVisual)({ ...entity, mechanism: entity.mechanism });
         this.staticBelts.push({ entity, belt });
@@ -2613,6 +2618,7 @@ export class View {
       object.rotation.set((entity.tilt?.[0] ?? 0) * Math.PI / 2, (entity.yaw ?? 0) * Math.PI / 2, (entity.tilt?.[1] ?? 0) * Math.PI / 2, 'ZXY');
     } else {
       ({ object, indicator } = this.kit.instantiate(entity));
+      if (wetFloor(entity)) this.dressPuddle(entity, object);
     }
     object.position.set(...entity.position);
     // A free angle on top of the quarter turns (imported GLB nodes carry their own rotation).
@@ -2711,6 +2717,22 @@ export class View {
     if (!compact && outlinedEntity(entity)) this.outlines.add(object, this.inkKey(entity));
     this.reflectionsDirty = true;
     return true;
+  }
+
+  /** A puddle takes its film (GRAPHISME-11) in place of the blot of the kit; in the Lab, once its module is there. */
+  private dressPuddle(entity: Entity, object: T.Object3D) {
+    const module = visuals.loaded('puddles');
+    if (!module) {
+      void visuals.loadOne('puddles').then(() => {
+        if (this.disposed || !this.dynamic.some(item => item.object === object)) return;
+        this.dressPuddle(entity, object);
+        this.changes++;
+      }, () => undefined);
+      return;
+    }
+    if (!this.puddles) this.zoneResources.push(this.puddles = new module.Puddles(this.profile !== 'eco'));
+    object.clear();
+    object.add(this.puddles.build(entity));
   }
 
   /**
@@ -3619,6 +3641,7 @@ export class View {
   private living?: LivingMachines;
   /** What the grilles blow on (GRAPHISME-10), in the game only. */
   private breeze?: Breeze;
+  private puddles?: Puddles;
   private dustAsked = false;
   private landingsSeen = 0;
   /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
