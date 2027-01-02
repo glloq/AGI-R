@@ -1,3 +1,4 @@
+import { DEFAULT_VIEW, isWindow, sillOf, throughGlass, WINDOW_VIEW_SPECS } from '../content/windows';
 import * as T from 'three';
 import { ductBend, inRoom, litShafts, roomCeilingY, roomRects, roomTint } from '../content/room-rects';
 import { LAMP_CORE } from '../content/light-shape';
@@ -345,19 +346,25 @@ export function spills(plan: Pick<FloorPlan, 'rooms' | 'doors'>, dark: readonly 
     const storey = roomStorey(door);
     const sides = [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].map(([dx, dz]) => roomAt(door.x + dx!, door.z + dz!, storey)).filter(index => index >= 0);
     const rooms = [...new Set(sides)];
-    if (rooms.length !== 2) continue;
-    const [a, b] = rooms.map(index => tints[index]!) as [readonly [number, number, number], readonly [number, number, number]];
+    const glass = isWindow(door);
+    // Through a window, the colour of its glass; with nothing behind, the light of its view (docs/259).
+    const outdoors = glass && rooms.length === 1 ? WINDOW_VIEW_SPECS[door.view ?? DEFAULT_VIEW].light : undefined;
+    if (rooms.length !== 2 && !outdoors) continue;
+    const [a, b] = [...rooms.map(index => tints[index]!), ...(outdoors ? [outdoors] : [])] as [readonly [number, number, number], readonly [number, number, number]];
     if (Math.abs(luma(a) - luma(b)) < 0.1) continue;
     const kind = door.kind ?? 'passage';
     const lit = luma(a) > luma(b);
+    // Out of the level: nothing to light there.
+    if (outdoors && lit) continue;
     // The opening's rectangle: across X when the rooms lie on either side along X.
     const acrossX = roomAt(door.x + 0.3, door.z, storey) !== roomAt(door.x - 0.3, door.z, storey);
+    const light = lit ? a : b;
     const width = door.width ?? 0.9;
     const height = door.height ?? 2.1;
-    const floor = (storey ? storeyFloor(plan as Storeyed, storey) : 0) + Math.max(...rooms.map(index => plan.rooms[index]!.elevation ?? 0));
+    const floor = (storey ? storeyFloor(plan as Storeyed, storey) : 0) + Math.max(...rooms.map(index => plan.rooms[index]!.elevation ?? 0)) + sillOf(door);
     found.push({
       x: door.x, z: door.z + storey * fold.stride, y: floor + height / 2, half: acrossX ? [0, height / 2, width / 2] : [width / 2, height / 2, 0],
-      reach: spillReach(Math.max(width, height)), tint: lit ? a : b, room: rooms[lit ? 1 : 0]! + 1, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}),
+      reach: spillReach(Math.max(width, height)), tint: glass ? throughGlass(light, door.tint) : light, room: rooms[lit ? 1 : 0]! + 1, ...(kind === 'door' || kind === 'sliding' ? { leaf: `plan-door-${door.id}` } : {}),
     });
     if (found.length === MAX_SPILLS) break;
   }

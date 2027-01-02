@@ -33,6 +33,11 @@ const USES: Readonly<Record<string, Use>> = {
     'un clic sur la porte dans la vue.',
     'taille, encadrement, ouverture et modèle prennent la place de ce texte. Glissez la porte le long du mur.',
   ],
+  windows: [
+    'choisissez un modèle, puis cliquez un mur dans la vue, à la hauteur voulue ; entre deux pièces, on voit l’autre ; sur un mur extérieur, la fenêtre montre la vue choisie (jour, nuit, mur d’en face…).',
+    'un clic sur la fenêtre dans la vue, ou sur son nom dans la liste de l’outil.',
+    'taille, hauteur du bas, modèle, vitre et vue prennent la place de ce texte. Glissez la fenêtre sur le mur, Suppr la retire.',
+  ],
   stairs: [
     'entre deux étages, choisissez une cage ou un ascenseur, puis cliquez près d’un mur : il se colle dehors, son entrée vers la pièce (l’étage du dessus s’ajoute s’il manque). Un escalier simple ou un modèle se pose d’un clic dans la pièce.',
     'un clic sur l’escalier ou l’ascenseur dans la vue.',

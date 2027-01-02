@@ -38,7 +38,7 @@ export function soundBarriers(entities: Room['entities']) {
   const bottom = (entity: Entity) => entity.position[1] - entity.size[1] / 2;
   const floors = entities.filter(entity => entity.solid && entity.structure === 'floor');
   const ground = Math.min(...floors.map(entity => bottom(entity) + entity.size[1]));
-  const barriers = entities.filter(entity => entity.solid && entity.form?.shape !== 'stair-rail' && (
+  const barriers = entities.filter(entity => entity.solid && entity.form?.shape !== 'stair-rail' && entity.window?.look !== 'bars' && (
     entity.structure === 'wall' || entity.structure === 'lintel' || entity.structure === 'door' ||
     entity.mechanism?.type === 'door' ||
     (isSoundSlab(entity) && !entity.colliders && entity.size[1] >= 0.05 && entity.size[1] <= 0.5 && bottom(entity) >= ground + SLAB_CLEARANCE) ||

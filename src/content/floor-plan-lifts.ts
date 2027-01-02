@@ -1,3 +1,4 @@
+import { isWindow } from './windows';
 import { DOOR_LOOK_SPECS, roomRects } from './floor-plan-data';
 import { roomCeilingY, roomFloorY } from './room-rects';
 import { numberedName } from './numbered-name';
@@ -171,7 +172,7 @@ function landingDoors(plan: FloorPlan, lift: PlanLift, storey: number, built: re
   const shaft = shaftOf(plan, lift, storey);
   if (!shaft) return [];
   const rect = roomRects(shaft)[0]!;
-  return plan.doors.filter(door => (door.storey ?? 0) === storey && sideOf(rect, door) && built.some(entity => entity.id === `plan-door-${door.id}`)).slice(0, 2);
+  return plan.doors.filter(door => !isWindow(door) && (door.storey ?? 0) === storey && sideOf(rect, door) && built.some(entity => entity.id === `plan-door-${door.id}`)).slice(0, 2);
 }
 
 /** A point on the face of the landing's wall outside the shaft: `along` the wall from the door's middle, `out` off it. */

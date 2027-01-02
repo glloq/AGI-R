@@ -1,3 +1,4 @@
+import { isWindow } from '../../content/windows';
 import { doorClimbs, doorPlacement, ductThrough, floorPlanEntities, LAMP_LOOK_SPECS, leadsNowhere, partitionBoxes, planLamps, planSegments, roomArea, roomAt, roomRects, THEME_LIGHTS, type OpeningKind, type WallRun } from '../../content/floor-plan';
 import { roomFloorY } from '../../content/room-rects';
 import { stairsShape } from '../../content/floor-plan-storeys';
@@ -67,7 +68,7 @@ export const RESOURCE_SHADES: Readonly<Record<ResourceShade, string>> = {
 };
 
 const ROOM_COLOURS = ['#3f6274', '#5b6f4f', '#6e5a7a', '#7a6248', '#4f6f74', '#6d6d4b', '#55607d', '#7a4f5c'];
-const OPENING_COLOURS: Record<OpeningKind, string> = { passage: '#f2a541', door: '#b0673a', sliding: '#c98b4a', arch: '#7fd0e6', crawl: '#e6d27f' };
+const OPENING_COLOURS: Record<OpeningKind, string> = { passage: '#f2a541', door: '#b0673a', sliding: '#c98b4a', arch: '#7fd0e6', crawl: '#e6d27f', window: '#8fc7ff' };
 const VALID = '#6fd08c';
 const INVALID = '#e0605a';
 const fixed = (value: number) => Number(value.toFixed(2));
@@ -655,9 +656,9 @@ export function drawPlan(ctx: CanvasRenderingContext2D, size: CanvasSize, view: 
     const place = doorPlacement(plan, door);
     if (!place) continue;
     // A low passage a duct runs through (PL-10d) leads into the duct.
-    const nowhere = leadsNowhere(plan, door, runs) && !ductThrough(plan, door, runs);
+    const nowhere = !isWindow(door) && leadsNowhere(plan, door, runs) && !ductThrough(plan, door, runs);
     ctx.strokeStyle = selection?.kind === 'door' && selection.id === door.id ? '#ffffff' : nowhere ? '#8a8f94' : OPENING_COLOURS[door.kind];
-    ctx.lineWidth = door.kind === 'crawl' ? 2 : door.kind === 'door' || door.kind === 'sliding' ? 6 : 4;
+    ctx.lineWidth = door.kind === 'crawl' || isWindow(door) ? 2 : door.kind === 'door' || door.kind === 'sliding' ? 6 : 4;
     ctx.setLineDash(door.kind === 'arch' ? [5, 3] : nowhere ? [3, 3] : []);
     line(place.axis, place.line, place.from, place.to);
     ctx.setLineDash([]);

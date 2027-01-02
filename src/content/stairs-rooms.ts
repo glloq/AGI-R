@@ -1,3 +1,4 @@
+import { isWindow } from './windows';
 import { stairsShape, storeyCount } from './floor-plan-storeys';
 import { numberedName } from './numbered-name';
 import { intersection, type Rect } from './plan-rects';
@@ -36,7 +37,7 @@ function needs(plan: FloorPlan, item: Stairs, ahead: number): { below: Rect; abo
   return { below: strip(-ahead, run), above: strip(run, run + ahead) };
 }
 /** The floor before the openings of a storey, on both sides of their wall. */
-const thresholds = (plan: FloorPlan, storey: number, reach: number): Rect[] => plan.doors.filter(door => storeyOf(door) === storey)
+const thresholds = (plan: FloorPlan, storey: number, reach: number): Rect[] => plan.doors.filter(door => storeyOf(door) === storey && !isWindow(door))
   .map(door => ({ x: door.x - reach, z: door.z - reach, width: 2 * reach, depth: 2 * reach }));
 
 function slid(plan: FloorPlan, item: Stairs, home: readonly Rect[]): Stairs | undefined {

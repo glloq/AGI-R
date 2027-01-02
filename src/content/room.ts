@@ -19,6 +19,7 @@ import { clipIds } from './screen-clips';
 import { aiCastIds } from './ai-cast';
 import { VOICE_LIMITS, voiceBases } from './voix/voices';
 import { scoreSettingsSchema } from './score-board';
+import { SILL, WINDOW_LOOKS, WINDOW_VIEWS } from './windows';
 import { SPEAKER_REACH_LIMITS, ZIA_ZONES, ziaRepliesSchema } from './zia';
 import { GENERATIONS } from './mini-game-generations';
 import { ALL_MINI_GAME_IDS, validCatalogue, MINI_GAME_SIZES, WINDOW_FRAMES, WINDOW_SIZES } from './mini-games';
@@ -1508,11 +1509,11 @@ export const floorPlanSchema = z.strictObject({
   /**
    * Openings between rooms: `passage` (opening and lintel), `door` (a door leaf that rises when
    * its signal is on), `sliding` (a leaf that slides into the wall), `arch` (up to the ceiling, no
-   * lintel), `crawl` (low passage for the robot).
+   * lintel), `crawl` (low passage for the robot), `window` (windows.ts: seen through, never walked through).
    */
   doors: z.array(z.strictObject({
     id, storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), x: coordinate, z: coordinate,
-    kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl']), 'passage'),
+    kind: z._default(z.enum(['passage', 'door', 'sliding', 'arch', 'crawl', 'window']), 'passage'),
     width: z._default(num(0.4, 8), 0.9), height: z._default(num(0.3, 7.5), 2.1),
     /** A door or sliding door opens by itself while the robot is near (true) or on a signal. */
     auto: z._default(z.boolean(), true),
@@ -1540,6 +1541,13 @@ export const floorPlanSchema = z.strictObject({
     climb: z.optional(z.boolean()),
     /** A guard rail across an opening that gives onto a drop (PIECES-23), on the side of the void. */
     rail: z.optional(z.literal(true)),
+    /**
+     * A window (lot FENETRES-1, docs/259, optional): the height of its foot over the floor, what it is made of, and
+     * what is seen through it while no room is behind. Its `frame` colours its bars, its `tint` its glass.
+     */
+    sill: z.optional(num(SILL.min, SILL.max)),
+    pane: z.optional(z.enum(WINDOW_LOOKS)),
+    view: z.optional(z.enum(WINDOW_VIEWS)),
   })).check(z.maxLength(64)),
 });
 export type FloorPlan = z.output<typeof floorPlanSchema>;
@@ -2062,6 +2070,8 @@ export const roomDocumentSchema = z.strictObject({
       play: z.optional(id),
       move: z.optional(id),
     })),
+    /** A window (docs/259): drawn by its own lot from its box, its front to a room; `view`: what it shows with nothing behind. */
+    window: z.optional(z.strictObject({ look: z.enum(WINDOW_LOOKS), glass: z.optional(color), view: z.optional(z.enum(WINDOW_VIEWS)) })),
     /**
      * Slime (SLIME-1, docs/147, optional, no schema bump): a solid prop that goes after R-01 when it
      * sees it. `curious` stops to watch it, `hunter` comes up to it. Its moves are the world's.

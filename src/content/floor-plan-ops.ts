@@ -27,6 +27,9 @@ const NARROWEST = 0.5;
 const round = (value: number) => Math.round(value * 1000) / 1000;
 const snap = (value: number, step: number) => (step > 0 ? round(Math.round(value / step) * step) : round(value));
 
+/** The settings of a window put in a wall (`windows.ts`). */
+export type WindowPick = Partial<Pick<FloorPlan['doors'][number], 'height' | 'sill' | 'pane' | 'view' | 'tint' | 'frame'>>;
+
 export interface StrokeOptions {
   /** Grid step (m; 0 = free). */
   readonly step: number;
@@ -42,6 +45,8 @@ export interface StrokeOptions {
   readonly motion?: DoorMotion | undefined;
   readonly flip?: boolean | undefined;
   readonly width: number;
+  /** What a new window is given (docs/259). */
+  readonly window?: WindowPick;
   /** Finishes and theme of a new room (the chosen room, or the last one). */
   readonly model?: PlanRoom;
 }
@@ -129,22 +134,22 @@ function checked(make: () => FloorPlan): { plan: FloorPlan } | { reason: string 
   }
 }
 
-function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, wanted: OpeningKind, look?: DoorLook, motion?: DoorMotion, flip?: boolean): Stroke {
+function opening(plan: FloorPlan, segment: Segment, centre: number, width: number, wanted: OpeningKind, look?: DoorLook, motion?: DoorMotion, flip?: boolean, window?: WindowPick): Stroke {
   const shown = { axis: segment.axis, line: segment.line, from: centre - width / 2, to: centre + width / 2 };
   // On an outside wall nothing is behind: a passage or an arch is posed as a door, shut until a
   // room is added behind it (a hole would let R-01 out of the level); a low passage keeps its
   // kind, shut by a robot flap.
   const outside = !segment.before || !segment.after;
   const kind: OpeningKind = outside && !mayLeadNowhere({ kind: wanted }) ? 'door' : wanted;
-  const note = !outside ? undefined : kind === 'crawl' ? 'Chatière fermée : aucune pièce derrière' : kind === wanted ? 'Porte fermée : aucune pièce derrière' : 'Mur extérieur : posée en porte fermée (aucune pièce derrière)';
-  const id = nextId('porte', plan.doors);
+  const note = !outside ? undefined : kind === 'window' ? 'Aucune pièce derrière : la fenêtre montre la vue choisie' : kind === 'crawl' ? 'Chatière fermée : aucune pièce derrière' : kind === wanted ? 'Porte fermée : aucune pièce derrière' : 'Mur extérieur : posée en porte fermée (aucune pièce derrière)';
+  const id = nextId(kind === 'window' ? 'fenetre' : 'porte', plan.doors);
   const height = kind === 'arch' ? plan.height : Math.min(OPENING_DEFAULTS[kind].height, round(plan.height - 0.2));
   const at = segment.axis === 'x' ? { x: centre, z: segment.line } : { x: segment.line, z: centre };
   // The chosen look, when it fits (a flap needs a low passage leading nowhere; a bricked doorway too).
   const fits = look && doorLook({ kind, look }, outside) === look;
-  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(motion && (kind === 'door' || kind === 'sliding' || (kind === 'crawl' && fits)) && doorMotionsFor(fits ? look : undefined).includes(motion) ? { motion } : {}), ...(flip && (kind !== 'crawl' || fits) ? { flip: true as const } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}) }] });
+  const next = floorPlanSchema.parse({ ...plan, doors: [...plan.doors, { id, ...at, kind, width, height, ...(fits ? { look } : {}), ...(motion && (kind === 'door' || kind === 'sliding' || (kind === 'crawl' && fits)) && doorMotionsFor(fits ? look : undefined).includes(motion) ? { motion } : {}), ...(flip && (kind !== 'crawl' || fits) ? { flip: true as const } : {}), ...(OPENING_FRAMES[kind] !== 'none' ? { frame: OPENING_FRAMES[kind] } : {}), ...(kind === 'window' ? window : {}) }] });
   const problem = problemOf(next);
-  if (problem) return { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture'), segment: shown };
+  if (problem) return { kind: 'invalid', reason: problem.replace(/^La porte \d+/, 'L’ouverture').replace(/^La fenêtre \d+/, 'La fenêtre'), segment: shown };
   return note ? { kind: 'opening', segment: shown, plan: next, id, note } : { kind: 'opening', segment: shown, plan: next, id };
 }
 
@@ -368,7 +373,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
   if (length < options.click) {
     if (!start) return { kind: 'none' };
     const along = start.axis === 'x' ? a[0] : a[1];
-    return opening(plan, start, snap(along, half), options.width, options.opening, options.look, options.motion, options.flip);
+    return opening(plan, start, snap(along, half), options.width, options.opening, options.look, options.motion, options.flip, options.window);
   }
   // Along the wall it started on: the opening is as wide as the stroke.
   if (start) {
@@ -376,7 +381,7 @@ export function interpretStroke(input: FloorPlanInput, a: Point, b: Point, optio
     const acrossB = start.axis === 'x' ? b[1] : b[0];
     if (Math.abs(acrossB - start.line) <= reach && Math.abs(alongB - alongA) >= 0.4) {
       const width = Math.max(0.4, snap(Math.abs(alongB - alongA), half));
-      return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening, options.look, options.motion, options.flip);
+      return opening(plan, start, snap((alongA + alongB) / 2, half), width, options.opening, options.look, options.motion, options.flip, options.window);
     }
   }
   // From one wall of a room to an opposite wall of the same room: a partition across it.

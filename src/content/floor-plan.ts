@@ -1,3 +1,4 @@
+import { DEFAULT_VIEW, hidesBehind, isWindow, SILL, sillOf, windowLook } from './windows';
 import { FLOOR_ZONE, zoneLayers, zonePieces } from './floor-zones';
 import { holesOf, panelsOf, partLengths } from './wall-openings';
 import { WALL_BASE, wallBaseRuns, wallPieces, type WallGap } from './wall-bases';
@@ -6,7 +7,7 @@ import { withDuctTubes } from './duct-tubes';
 import { DUCT, ductHeight, ductLevels, ductsTouch, levelAlong, DUCT_DECK, autoHatchLinks, gateLinks, isGateZone, trapGrateLinks, ductEnds, isHatchReader, keyHatchLinks, ductEntities, ductFootprint, ductLowOver, ductProblem, ductRamps, junctionAt, portalEntities, portalPlacement, wallHoles, type DuctSurroundings } from './floor-plan-ducts';
 import { ductBeltLabel, ductBeltRun, isDuctBelt } from './duct-belt';
 import { kitColors } from './asset-kit';
-import { FRAME_SIZES, frameFor } from './opening-frame';
+import { FRAME_SIZES, FRAME_STYLES, frameFor } from './opening-frame';
 import { coreDoorProblems, settledCores } from './core-doors';
 import { fittedStairs } from './stairs-fit';
 import { crossStoreyProblems, otherDucts, withShaftHoles, fallRoofHoles, tallRoomOf, withCoreHeights, withTallPosts, withTallRooms, stairsShape, storeyBelow, withOpeningFalls, storeyCount, storeyElevation, storeyEntities, storeyLabel, storeyPlan, withStairs, withStoreyFalls, withStoreyPortals } from './floor-plan-storeys';
@@ -195,7 +196,7 @@ export const isLeaf = (door: Pick<PlanDoor, 'kind'>) => door.kind === 'door' || 
  * Openings allowed on an outside wall, shut while nothing is behind them: a door leaf, or a low
  * passage for the robot (closed by the kit's robot flap, `robot-flap`).
  */
-export const mayLeadNowhere = (door: Pick<PlanDoor, 'kind'>) => isLeaf(door) || door.kind === 'crawl';
+export const mayLeadNowhere = (door: Pick<PlanDoor, 'kind'>) => isLeaf(door) || door.kind === 'crawl' || isWindow(door);
 
 /** Splits every edge line into runs of wall and door openings, each with the rooms on its sides. */
 export function planSegments(plan: FloorPlan): Segment[] {
@@ -322,7 +323,7 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
   const segments = planSegments(plan);
   const spans: { axis: string; line: number; from: number; to: number }[] = [];
   plan.doors.forEach((door, index) => {
-    const name = `La porte ${index + 1}`;
+    const name = `${isWindow(door) ? 'La fenêtre' : 'La porte'} ${index + 1}`;
     if (plan.doors.findIndex(item => item.id === door.id) !== index) problems.push(`${name} reprend l’identifiant « ${door.id} ».`);
     const at = doorPlacement(plan, door);
     if (!at) {
@@ -336,7 +337,7 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
     const high = low && pieces0(segments, door).find(room => room.elevation);
     if (low && high && low !== high) problems.push(`${name} : « ${low.label} » (${metres(roomCeilingY(plan, low))} m) est trop basse pour donner sur « ${high.label} », posée à ${metres(high.elevation!)} m : montez son plafond à ${metres(base + door.height + 0.05)} m au moins.`);
     else if (door.kind !== 'arch' && base + door.height > ceiling - 0.05) problems.push(base > EPS
-      ? `${name}, posée sur un sol surélevé de ${Math.round(base * 100)} cm, dépasse le haut des murs (${ceiling} m) : baissez-la.`
+      ? `${name}, ${isWindow(door) ? 'dont le bas est à' : 'posée sur un sol surélevé de'} ${Math.round(base * 100)} cm, dépasse le haut des murs (${ceiling} m) : baissez-la.`
       : `${name} est plus haute que les murs (${ceiling} m).`);
     const pieces = segments.filter(item => item.door === door);
     const covered = pieces.reduce((sum, item) => sum + item.to - item.from, 0);
@@ -352,7 +353,7 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
       item.line > at.from - plan.wall - EPS && item.line < at.to + plan.wall + EPS);
     if (crossing.length) problems.push(`${name} est trop près d’un angle de mur : éloignez-la d’au moins ${plan.wall} m.`);
     if (spans.some(other => other.axis === at.axis && Math.abs(other.line - at.line) < EPS && other.from < at.to - EPS && other.to > at.from + EPS)) {
-      problems.push(`${name} chevauche une autre porte.`);
+      problems.push(`${name} chevauche une autre ouverture.`);
     }
     spans.push({ axis: at.axis, line: at.line, from: at.from, to: at.to });
   });
@@ -616,7 +617,7 @@ function sunkInto(door: PlanDoor, segments: readonly Segment[]) {
   return { first, side, room, core, rise };
 }
 
-/** Height of the sill of an opening: the floor of the higher of its two rooms. */
+/** Height of the foot of an opening: the floor of the higher of its two rooms, and the sill of a window over it. */
 export function doorBase(door: PlanDoor, segments: readonly Segment[]) {
   const sunk = sunkInto(door, segments);
   if (sunk) return roomFloorY(sunk.core);
@@ -631,7 +632,7 @@ export function doorBase(door: PlanDoor, segments: readonly Segment[]) {
     const sides = [item.before, item.after].filter(Boolean).map(room => roomFloorY(room));
     base = crawl ? Math.min(base, ...sides) : Math.max(base, ...sides);
   }
-  return Number.isFinite(base) ? Math.max(base, set) : 0;
+  return Number.isFinite(base) ? Math.max(base, set) + sillOf(door) : 0;
 }
 
 /** What fills an opening under its sill, and the way up from each lower room. */
@@ -640,6 +641,8 @@ export interface DoorClimb {
   readonly base: number;
   /** What stands under the opening: from `low` up to `base`, a wall (`wall`) when nobody climbs it. */
   readonly sill?: { readonly rect: Rect; readonly room: PlanRoom; readonly low: number; readonly wall: boolean };
+  /** A window: what stands under it is the wall, on every side. */
+  readonly window?: true;
   readonly steps: readonly { readonly rect: Rect; readonly slope: '+x' | '-x' | '+z' | '-z'; readonly stairs: boolean; readonly bottom: number; readonly room: PlanRoom; readonly side: 0 | 1;
     /** Sunk into the raised floor of `room`: what is opened in it, the flat floor before the opening included. */
     readonly notch?: Rect }[];
@@ -688,7 +691,7 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
       continue;
     }
     const steps: DoorClimb['steps'][number][] = [];
-    ([first.before, first.after] as const).forEach((room, side) => {
+    if (!isWindow(door)) ([first.before, first.after] as const).forEach((room, side) => {
       if (!room || roomFloorY(room) >= base - EPS) return;
       const rise = base - roomFloorY(room);
       if (!(door.climb ?? rise <= CLIMB.most + EPS)) return;
@@ -699,7 +702,7 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
       if (room.core !== undefined && door.climb === undefined && subtractAll([rect], roomRects(room)).length) return;
       steps.push({ rect, slope: `${side === 0 ? '+' : '-'}${axis}` as '+x', stairs, bottom: roomFloorY(room), room, side: side as 0 | 1 });
     });
-    climbs.push({ door, base, sill: { rect: across(first.line - half, first.line + half), room: higher, low: segmentBottom(first), wall: Boolean(first.before?.elevation || first.after?.elevation) }, steps });
+    climbs.push({ door, base, sill: { rect: across(first.line - half, first.line + half), room: higher, low: segmentBottom(first), wall: isWindow(door) || Boolean(first.before?.elevation || first.after?.elevation) }, ...(isWindow(door) ? { window: true as const } : {}), steps });
   }
   return climbs;
 }
@@ -724,7 +727,7 @@ export function withStepsOnlyAsked(before: FloorPlan, after: FloorPlan): FloorPl
  */
 export function doorDrops(plan: FloorPlan, door: PlanDoor, segments: readonly Segment[] = planSegments(plan)): (0 | 1)[] {
   const first = segments.find(item => item.door === door);
-  if (!first) return [];
+  if (!first || isWindow(door)) return [];
   const base = doorBase(door, segments);
   return ([0, 1] as const).filter(side => {
     const room = side ? first.after : first.before;
@@ -775,7 +778,8 @@ function skirtingBoards(plan: FloorPlan, segments: readonly Segment[]): Skirting
   const half = plan.wall / 2;
   const feet = [...skirtedFeet(plan, segments).flatMap(foot => foot.boxes), ...frameFootprints(plan, segments)];
   for (const segment of segments) {
-    if (segment.kind !== 'wall') continue;
+    // It goes on under a window that stands over it.
+    if (segment.kind !== 'wall' && !(isWindow(segment.door!) && [segment.before, segment.after].every(room => !room?.skirting || roomFloorY(room) + skirtingLook(room)!.height <= doorBase(segment.door!, segments)))) continue;
     ([[segment.before, -1], [segment.after, 1]] as const).forEach(([room, side]) => {
       if (!room?.skirting) return;
       const style = skirtingLook(room)!;
@@ -832,7 +836,7 @@ function skirtedFeet(plan: FloorPlan, segments: readonly Segment[]): { id: strin
 /** The frames of the plan's openings (GR-8): each framed door's opening along its wall. */
 function doorFrames(plan: FloorPlan, segments: readonly Segment[]) {
   return plan.doors.flatMap(door => {
-    if (!door.frame || door.frame === 'none') return [];
+    if (!door.frame || door.frame === 'none' || isWindow(door)) return [];
     const pieces = segments.filter(item => item.door === door);
     if (!pieces.length) return [];
     const first = pieces[0]!;
@@ -1060,7 +1064,7 @@ function structureCount(plan: FloorPlan, segments: readonly Segment[], tower?: D
   const lintels = openings.filter(item => hasLintel(plan, item.door!, doorBase(item.door!, segments), segmentHeight(plan, item))).length;
   const climbs = doorClimbs(plan, segments).reduce((sum, climb) => sum + 1 + climb.steps.length, 0);
   const hasLeaf = hasLeafIn(plan, segments);
-  const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
+  const leaves = new Set(openings.filter(item => hasLeaf(item.door!) || isWindow(item.door!) || (item.door!.kind === 'crawl' && leadsNowhere(plan, item.door!, segments) && !ductThrough(plan, item.door!, segments))).map(item => item.door!.id)).size;
   const zones = plan.doors.filter(door => hasLeaf(door) && door.auto && !leadsNowhere(plan, door, segments)).length;
   const around = plan.ducts.length ? ductSurroundings(plan, segments, tower) : undefined;
   const partitions = plan.partitions.reduce((sum, partition) => sum + (partition.openings ? partitionPanels(plan, partition, roomHeight(plan, partitionRoom(plan, partition)), segments) : partitionBoxes(plan, partition, segments)).length, 0);
@@ -1564,6 +1568,23 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       position: leaf.position, size: leaf.size, ...drawn, mechanism: leaf.mechanism,
     } as Entity)));
   }
+  // Windows (docs/259): one box across the opening, drawn by their own lot. It stops R-01, not the light nor the sight.
+  for (const door of plan.doors.filter(isWindow)) {
+    const pieces = segments.filter(item => item.door === door);
+    const first = pieces[0];
+    if (!first) continue;
+    const from = Math.min(...pieces.map(item => item.from)), to = Math.max(...pieces.map(item => item.to));
+    const centre = round(doorBase(door, segments) + door.height / 2), look = windowLook(door);
+    const yaw = looked('', first).yaw;
+    entities.push({
+      id: `plan-door-${door.id}`, label: nameOf(`Fenêtre · ${doorRooms(plan, door, segments)}`), structure: 'door', solid: true, castShadow: false,
+      position: first.axis === 'x' ? [(from + to) / 2, centre, first.line] : [first.line, centre, (from + to) / 2],
+      size: first.axis === 'x' ? [to - from, door.height, wall] : [wall, door.height, to - from],
+      ...(yaw ? { yaw } : {}), color: door.frame && door.frame !== 'none' ? FRAME_STYLES[door.frame].tint : FRAME_STYLES.dark.tint,
+      window: { look, ...(door.tint ? { glass: door.tint } : {}), ...(leadsNowhere(plan, door, segments) ? { view: door.view ?? DEFAULT_VIEW } : {}) },
+      ...(hidesBehind(door) ? {} : { mesh: { optics: false } }),
+    } as Entity);
+  }
   // Pillars: floor to ceiling, in the wall finish (or tint) of their room, in their shape.
   for (const pillar of plan.pillars) {
     const room = roomAt(plan, pillar.x, pillar.z);
@@ -1583,12 +1604,14 @@ function storeyFloorEntities(plan: FloorPlan, roofHoles: Readonly<Record<string,
       const position: Vec3 = [round(sill.rect.x + sill.rect.width / 2), round((sill.low + base) / 2), round(sill.rect.z + sill.rect.depth / 2)];
       const size: Vec3 = [sill.rect.width, round(base - sill.low), sill.rect.depth];
       const walls = sill.wall ? wallSurface(plan, position, size) : undefined;
-      entities.push({
-        id: `plan-sill-${door.id}`, label: nameOf(`Seuil · ${doorRooms(plan, door, segments)}`), structure: 'floor', solid: true,
+      const under = {
+        id: `plan-sill-${door.id}`, label: nameOf(`${climb.window ? 'Allège' : 'Seuil'} · ${doorRooms(plan, door, segments)}`), structure: climb.window ? 'wall' : 'floor', solid: true,
         position, size, color: colourOf(sill.wall ? sill.room.walls : sill.room.floor, '#6f7a80'),
         // Under an opening high in a wall, the wall goes on: only its top is the floor of the room behind.
-        surface: walls ? { ...walls, faces: { ...walls.faces, top: finishOf(sill.room.floor) } } : finishOf(sill.room.floor),
-      } as Entity);
+        surface: !walls ? finishOf(sill.room.floor) : climb.window ? walls : { ...walls, faces: { ...walls.faces, top: finishOf(sill.room.floor) } },
+      } as Entity;
+      const { axis, line } = segments.find(item => item.door === door)!;
+      entities.push(...(climb.window ? withDuctHoles(under, pierced.ducts, axis, line, wall) : [under]));
     }
     for (const step of climb.steps) {
       const rise = round(base - step.bottom);
@@ -2401,6 +2424,16 @@ export function planWithMovedDoors(before: Pick<Room, 'entities' | 'floorPlan'>,
     if (!door || !at) continue;
     const k = at.axis === 'x' ? 0 : 2;
     const delta = entity.position[k]! - was.position[k]!;
+    // A window goes up and down its wall too (docs/259).
+    const up = entity.position[1] - was.position[1];
+    if (isWindow(door) && Math.abs(up) > EPS) {
+      const sill = Math.min(SILL.max, Math.max(SILL.min, Math.round((sillOf(door) + up) * 100) / 100));
+      const next = { ...plan, doors: plan.doors.map(item => (item === door ? { ...item, sill } : item)) };
+      if (!checkFloorPlan(next).length) {
+        plan = next;
+        moved = true;
+      }
+    }
     if (Math.abs(delta) < EPS) continue;
     done.add(door.id);
     // As far as the plan allows: off the corners and the other openings (else a shorter slide).

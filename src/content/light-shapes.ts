@@ -1,3 +1,4 @@
+import { isWindow } from './windows';
 import { doorBase, planSegments, roomAtPoint, roomHeight, type Segment } from './floor-plan';
 import { storeyElevation, storeyOf, storeyPlan } from './floor-plan-storeys';
 import { outlineSides } from './floor-plan-voids';
@@ -45,7 +46,7 @@ function openingsOf(own: FloorPlan, segments: readonly Segment[] = planSegments(
   return own.doors.flatMap(door => {
     const pieces = segments.filter(item => item.door === door), first = pieces[0];
     if (!first) return [];
-    const { jamb, head } = door.frame && door.frame !== 'none' ? FRAME_SIZES[door.kind === 'crawl' ? 'crawl' : 'door'] : { jamb: 0, head: 0 };
+    const { jamb, head } = door.frame && door.frame !== 'none' && !isWindow(door) ? FRAME_SIZES[door.kind === 'crawl' ? 'crawl' : 'door'] : { jamb: 0, head: 0 };
     const base = doorBase(door, segments);
     return [{ door: door.id, axis: first.axis, line: first.line, base, top: base + door.height + head, rooms: [first.before?.id, first.after?.id],
       from: Math.min(...pieces.map(item => item.from)) - jamb, to: Math.max(...pieces.map(item => item.to)) + jamb }];
@@ -66,6 +67,8 @@ export function doorOutline(plan: FloorPlan, doorId: string, roomId: string): Tu
   const { axis, line, base } = opening, inward = opening.rooms[1] === roomId ? 1 : -1;
   const [from, to, top] = [opening.from - LIGHT_SHAPE.around, opening.to + LIGHT_SHAPE.around, opening.top + LIGHT_SHAPE.around];
   const at = (along: number, y: number) => onWall(axis, line, plan.wall / 2, inward, storeyElevation(plan, storeyOf(door)), along, y);
+  // All round a window, over its sill; a door stands on the floor.
+  if (isWindow(door)) return [[from, base - LIGHT_SHAPE.around], [from, top], [to, top], [to, base - LIGHT_SHAPE.around], [from, base - LIGHT_SHAPE.around]].map(([along, y]) => at(along!, y!));
   return [at(from, base + LIGHT_SHAPE.around), at(from, top), at(to, top), at(to, base + LIGHT_SHAPE.around)];
 }
 

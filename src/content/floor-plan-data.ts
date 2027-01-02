@@ -1,4 +1,5 @@
 import type { Entity, FloorPlan } from './room';
+import { WINDOW_LOOK_SPECS } from './windows';
 
 /**
  * Data of the floor plan shared with the game and the Studio's markup (themes, opening sizes, the
@@ -93,10 +94,11 @@ export const OPENING_DEFAULTS: Record<OpeningKind, { readonly label: string; rea
   sliding: { label: 'Porte coulissante', width: 1.2, height: 2.1 },
   arch: { label: 'Arche (sans linteau)', width: 2, height: 2.5 },
   crawl: { label: 'Passage bas (robot)', width: 0.6, height: 0.55 },
+  window: { label: 'Fenêtre', width: WINDOW_LOOK_SPECS.plain.width, height: WINDOW_LOOK_SPECS.plain.height },
 };
 
 /** Frame given to a new opening of each kind by the plan's tool (GR-8): none round an arch. */
-export const OPENING_FRAMES: Record<OpeningKind, DoorFrame> = { passage: 'painted', door: 'painted', sliding: 'metal', arch: 'none', crawl: 'dark' };
+export const OPENING_FRAMES: Record<OpeningKind, DoorFrame> = { passage: 'painted', door: 'painted', sliding: 'metal', arch: 'none', crawl: 'dark', window: 'painted' };
 /** The frame of an opening: `none` or a style of `FRAME_STYLES`. */
 export type DoorFrame = NonNullable<FloorPlan['doors'][number]['frame']>;
 
@@ -187,7 +189,9 @@ export function doorLooksFor(kind: OpeningKind, nowhere: boolean | undefined): D
  * may lead nowhere (a door, shut, or a low passage, shut by a flap), and the opening's own kind.
  */
 export function openingKindsFor(nowhere: boolean | undefined, current?: OpeningKind): OpeningKind[] {
-  const all = Object.keys(OPENING_DEFAULTS) as OpeningKind[];
+  // A window is another thing (its tool, its own settings): it never becomes a way, nor a way a window.
+  if (current === 'window') return ['window'];
+  const all = (Object.keys(OPENING_DEFAULTS) as OpeningKind[]).filter(kind => kind !== 'window');
   return nowhere ? all.filter(kind => kind === 'door' || kind === 'crawl' || kind === current) : all;
 }
 

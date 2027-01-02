@@ -1,3 +1,4 @@
+import { isWindow } from './windows';
 import { checkFloorPlan, leadsNowhere, moveRoom, moveWall, partitionRoom, planSegments, restyleDoor, roomAt, type WallRun } from './floor-plan';
 import { nextId } from './floor-plan-ops';
 import { storeyCount, storeyPlan, tallRoomOf, withStorey } from './floor-plan-storeys';
@@ -272,7 +273,7 @@ export function sharedOpenings(whole: FloorPlan, id: string): SharedSide[] {
     const best = new Map<string, { length: number; door?: PlanDoor; at: readonly [number, number] }>();
     for (const segment of planSegments(sp)) {
       const other = segment.before?.id === level.id ? segment.after : segment.after?.id === level.id ? segment.before : undefined;
-      if (!other || other.core) continue;
+      if (!other || other.core || (segment.door && isWindow(segment.door))) continue;
       const root = rootOf(whole, other.id);
       const length = segment.to - segment.from;
       const middle = (segment.from + segment.to) / 2;
@@ -314,7 +315,7 @@ export function setSharedOpening(whole: FloorPlan, id: string, side: string, sto
     const sp = storeyPlan(plan, storey);
     const between = (own: FloorPlan) => [...new Set(planSegments(own).flatMap(item => {
       const other = item.before?.id === room ? item.after : item.after?.id === room ? item.before : undefined;
-      return item.door && other && rootOf(plan, other.id) === side ? [item.door] : [];
+      return item.door && !isWindow(item.door) && other && rootOf(plan, other.id) === side ? [item.door] : [];
     }))];
     const doors = between(sp);
     let next: FloorPlan;
@@ -329,7 +330,7 @@ export function setSharedOpening(whole: FloorPlan, id: string, side: string, sto
         const own = storeyPlan(plan, level.storey);
         return planSegments(own).flatMap(item => {
           const other = item.before?.id === level.id ? item.after : item.after?.id === level.id ? item.before : undefined;
-          return item.door && other && rootOf(plan, other.id) === side ? [item.door] : [];
+          return item.door && !isWindow(item.door) && other && rootOf(plan, other.id) === side ? [item.door] : [];
         });
       })[0];
       const linked = linkRoom(sp, room, kind, other => rootOf(plan, other) === side);

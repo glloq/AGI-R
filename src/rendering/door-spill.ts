@@ -1,5 +1,6 @@
 import * as T from 'three';
 import type { Entity, FloorPlan } from '../content/room';
+import { isWindow, sillOf, throughGlass } from '../content/windows';
 import { lampFalloff } from '../content/light-shape';
 import { roomCeilingY } from '../content/room-rects';
 import type { FixedLight } from './fixed-lights';
@@ -33,6 +34,8 @@ interface Opening {
   readonly leaf: string | undefined;
   /** How much of a neighbour's light shows in this room: 1 black, 0 lit as the level. */
   readonly dim: number;
+  /** What its glass leaves of each colour (1: none in it). */
+  readonly glass: readonly [number, number, number];
   /** The lamps behind it, and the share of each that reaches the opening. */
   readonly lamps: readonly (readonly [SpillLamp, number])[];
   /** The lamps of its own room, the same way. */
@@ -54,20 +57,22 @@ export class DoorSpill {
       if (!sides) return [];
       const both = sides.map(side => plan.rooms[side.room - 1]!);
       const height = Math.min(door.height ?? 2.1, ...both.map(room => roomCeilingY(plan, room)));
-      const y = storeyFloor(plan, storey) + Math.max(...both.map(room => room.elevation ?? 0)) + height / 2;
+      const y = storeyFloor(plan, storey) + Math.max(...both.map(room => room.elevation ?? 0)) + sillOf(door) + height / 2;
       const reaching = (room: number): Opening['lamps'] => lamps.flatMap(lamp => {
         const share = lamp.room === room ? lampFalloff(Math.hypot(lamp.position.x - door.x, lamp.position.y - y, lamp.position.z - door.z), lamp.range) : 0;
         return share > 0 && Math.hypot(lamp.position.x - door.x, lamp.position.y - y, lamp.position.z - door.z) < lamp.range ? [[lamp, share] as const] : [];
       });
       const leaf = `plan-door-${door.id}`;
       // A door is shut until its leaf is drawn open, even with no leaf in the level (as `spills`); a passage is open.
-      const shuts = door.kind === 'door' || door.kind === 'sliding' || ids.has(leaf);
+      // A window lets the light through, in the colour of its glass (docs/259).
+      const shuts = !isWindow(door) && (door.kind === 'door' || door.kind === 'sliding' || ids.has(leaf));
+      const glass = throughGlass([1, 1, 1], isWindow(door) ? door.tint : undefined);
       return sides.flatMap(({ dx, dz, room }, side): Opening[] => {
         const dim = Math.max(0, 1 - ambienceOf(room));
         const behind = reaching(sides[1 - side]!.room);
         if (!behind.length || dim < 0.05) return [];
         const still: FixedLight = { position: new T.Vector3(door.x + dx * PAST, y, door.z + dz * PAST), color: new T.Color(0), range: 1.6 + 0.9 * Math.max(door.width, height), room, up: 0.6 };
-        return [{ still, leaf: shuts ? leaf : undefined, dim, lamps: behind, own: reaching(room) }];
+        return [{ still, leaf: shuts ? leaf : undefined, dim, glass, lamps: behind, own: reaching(room) }];
       });
     });
   }
@@ -78,7 +83,7 @@ export class DoorSpill {
   /** `open`: how far a leaf is drawn open (0 to 1). Returns whether a small lamp changed. */
   update(open: (leaf: string) => number) {
     let changed = false;
-    for (const { still, leaf, dim, lamps, own } of this.openings) {
+    for (const { still, leaf, dim, glass, lamps, own } of this.openings) {
       const way = leaf === undefined ? 1 : open(leaf);
       const there = way > 0 ? sum(lamps) : 0;
       // A room as bright by its own lamps shows nothing of its neighbour's.
@@ -86,9 +91,9 @@ export class DoorSpill {
       let r = 0, g = 0, b = 0;
       if (force > 0) for (const [lamp, share] of lamps) {
         const part = lamp.candela * share * force;
-        r += lamp.color.r * part;
-        g += lamp.color.g * part;
-        b += lamp.color.b * part;
+        r += lamp.color.r * part * glass[0];
+        g += lamp.color.g * part * glass[1];
+        b += lamp.color.b * part * glass[2];
       }
       if (Math.abs(still.color.r - r) + Math.abs(still.color.g - g) + Math.abs(still.color.b - b) < 0.002 && (r + g + b > 0 || still.color.r + still.color.g + still.color.b === 0)) continue;
       still.color.setRGB(r, g, b);

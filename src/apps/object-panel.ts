@@ -72,6 +72,8 @@ import { rebuiltByPlan, applyRoomTheme, doorBase, doorLook, doorMotion, doorClim
 import { DOOR_LOOK_SPECS, doorMotionsFor, PILLAR_LOOKS, ROOM_THEMES, type DoorLook, type PillarShape, type RoomTheme } from '../content/floor-plan-data';
 import { levelOptions } from '../content/duct-floors';
 import { clampDuctHeight, DUCT_ELEVATIONS, DUCT_FIT_TEXT, DUCT_HEIGHTS, DUCT_LOOKS, ductClimbs, ductElevation, ductFit, ductLevels, ductHeight, ductLook, type DuctLook } from '../content/floor-plan-ducts';
+import { DEFAULT_VIEW, hidesBehind, isWindow, SILL, sillOf, windowLook } from '../content/windows';
+import { windowPicker, type WindowChoice } from './plan/window-picker';
 import { leafless, OPENING_NEEDS_LEAF, openingCommanded, openingPart, planDoorOf, withoutOpening } from '../content/plan-openings';
 import { isDuctBelt } from '../content/duct-belt';
 import { coreTops, planCores, setCoreTop } from '../content/stair-cores';
@@ -103,6 +105,7 @@ const MODEL_ONLY_SLIDES = new Set(['elevator-leaf']);
  * Whether a door drawn with this kit model may slide (or rise) and may swing: as the look of the
  * plan that uses it allows; every motion for a model the plan does not know (or none).
  */
+type PlanDoor = FloorPlan['doors'][number];
 export function doorModelMotions(model: string | undefined): { readonly slide: boolean; readonly swing: boolean } {
   if (!model) return { slide: true, swing: true };
   if (MODEL_ONLY_SWINGS.has(model)) return { slide: false, swing: true };
@@ -1528,6 +1531,7 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
     };
     const withDoor = (patch: (item: FloorPlan['doors'][number]) => FloorPlan['doors'][number], said: string) =>
       commit(current => ({ ...current, doors: current.doors.map(item => (item.id === door.id ? patch(item) : item)) }), said);
+    if (isWindow(door)) return windowSection(door, here, level, nowhere, withDoor, commit);
     const picker = doorTabs(pick => {
       const held = editor.document && leafless(pick) && openingCommanded(editor.document, door.id);
       if (held) editor.refuse(OPENING_NEEDS_LEAF);
@@ -1617,6 +1621,47 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
       ...(auto ? [auto] : []), ...driven, ...(tryRow ? [tryRow] : []), el('h4', {}, 'Ouverture et modèle'),
       ...(turnedAside ? [el('p', { className: 'hint' }, turnedAside)] : []), picker.element, remove);
     section.dataset.inspectorDoor = door.id;
+    return section;
+  }
+
+  /** A window of the plan (docs/259): its size and the height of its foot first, then the pictures. */
+  function windowSection(door: PlanDoor, here: PlanDoor, level: FloorPlan, nowhere: boolean, withDoor: (patch: (item: PlanDoor) => PlanDoor, said: string) => boolean, commit: (change: (current: FloorPlan) => FloorPlan, said: string) => boolean) {
+    const size = (key: 'width' | 'height' | 'sill', label: string, min: number, max: number) => {
+      const input = el('input', { type: 'number', min: String(min), max: String(max), step: '0.05', value: String(key === 'sill' ? sillOf(door) : door[key]) });
+      input.dataset.inspectorDoorField = key;
+      input.onchange = () => { if (Number.isFinite(input.valueAsNumber)) withDoor(item => ({ ...item, [key]: input.valueAsNumber }), `${label} de la fenêtre changée`); };
+      return field(`${label} (m)`, input);
+    };
+    const frame = el('select', {});
+    frame.dataset.inspectorDoorFrame = '';
+    frame.append(...Object.entries(FRAME_STYLES).map(([value, spec]) => new Option(spec.label, value)));
+    frame.value = door.frame && door.frame !== 'none' ? door.frame : 'dark';
+    frame.onchange = () => withDoor(item => ({ ...item, frame: frame.value as DoorFrame }), 'Cadre de la fenêtre changé');
+    const styled = (item: PlanDoor, choice: WindowChoice): PlanDoor => {
+      const { view: _view, tint: _tint, ...rest } = item;
+      void _view; void _tint;
+      return { ...rest, pane: choice.pane, ...(choice.view !== DEFAULT_VIEW ? { view: choice.view } : {}), ...(choice.tint ? { tint: choice.tint } : {}) };
+    };
+    const choice = (): WindowChoice => ({ pane: windowLook(door), view: door.view ?? DEFAULT_VIEW, tint: door.tint ?? '' });
+    const picker = windowPicker((next, changed) => {
+      if (!withDoor(item => styled(item, next), changed === 'pane' ? 'Modèle de la fenêtre changé' : changed === 'view' ? 'Vue de la fenêtre changée' : 'Vitre changée')) picker.set(choice(), !nowhere);
+    });
+    picker.set(choice(), !nowhere);
+    const others = (editor.document?.floorPlan?.doors ?? []).filter(item => isWindow(item) && item.id !== door.id).length;
+    const all = el('button', { type: 'button', title: 'Le même modèle, le même cadre, la même vitre et la même vue pour toutes les fenêtres du niveau ; leurs tailles et leurs places ne changent pas' }, `Appliquer ce style aux ${others + 1} fenêtres`);
+    all.dataset.inspectorWindowAll = '';
+    all.onclick = () => commit(current => ({ ...current, doors: current.doors.map(item => (isWindow(item) ? { ...styled(item, choice()), ...(door.frame ? { frame: door.frame } : {}) } : item)) }), 'Style donné à toutes les fenêtres');
+    const remove = el('button', { type: 'button', className: 'danger' }, '🗑 Supprimer la fenêtre');
+    remove.dataset.inspectorDoorRemove = '';
+    remove.onclick = () => { commit(plan => withoutOpening(plan, door.id), 'Fenêtre supprimée'); };
+    const section = el('section', {}, el('h3', { title: `Fenêtre · ${doorRooms(level, here)}` }, 'Fenêtre'),
+      el('p', { className: 'hint' }, nowhere ? 'Aucune pièce derrière : elle montre la vue choisie. Ajoutez une pièce derrière, et on la verra.'
+        : hidesBehind(door) ? 'Une pièce est derrière : sa lumière passe, mais on ne la voit pas.' : 'Une pièce est derrière : on la voit, et sa lumière passe. R-01 ne passe pas.'),
+      el('div', { className: 'inspector-pair' }, size('width', 'Largeur', 0.4, 8), size('height', 'Hauteur', 0.3, 7.5)),
+      el('div', { className: 'inspector-pair' }, size('sill', 'Hauteur du bas', SILL.min, SILL.max), field('Cadre', frame)),
+      el('h4', {}, 'Modèle'), picker.element, ...(others ? [all] : []), remove);
+    section.dataset.inspectorDoor = door.id;
+    section.dataset.inspectorWindow = '';
     return section;
   }
 

@@ -1,0 +1,11 @@
+/* Lot FENETRES-1 (docs/259): the windows in pictures, and the views they show. */
+.window-picture { width: 100%; max-width: 88px; aspect-ratio: 1; display: block; border-radius: 4px; background: #7d8a8f; }
+.window-picture .glass { fill: #a9cfdb; }
+.window-picture .frosted { fill: #dfe8ea; }
+.window-picture .hole { fill: #141a1e; }
+.window-picture .frame { fill: none; stroke: #eef1f0; stroke-width: 2.5; }
+.window-picture .thick { stroke: #c3ccd0; stroke-width: 4; }
+.window-picture .bar { fill: none; stroke: #eef1f0; stroke-width: 1.8; }
+.window-picture .shine { fill: none; stroke: #fff; stroke-opacity: 0.7; stroke-width: 1.5; }
+.window-picker .window-views { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.window-picker .window-view { max-width: none; aspect-ratio: 2; object-fit: cover; }

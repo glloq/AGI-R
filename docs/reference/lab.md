@@ -20,7 +20,7 @@ Les noms affichés et les ids du code diffèrent parfois : **Orchestrer** est `a
 
 | Famille | Outils |
 |---|---|
-| Architecture | Pièces, Murets, Lampes, Tracés lumineux, Conduits, Portes et trappes, Escaliers et ascenseurs |
+| Architecture | Pièces, Murets, Lampes, Tracés lumineux, Conduits, Portes et trappes, Fenêtres, Escaliers et ascenseurs |
 | Affichage et médias | Affiches et papiers, Écrans, Projecteurs, Haut-parleurs, Caméras, Ambiances sonores, Notes d’auteur |
 | Interactions | Départ et sortie, Actionneurs, Plateformes, Mini-jeux, Personnages, Pièges de téléportation |
 | Déco et construction | Garniture, Industrie, Électrique, Tuyaux, Rambardes et cordons, Marquage |

@@ -9,6 +9,7 @@
  * through it), then the floor where R-01 comes out. The traps are objects of the level (not of the
  * plan): they stay when the plan is rebuilt, are chosen, moved or removed like any object.
  */
+import { isWindow } from '../content/windows';
 import type { Entity, FloorPlan, Room } from '../content/room';
 import { parsedPlan } from '../content/parsed-plan';
 import { doorRooms, wallAt } from '../content/floor-plan';
@@ -204,6 +205,7 @@ export function mountTeleportTool(stage: HTMLElement, host: TeleportHost) {
     // The door nearest the point, on a wall near it: an open passage is clicked through its floor.
     let best: { door: Door; wall: 'x' | 'z'; distance: number } | undefined;
     for (const door of sp.doors) {
+      if (isWindow(door)) continue;
       const run = wallAt(sp, door.x, door.z, 0.2);
       if (!run) continue;
       const along = run.axis === 'x' ? Math.abs(px - door.x) : Math.abs(pz - door.z);
