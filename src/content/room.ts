@@ -1098,6 +1098,14 @@ export const floorPlanSchema = z.strictObject({
     storey: z.optional(z.int().check(z.minimum(1), z.maximum(MAX_STOREY))), 
     x: coordinate, z: coordinate, width: num(1, 100), depth: num(1, 100),
     floor: planFinish, ceiling: planFinish, walls: planFinish,
+    /**
+     * Walls with a covering of their own (lot PIECES-32, optional field: no new version), on this room's
+     * side only. `side`: the wall seen from inside the room; `rank` (absent: 0): which one of that side,
+     * from the west or the north, in a room of several rectangles. The other walls take `walls`.
+     */
+    wallFinishes: z.optional(z.array(z.strictObject({
+      side: z.enum(['north', 'south', 'west', 'east']), rank: z.optional(z.int().check(z.gte(0), z.lte(16))), finish: planFinish,
+    })).check(z.minLength(1), z.maxLength(32))),
     /** Style preset the finishes came from (`ROOM_THEMES`); the finishes stay editable. */
     theme: z.optional(z.enum(['office', 'corridor', 'meeting', 'break', 'technical', 'lab', 'storage', 'lounge'])),
     /**

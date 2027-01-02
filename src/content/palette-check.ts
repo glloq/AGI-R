@@ -159,9 +159,10 @@ export function recolorSurfaces(room: Room, f: Recolor): Room {
       const floor = finish(part.floor);
       const ceiling = finish(part.ceiling);
       const walls = finish(part.walls);
-      if (floor === part.floor && ceiling === part.ceiling && walls === part.walls) return part;
+      const own = part.wallFinishes?.map(item => ({ ...item, finish: finish(item.finish) }));
+      if (floor === part.floor && ceiling === part.ceiling && walls === part.walls && (own ?? []).every((item, index) => item.finish === part.wallFinishes![index]!.finish)) return part;
       planChanged = true;
-      return { ...part, floor, ceiling, walls };
+      return { ...part, floor, ceiling, walls, ...(own ? { wallFinishes: own } : {}) };
     });
     if (planChanged) {
       floorPlan = { ...floorPlan, rooms };

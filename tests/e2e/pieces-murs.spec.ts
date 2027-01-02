@@ -119,3 +119,37 @@ test('Pièces : un pan de mur bouge seul, dupliquer, cadrer, supprimer au clavie
   await page.keyboard.press('Control+z');
   await expect(side.locator('[data-room-item]')).toHaveCount(4);
 });
+
+test('Un seul mur garde son revêtement, de son côté (PIECES-32)', async ({ page }) => {
+  test.setTimeout(process.env.CI ? 180_000 : 120_000);
+  const { view, side } = await open(page);
+  await page.mouse.click(...await screen(view, [1.7, 1.2, 0]));
+  const card = side.locator('[data-room-wall-box]');
+  const brick = card.locator('[data-surface-preset="brick"]').first();
+  const [room, own] = [card.locator('[data-wall-finish="room"]'), card.locator('[data-wall-finish="own"]')];
+  await card.locator('[data-wall-side]').nth(1).click();
+  await expect(room).toHaveAttribute('aria-pressed', 'true');
+  await own.click();
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
+  await brick.click();
+  await expect(brick).toHaveAttribute('aria-pressed', 'true');
+  await shot(page, '8-ce-mur-seul');
+  // The other side is the other room's: untouched.
+  await card.locator('[data-wall-side]').nth(0).click();
+  await expect(room).toHaveAttribute('aria-pressed', 'true');
+  await expect(brick).toHaveAttribute('aria-pressed', 'false');
+  // Back to the room's, which never changed.
+  await card.locator('[data-wall-side]').nth(1).click();
+  await expect(brick).toHaveAttribute('aria-pressed', 'true');
+  await room.click();
+  await expect(room).toHaveAttribute('aria-pressed', 'true');
+  await expect(brick).toHaveAttribute('aria-pressed', 'false');
+  // From another wall of the room: how many keep theirs, and all of them back at once.
+  await own.click();
+  await expect(own).toHaveAttribute('aria-pressed', 'true');
+  await page.mouse.click(...await screen(view, [-3, 1.2, 3]));
+  await expect(card.locator('[data-wall-side]')).toHaveCount(0);
+  await expect(room).toHaveAttribute('aria-pressed', 'true');
+  await card.locator('[data-wall-finish-reset]').click();
+  await expect(card.locator('[data-wall-finish-reset]')).toHaveCount(0);
+});
