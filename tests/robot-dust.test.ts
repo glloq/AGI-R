@@ -79,4 +79,21 @@ describe('traces et poussière des chenilles (docs/257)', () => {
     dust.update({ ...stand, seconds: 4, knock: knock(19, true) }, camera);
     expect(dust.update({ ...stand, seconds: 5, knock: knock(19, true) }, camera)).toBe(false);
   });
+
+  it('un souffle tout autour et un petit choc d’image quand R-01 pèse sur le sol', () => {
+    const dust = new RobotDust();
+    const thump = (count: string, force = 1) => ({ count, force });
+    dust.update({ ...stand, thump: thump('a') }, camera);
+    expect(dust.jolt(0)).toBe(0);
+    dust.update({ ...stand, seconds: 1, thump: thump('b') }, camera);
+    dust.update({ ...stand, seconds: 1.2, thump: thump('b') }, camera);
+    expect(dust.flying).toBe(12);
+    const swings = Array.from({ length: 30 }, (_, k) => dust.jolt(1 + k / 100));
+    expect(Math.max(...swings.map(Math.abs))).toBeLessThanOrEqual(0.016);
+    expect(swings.some(value => value > 0) && swings.some(value => value < 0)).toBe(true);
+    expect(dust.jolt(1.31)).toBe(0);
+    // Dans sa capsule ou sur une caisse : rien.
+    dust.update({ ...stand, seconds: 5, onFloor: false, thump: thump('c') }, camera);
+    expect(dust.jolt(5)).toBe(0);
+  });
 });

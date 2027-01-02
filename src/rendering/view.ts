@@ -1890,6 +1890,8 @@ export class View {
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       const tilt = (orbit.tilt ?? 0) + LASER_VIEW.tilt * aimed;
       if (tilt) this.camera.rotateX(tilt);
+      // The jolt of a hard landing, or of R-01 unfolding (docs/257): never under « animations réduites ».
+      if (this.robotDust && !this.steadyIndicators) this.camera.position.y += this.robotDust.jolt(world.seconds) * size;
       if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
       if (this.editable) this.aids.gizmo.fit(this.camera.position);
@@ -3606,6 +3608,14 @@ export class View {
   private robotDust?: RobotDust;
   private living?: LivingMachines;
   private dustAsked = false;
+  private landingsSeen = 0;
+  /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
+  private thumpOf(world: World) {
+    const landed = world.landings !== this.landingsSeen;
+    this.landingsSeen = world.landings;
+    return { count: `${world.body.mode}${world.landings}`, force: landed ? Math.min(1, world.landingSpeed / 5) : 0.45 };
+  }
+
   private followTracks(world: World, scale: number) {
     if (this.profile === 'eco') {
       if (this.robotDust?.group.visible) this.robotDust.clear();
@@ -3627,7 +3637,7 @@ export class View {
     const under = world.groundEntity;
     const onFloor = !world.airborne && !world.sinking && this.robot.visible && (under ? under.structure !== undefined && !under.mechanism : Math.abs(world.player[1]) < 0.01);
     const [x, y, z] = world.player;
-    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward } }, this.camera)) this.changes++;
+    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
   }
 
   private async addBeam() {

@@ -8,6 +8,8 @@ import { particlePicture, PICTURE_CELLS } from './particles/picture';
  *   changes and no picture is drawn;
  * - puffs of dust when it pulls away or brakes, in the air for less than a second.
  * - sparks where it knocks metal (GRAPHISME-8), out in half a second.
+ * - a breath of dust all round when it unfolds or comes down hard, and a small jolt of the picture
+ *   (GRAPHISME-9).
  * One draw call each; prints and dust are lit by the lamps like the floor, the sparks shine alone.
  */
 
@@ -22,7 +24,7 @@ const LIFT = 0.003;
 /** Further than this in one picture (a lift, a teleport), or higher, the track starts again. */
 const JUMP = 0.5, RISE = 0.05;
 
-export const PUFFS = 14;
+export const PUFFS = 20;
 const PUFF_LIFE = 0.75;
 /** Track speed (m/s, at R-01's size): under `still` it stands, over `fast` a stop raises dust. */
 const PACE = { still: 0.12, fast: 0.55 } as const;
@@ -51,7 +53,12 @@ export interface Tracks {
   readonly scale: number;
   readonly seconds: number;
   readonly knock?: Knock;
+  /** What makes it weigh on the floor: each change of `count` is one, `force` from 0 to 1. */
+  readonly thump?: { readonly count: string; readonly force: number };
 }
+
+/** The jolt: how long (s), how far the camera goes (m, at most), how fast it swings (rad/s). */
+const JOLT = { lasts: 0.3, far: 0.016, swing: 62 } as const;
 
 interface Spark { born: number; readonly at: T.Vector3; readonly to: T.Vector3 }
 interface Puff { born: number; readonly at: T.Vector3; readonly to: T.Vector3; size: number }
@@ -78,6 +85,8 @@ export class RobotDust {
   private readonly sparks: Spark[] = Array.from({ length: SPARKS }, () => ({ born: -Infinity, at: new T.Vector3(), to: new T.Vector3() }));
   private nextSpark = 0;
   private knocks: number | undefined;
+  private thumps: string | undefined;
+  private jolted = { at: -Infinity, force: 0 };
   /** Puffs in the last picture, and sparks. */
   flying = 0;
   shining = 0;
@@ -130,9 +139,34 @@ export class RobotDust {
     const { knock } = tracks;
     if (knock && this.knocks !== undefined && knock.count !== this.knocks && knock.metal) this.strike(tracks, knock);
     this.knocks = knock?.count;
+    const { thump } = tracks;
+    if (thump && this.thumps !== undefined && thump.count !== this.thumps && tracks.onFloor) {
+      this.ring(tracks, thump.force);
+      this.jolted = { at: tracks.seconds, force: thump.force };
+    }
+    this.thumps = thump?.count;
     // All three: each has to go on whatever the others do.
     const dust = this.fly(tracks.seconds, camera), sparks = this.shine(tracks.seconds, camera);
     return dust || sparks || printed;
+  }
+
+  /** Dust pushed out all round it. */
+  private ring({ at, scale, seconds }: Tracks, force: number) {
+    for (let k = 0; k < 12; k++) {
+      const puff = this.puffs[this.nextPuff]!, chance = (n: number) => always(this.nextPuff * 7 + n + seconds), angle = (k + chance(1) * 0.7) * Math.PI / 6;
+      this.nextPuff = (this.nextPuff + 1) % PUFFS;
+      const way = [Math.cos(angle), Math.sin(angle)] as const, speed = (0.35 + 0.35 * force + 0.2 * chance(2)) * scale;
+      puff.born = seconds + chance(3) * 0.05;
+      puff.at.set(at[0] + way[0] * 0.17 * scale, at[1] + 0.03 * scale, at[2] + way[1] * 0.17 * scale);
+      puff.to.set(way[0] * speed, (0.08 + 0.1 * chance(4)) * scale, way[1] * speed);
+      puff.size = (0.13 + 0.07 * force + 0.06 * chance(5)) * scale;
+    }
+  }
+
+  /** How far up or down the picture is jolted now (m). */
+  jolt(seconds: number) {
+    const age = (seconds - this.jolted.at) / JOLT.lasts;
+    return age >= 0 && age < 1 ? -JOLT.far * this.jolted.force * (1 - age) * (1 - age) * Math.cos(age * JOLT.lasts * JOLT.swing) : 0;
   }
 
   /** Sparks where its front (or its rear) met the metal, thrown back from it. */
