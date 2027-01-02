@@ -1,32 +1,36 @@
-# AGI-R — Épaves R01, V1
+# AGI-R — Épaves R01, V2
 
-Dérivé du modèle `public/robot/r01-beta.glb` du dépôt AGI-R. Cinq carcasses et cinq pièces indépendantes : décapité, renversé, éventré, écrasé, démembré ; tête, chenille, bras, châssis et batterie.
+15 carcasses statiques et 5 pièces isolées dérivées du modèle d'origine d'AGI-R.
+Le lot V1 (01–10) est conservé sans modification. Les nouveaux modèles sont numérotés 11–20.
 
-- [Planche comparative](apercu.png)
-- `preview.html` : aperçu 3D autonome, à ouvrir localement dans un navigateur. Rendu plafonné à 20 FPS lorsque l'image change.
-- `manifest.json` : dimensions (X, Y, Z), triangles, tailles individuelles, choix de collisions.
+- [Aperçu V1](apercu.png) (conservé).
+- [Planche des nouvelles variations](apercu-v2.png).
+- [Visualiseur 3D de toute la banque](preview.html) : ouvrir le fichier localement dans un navigateur.
+- [Manifeste technique complet](manifest.json).
+
+## Variations V2
+
+- **Sur le dos** — Carcasse complètement retournée, dessous et train de roulement découverts. Avant-bras arraché. (3272 triangles).
+- **Déchenillé** — Bande de chenille sortie et posée au sol, galets manquants, faisceau de motorisation apparent. (3282 triangles).
+- **Calciné** — Après un incendie : peinture noircie, capot déformé, visière brisée, carte et train gauche endommagés. (4026 triangles).
+- **Corrodé** — Corrosion importante avec peinture piquée et oxydation des flancs ; capot de bras, batterie et galets désolidarisés. (4346 triangles).
+- **Sectionné en deux** — Deux moitiés de R01 séparées, cassure traversante, structure et nappes de câbles visibles entre les sections. (3888 triangles).
+- **Levage bloqué** — Le R01 est resté en position de levage asymétrique : mât incliné, visière cassée et vérins apparents. (3528 triangles).
+- **Démonté en atelier** — Grand capot d’origine ouvert, électronique visible, batterie débranchée et pièces préparées pour le démontage. (3977 triangles).
+- **Flanc défoncé** — Carter latéral enfoncé, bras et chenille déformés, ouverture béante et composants internes visibles. (3849 triangles).
+- **Face avant écrasée** — Nez du châssis arraché, tête rentrée de travers, bras pliés au sol, deux trains de roulement atteints. (3289 triangles).
+- **Amas de rebut** — Tas de plusieurs R01 démontés ; deux caisses, deux optiques, train de roulement, bras et plaques entremêlés. (4885 triangles).
 
 ## Import à la main dans le Lab
 
-1. Dans le **Catalogue**, ouvrir **Textures et modèles importés…**, puis **Modèles importés (Blender)** / **Importer un modèle 3D…**.
-2. Sélectionner un GLB de ce dossier. Choisir l'usage **Décor fixe** et **Ajouter au catalogue**.
-3. Depuis **Mes modèles**, poser le décor en gardant ses dimensions d'origine (1 unité = 1 m). Configurer la collision dans l'inspecteur si nécessaire.
+Catalogue > Textures et modèles importés… > Modèles importés (Blender) > Importer un modèle 3D… ; sélectionner le GLB puis l'usage Décor fixe. Ajouter au catalogue et poser depuis Mes modèles. Garder les dimensions originales (1 unité = 1 m).
 
-Ne pas placer une AABB unique autour des épaves dont les pièces sont dispersées : elle bloquerait les espaces vides. Préférer des boîtes simples autour du châssis et des grands éléments ; laisser les petits débris non bloquants. Les GLB ne contiennent pas de colliders et n'ont pas de LOD additionnels.
+Les GLB sont autonomes, statiques, sans émission, animation, texture ni squelette ; un maillage, un matériau, une primitive par modèle. Y vertical, avant -Z, origine centrée horizontalement et base Y=0. Positions/normales quantifiées (KHR_mesh_quantization). Les colliders et LOD additionnels ne sont pas inclus ; utiliser quelques boîtes simples autour des parties volumineuses, sans bloquer tous les espaces vides des débris.
 
-## Caractéristiques
+## Dans le jeu
 
-- GLB 2.0 autonome, statique, sans squelette, animation, texture ni émission.
-- Un maillage, une primitive et un matériau par asset, couleurs de sommets.
-- Y vertical, avant -Z ; origine centrée horizontalement, base Y=0.
-- Positions et normales quantifiées (KHR_mesh_quantization, extension utilisée par le R01 source).
-- Entre 2 663 et 3 484 triangles pour les carcasses ; entre 72 et 1 191 pour les pièces.
-- Cas d'usage : hangar du niveau 3, maintenance, stock de réforme, future ligne de recyclage du niveau 4.
+Les vingt modèles sont des objets du kit depuis EPAVES-1 et 2 : `convert.mjs` les convertit vers `src/rendering/kit/wrecks/`. Procédure, identifiants et collisions : [docs/258](../../docs/258-epaves-de-r01.md). Les GLB restent la source ; le jeu ne les télécharge pas.
 
-## Intégration
+## Vérifications
 
-Les dix modèles sont des objets du jeu depuis EPAVES-1 : `convert.mjs` les convertit vers `src/rendering/kit/wrecks/`. Procédure, identifiants et collisions : [docs/258](../../docs/258-epaves-de-r01.md). Les GLB restent la source ; le jeu ne les télécharge pas.
-
-## Validation
-
-Les dix GLB ont été importés dans Blender 4.3.2 : triangles, dimensions et pose au sol vérifiés. Contrôle du manifeste par rapport aux tailles exactes et aux plafonds documentés (8 000 triangles, dimensions de 1 cm à 10 m). Le JavaScript de l'aperçu passe `node --check`.
+Les dix GLB V2 ont été importés avec succès dans Blender 4.3.2 ; nombre de triangles, dimensions et position de la base vérifiés. Les 20 GLB sont sous le plafond documenté de 8 000 triangles par modèle. Le visualiseur 3D autonome V2 contient les 20 modèles plus le R01 original ; rendu limité à 20 FPS et uniquement lorsque l'image change. Contrôle syntaxique JavaScript effectué et chargement des 21 entrées vérifié dans un environnement DOM simulé.

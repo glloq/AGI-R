@@ -4,7 +4,7 @@ Date : 2027-01-02. Statut : accepté. Demande de greg. Détail : [docs/258](../2
 
 ## Décision
 
-Les modèles de greg sont convertis en objets du kit low-poly, pas fournis comme modèles importés (GLB). Les anciens `old-robot`, `robot-head` et `spare-track` gardent leur identifiant et changent de modèle. Une carcasse a droit à 2 000 triangles, un châssis à 900.
+Les modèles de greg sont convertis en objets du kit low-poly, pas fournis comme modèles importés (GLB). Les anciens `old-robot`, `robot-head` et `spare-track` gardent leur identifiant et changent de modèle. Une carcasse a droit à 2 000 triangles, le tas de rebut à 2 400, un châssis à 900.
 
 ## Pourquoi
 
