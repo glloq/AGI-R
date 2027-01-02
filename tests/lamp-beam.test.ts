@@ -47,4 +47,22 @@ describe('faisceau visible de la lampe de tête (GR-14)', () => {
     expect(beam.mesh.visible).toBe(false);
     beam.dispose();
   });
+
+  it('grains de poussière : dans la vue du robot aussi, éteints avec la lampe, sans jamais sauter', () => {
+    const { lamp, beam } = setup();
+    beam.float(lamp, true, 0, 360);
+    expect(beam.grains.visible).toBe(false);
+    lamp.intensity = 4;
+    beam.float(lamp, true, 1, 360);
+    expect(beam.grains.visible).toBe(true);
+    const drift = beam.grains.material.uniforms.agiDrift!.value as T.Vector3;
+    const before = drift.clone();
+    // Ten minutes at rest without a picture: they go on from where they were.
+    beam.float(lamp, true, 601, 360);
+    expect(drift.distanceTo(before)).toBeLessThan(0.001);
+    expect(beam.grains.material.uniforms.agiAim!.value.toArray()).toEqual([0, 0, 1]);
+    beam.float(lamp, false, 602, 360);
+    expect(beam.grains.visible).toBe(false);
+    beam.dispose();
+  });
 });

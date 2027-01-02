@@ -1,4 +1,4 @@
-import type { Camera, InstancedMesh, Light, Mesh, Object3D, Scene, SpotLight, WebGLRenderer } from 'three';
+import type { Camera, InstancedMesh, Light, Mesh, Object3D, Points, Scene, SpotLight, WebGLRenderer } from 'three';
 import { leanShadowMap } from './shadow-target';
 
 /** Layer of the one object being warmed (and of the lights, for that draw only). */
@@ -6,7 +6,7 @@ const WARM_LAYER = 30;
 
 /** A first draw owed to the graphics driver: one object under one set of lights. */
 export interface WarmDraw {
-  readonly mesh: Mesh;
+  readonly mesh: Mesh | Points;
   /** The lights to show or hide for it, the others stay as they are. */
   readonly lights: readonly (readonly [Light, boolean])[];
   /** The light whose shadow map the object is drawn into as well (its depth program). */

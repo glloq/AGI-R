@@ -5,6 +5,8 @@ import { drawMark } from './face-painter';
 import { paintConsoleScreen, type FacePainter } from './paint';
 import { visuals } from '../visuals';
 import type { AiCastId } from '../../content/ai-cast';
+import type { ZiaNetwork } from '../../content/zia';
+import { paintStatic, staticStep } from './static';
 
 type Motion = typeof import('./motion');
 let motionModule: Promise<Motion> | undefined;
@@ -28,6 +30,8 @@ export class ConsoleScreen {
   private readonly canvas = document.createElement('canvas');
   private readonly texture: CanvasTexture;
   private key = '';
+  /** The network where the screen stands (GRAPHISME-14): her face is disturbed where it is weak. Absent: never. */
+  weak?: () => ZiaNetwork | undefined;
   private motionApi: Motion | undefined;
   private motion: InstanceType<Motion['FaceMotion']> | undefined;
   private readonly colours: { readonly ink: string; readonly background: string } | undefined;
@@ -37,6 +41,7 @@ export class ConsoleScreen {
   /** Lot PROJ-1: the painters of the animations, asked for by the first one this screen shows. */
   private clips: Clips | undefined;
   private asked = false;
+  private readonly seed = Math.random() * 3;
   /** Lot IA-4: ZIA's digital eyes on this screen, once their module is there. */
   private digital: InstanceType<Digital['DigitalEyes']> | undefined;
 
@@ -86,6 +91,15 @@ export class ConsoleScreen {
    * the face moves, at each animation step.
    */
   motionKey(view: ScreenView, seconds: number) {
+    const step = this.disturbed(view, seconds);
+    return this.moved(view, seconds) + (step && `s${step}`);
+  }
+
+  private disturbed(view: ScreenView, seconds: number) {
+    return this.weak && faceOf(view) ? staticStep(this.weak(), seconds, this.seed) : '';
+  }
+
+  private moved(view: ScreenView, seconds: number) {
     if (!this.motion || !this.motionApi) return '';
     this.motionApi.track(this.motion, view, seconds);
     const face = faceOf(view);
@@ -123,6 +137,8 @@ export class ConsoleScreen {
       : frame && this.digital ? (g, cx, cy, size, color) => this.digital!.paint(g, frame, seconds, cx, cy, size, color, this.colours?.background ?? '#000', drawMark)
         : frame && motionApi ? (g, cx, cy, size, color) => motionApi.paintFaceFrame(g, frame, cx, cy, size, color, drawMark) : undefined;
     paintConsoleScreen(this.canvas, view, true, painter, this.colours, this.clips?.paintClip, visuals.loaded('decals')?.paintArtwork);
+    const step = this.disturbed(view, seconds);
+    if (step) paintStatic(this.canvas, this.weak!()!, Number(step) % 997, this.colours?.ink ?? '#a6ff3a');
     this.texture.needsUpdate = true;
   }
 

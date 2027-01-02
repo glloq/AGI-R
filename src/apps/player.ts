@@ -15,6 +15,7 @@ import { startSession } from './session';
 export { loadLevelSystems } from './system-loading';
 /** Posters, texts and markings (lot OPTIM-4, docs/153), loaded with them when a room of the visit has some. */
 import { modelCache, type ModelReader } from './active-models';
+import { placeColour, placeFade } from './place-fade';
 import { gameMenuMarkup, wirePauseMenu } from './game-menu';
 import type { KitPack } from '../rendering/kit/pack';
 /** OPTIM-2 (docs/119): the game asks for the sound player as it starts, beside the level. */
@@ -279,6 +280,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
   }
 
 
+  /** The colours of the places, out and back, between two levels (GRAPHISME-15). */
+  const fade = placeFade(stage);
   /** A room is being opened behind a Neural Boot: the robot cannot leave twice meanwhile. */
   let opening = false;
 
@@ -289,11 +292,17 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
    */
   async function throughBoot(kind: 'new' | 'over', world: NonNullable<ReturnType<Journey['enter']>>, undo: () => void, failure: string) {
     if (!session) return false;
-    const gate = options.boot?.next?.(kind, world.room);
-    if (!gate) return false;
     const left = session;
     opening = true;
     left.leaving(true);
+    if (kind === 'new') await fade.out(placeColour(left.world.room, left.world.player));
+    const gate = lifecycle.signal.aborted ? undefined : options.boot?.next?.(kind, world.room);
+    if (!gate) {
+      fade.clear();
+      left.leaving(false);
+      opening = false;
+      return lifecycle.signal.aborted;
+    }
     await nextPaint();
     models.prepare(world.room);
     if (bootPacing()) await prepaintRoom(world.room, sliceGap);
@@ -304,6 +313,7 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     } catch {
       undo();
       gate.fail();
+      fade.clear();
       left.leaving(false);
       opening = false;
       stage.querySelector<HTMLElement>('[data-status]')!.textContent = failure;
@@ -319,9 +329,11 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
     title.textContent = world.room.title;
     describe();
     save(true);
+    if (kind === 'new') fade.ready(placeColour(world.room, replacement.world.player));
     void gate.handOver.then(() => {
       if (lifecycle.signal.aborted || session !== replacement) return;
       replacement.release();
+      fade.back();
       stage.querySelector('canvas')?.focus();
     }, () => undefined);
     return true;
@@ -352,6 +364,8 @@ export function mountPlayer(host: HTMLElement, campaign: CampaignSource, author:
       dressModels();
       session.setProfile(profile.value);
       title.textContent = next.room.title;
+      fade.ready(placeColour(next.room, replacement.world.player));
+      fade.back();
       stage.querySelector('canvas')?.focus();
       describe();
       save(true);

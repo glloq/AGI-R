@@ -154,6 +154,11 @@ export function baseContent(structure: Parameters<typeof content>[0]): Entity[] 
     });
   }
   put('ai-console', 'zia', 'Terminal de ZIA', [-13.3, 10.5], {}, 2).position[1] = 1;
+  // GRAPHISME-10: its air moves the poster, the plant and its own ribbons.
+  put('kit:wall-ac', 'clim-pause', 'Climatiseur de la salle de pause', [5.75, 13.6], { breeze: 'ribbons' }).position[1] = 2.2;
+  // GRAPHISME-11: water the air conditioner drips, oil under the kitchen side.
+  put('kit:puddle', 'flaque-eau', 'Flaque d’eau', [5.9, 14.5], { size: [1.3, 0.01, 0.95] });
+  put('kit:puddle', 'flaque-huile', 'Flaque d’huile', [4.6, 14.3], { size: [0.9, 0.01, 0.75], color: '#8a7a4a', liquid: 'oil' });
   const text = (value: string, background: string) => ({ content: 'text', text: value, textStyle: { font: 'condensed', bold: true, align: 'center', background } });
   for (const [id, value, x, z, way] of SIGNS) add(flat(`plaque-${id}`, `Panneau · ${value}`, [x, 2.4, z], way, [Math.max(0.6, value.length * 0.1), 0.26], text(value, '#1f6f9a')));
   for (const [id, x, z, way] of EXITS) add(flat(`secours-${id}`, 'Panneau Sortie de secours', [x, 2.45, z], way, [0.7, 0.35], { content: 'symbol', symbol: 'exit', textStyle: { font: 'sans', bold: true, align: 'center', background: '#1e8a4c' } }));
