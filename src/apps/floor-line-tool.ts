@@ -19,7 +19,7 @@ type Color = FloorLine['color'];
 type Style = FloorLine['style'];
 type Arrows = FloorLine['arrows'];
 type Head = NonNullable<FloorLine['head']>;
-type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; strength?: number | undefined; tint?: string | undefined; bend?: number | undefined; avoid: boolean };
+type Settings = { color: Color; width: number; style: Style; arrows: Arrows; head?: Head | undefined; strength?: number | undefined; tint?: string | undefined; bend?: number | undefined; avoid: boolean; fresh?: true | undefined };
 type Guide = { readonly points: readonly number[]; readonly color: readonly [number, number, number] };
 
 /** What the tool needs of the editor: the room, its commit (undoable) and the view's hooks. */
@@ -130,6 +130,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       `<button type="button" data-line-head="${head}" aria-label="${HEADS[head]}" title="Style des flèches : ${HEADS[head].toLowerCase()}">${HEAD_PICTURES[head]}</button>`).join('')}</span>
     <span class="line-colors" role="group" aria-label="Couleur" data-paint-only>${(Object.keys(NAMES) as Color[]).map(color =>
       `<button type="button" data-line-color="${color}" aria-label="${NAMES[color]}" title="${NAMES[color]}" style="--swatch:${ROUTE_HEX[color]}"></button>`).join('')}</span>
+    <label class="line-avoid" data-paint-only title="Peinture usée devant les portes et là où une usure du sol croise la ligne. Décoché : peinture neuve."><input type="checkbox" data-line-worn> Usée</label>
     <label class="line-avoid" title="Éviter les meubles : la ligne contourne les gros meubles et les murs, et passe par les portes. Décoché : tronçons en L."><input type="checkbox" data-line-avoid> Éviter</label>
     <span class="line-bar-info" data-line-info></span>
     <button class="has-icon" type="button" data-line-delete aria-label="Supprimer la ligne" title="Supprimer la ligne (Suppr)" hidden>${icon('trash')}</button>
@@ -142,6 +143,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const title = q<HTMLElement>('[data-line-title]');
   const remove = q<HTMLButtonElement>('[data-line-delete]');
   const avoidBox = q<HTMLInputElement>('[data-line-avoid]');
+  const wornBox = q<HTMLInputElement>('[data-line-worn]');
   const ownTint = q<HTMLInputElement>('[data-line-tint-own]');
   /** The settings each kind of wear had when it was left for another style. */
   const lastWear = new Map<Style, Partial<Settings>>();
@@ -179,7 +181,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   const chosen = () => routes().find(route => route.id === selected);
   const current = (): Settings => {
     const route = chosen();
-    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, strength: route.strength, tint: route.tint, bend: route.bend, avoid: route.avoid ?? false } : settings;
+    return route ? { color: route.color, width: route.width, style: route.style, arrows: route.arrows, head: route.head, strength: route.strength, tint: route.tint, bend: route.bend, avoid: route.avoid ?? false, fresh: route.fresh } : settings;
   };
 
   function field(): Field | undefined {
@@ -367,6 +369,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
       button.disabled = shown.arrows === 'none';
     }
     avoidBox.checked = shown.avoid;
+    wornBox.checked = !shown.fresh;
     for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-strength]')) button.setAttribute('aria-pressed', String(Number(button.dataset.lineStrength) === (shown.strength ?? WEAR_STRENGTH)));
     for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-tint]')) button.setAttribute('aria-pressed', String(button.dataset.lineTint === (shown.tint ?? '')));
     ownTint.value = shown.tint ?? WEAR_HEX;
@@ -416,7 +419,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
     const style = change.style ?? before.style;
     if (style !== before.style && (isWear({ style }) || isWear(before))) {
       change.width ??= style === 'steps' ? 0.6 : style === 'tracks' ? TRACK_SPAN : Math.min(before.width, LINE_WIDTHS.band) === before.width ? before.width : 0.08;
-      if (isWear({ style })) Object.assign(change, { arrows: 'none', head: undefined });
+      if (isWear({ style })) Object.assign(change, { arrows: 'none', head: undefined, fresh: undefined });
       // Each kind of wear has its own settings: those it had last time, never those of the other.
       if (isWear(before)) lastWear.set(before.style, { width: before.width, strength: before.strength, tint: before.tint, bend: before.bend });
       Object.assign(change, NO_WEAR, isWear({ style }) && !('avoid' in asked) ? lastWear.get(style) : {});
@@ -437,6 +440,7 @@ export function mountFloorLineTool(stage: HTMLElement, host: FloorLineHost) {
   for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-strength]')) button.onclick = () => apply({ strength: Number(button.dataset.lineStrength) === WEAR_STRENGTH ? undefined : Number(button.dataset.lineStrength) });
   for (const button of bar.querySelectorAll<HTMLButtonElement>('button[data-line-head]')) button.onclick = () => apply({ head: button.dataset.lineHead === 'chevron' ? 'chevron' : undefined });
   avoidBox.onchange = () => apply({ avoid: avoidBox.checked });
+  wornBox.onchange = () => apply({ fresh: wornBox.checked ? undefined : true });
   remove.onclick = () => removeChosen(true);
 
   for (const button of bar.querySelectorAll<HTMLButtonElement>('[data-line-tint]')) button.onclick = () => apply({ tint: button.dataset.lineTint || undefined });
