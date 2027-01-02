@@ -241,7 +241,9 @@ function wallButton(plan: FloorPlan, lift: PlanLift, storey: number, index: numb
   const across = sideOf(rect, door)![0] !== 0;
   const [x, z] = onLanding(plan, lift, storey, door, door.width / 2 + 0.22, 0.025);
   const [px, pz] = onLanding(plan, lift, storey, door, door.width / 2 + 0.22, 0.01);
-  const floor = floorAt(plan, lift, storey);
+  // On the floor R-01 stands on there: a raised one when the room's is.
+  const level = plan.rooms.filter(item => (item.storey ?? 0) === storey && item.core === undefined && roomRects(item).some(part => x > part.x && x < part.x + part.width && z > part.z && z < part.z + part.depth));
+  const floor = Math.max(floorAt(plan, lift, storey), ...level.map(item => storeyElevation(plan, storey) + roomFloorY(item)));
   const id = `plan-lift-${lift.id}-appel-${index}`;
   const name = storeyLabel(plan, storey).slice(0, 30);
   const flat = (along: number, high: number, deep: number): [number, number, number] => (across ? [deep, high, along] : [along, high, deep]);

@@ -1874,9 +1874,10 @@ const pan = chosenWall && sp ? panAt(sp, chosenWall, wallAlong) : undefined;
     const value = Number((event.target as HTMLSelectElement).value);
     const id = selected;
     if (id && edit(sp => checked(sp, floorPlanSchema.parse({ ...sp, rooms: sp.rooms.map(item => item.id === id ? withRoomRaise(sp, item, value) : item) })))) {
-      // A stairwell or a lift keeps the storey's floor, without the place for steps: R-01 goes down into it, never back up.
-      const shaft = level() && planSegments(level()!).some(({ door, before, after }) => door && (before?.id === id ? after : after?.id === id ? before : undefined)?.core !== undefined);
-      say(value ? `Sol surélevé de ${Math.round(value * 100)} cm. Marches ou rampe devant une ouverture : en option, dans ses réglages.${shaft ? ' Attention : la cage ou l’ascenseur reste au niveau de l’étage, R-01 y descend sans pouvoir remonter dans la pièce.' : ''}` : 'Sol remis au niveau de l’étage.', 'info');
+      // Out of a stairwell or a lift, the way up is sunk into the raised floor when the author asks for it; without it R-01 goes down, never back up.
+      const shafts = level() ? planSegments(level()!).filter(({ door, before, after }) => door && (before?.id === id ? after : after?.id === id ? before : undefined)?.core !== undefined) : [];
+      const bare = shafts.some(({ door }) => !door!.climb);
+      say(value ? `Sol surélevé de ${Math.round(value * 100)} cm. Marches ou rampe devant une ouverture : en option, dans ses réglages.${bare ? ' Attention : une cage ou un ascenseur y donne sans marches, R-01 y descend sans pouvoir remonter. Pour l’y faire remonter, choisissez sa porte et cochez « Marches jusqu’à l’ouverture ».' : shafts.length ? ' Devant la cage ou l’ascenseur, le passage est creusé dans le sol.' : ''}` : 'Sol remis au niveau de l’étage.', 'info');
     }
     refresh();
   };

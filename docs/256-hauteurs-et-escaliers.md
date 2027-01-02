@@ -26,6 +26,15 @@ Code : `fittedStairs` (`src/content/stairs-fit.ts`), appelé par `checkFloorPlan
 - Une pièce déplacée emmène ses escaliers, ses cages et son ascenseur. Une cage qui sert aussi une autre pièce reste en place.
 - Un mur déplacé emmène la cage ou l'ascenseur collés derrière lui, sans changer leur taille. Si une autre pièce occupe la place, la cage reste et le mur la rejoint, comme avant.
 - Un escalier droit que le mur traverserait glisse dans la pièce, au plus près, en laissant si possible les portes et les autres escaliers libres. S'il ne tient plus, le changement est refusé et le message donne sa taille.
-- Sol surélevé : les cages et l'ascenseur restent au niveau de l'étage ; l'outil prévient que R-01 ne pourra pas remonter dans la pièce.
 
 Code : `stairsInRooms`, `withCarried` (`src/content/stairs-rooms.ts`), appelés par `src/content/room-pile.ts`. Tests : `tests/etages-essai.test.ts`.
+
+## Sol surélevé devant une cage ou un ascenseur (ETAGES-ESSAI-2)
+
+Une cage et un ascenseur s'arrêtent au niveau de l'étage, et n'ont pas la place d'une marche. Sur demande, le passage est donc creusé dans le sol surélevé de la pièce : 60 cm de plat devant l'ouverture, puis une rampe (jusqu'à 30 cm) ou des marches. Le bouton d'appel est à hauteur de R-01 sur le sol surélevé.
+
+- Rien par défaut, comme pour toute ouverture (PIECES-24) : « Marches jusqu'à l'ouverture », dans la fiche de la porte, l'ajoute ou l'enlève.
+- Sans cette case, R-01 descend sans pouvoir remonter : l'outil Pièces le dit quand on monte le sol, et propose la case.
+- Sans la place devant l'ouverture, le changement est refusé et le message donne la longueur.
+
+Code : `sunkInto`, `doorClimbs` (`notch`) et `roomFloor` (`src/content/floor-plan.ts`).

@@ -365,7 +365,7 @@ function planProblems(plan: FloorPlan, tower?: DuctTower, alone = false): string
   for (const climb of doorClimbs(plan, segments)) {
     const index = plan.doors.indexOf(climb.door) + 1;
     for (const step of climb.steps) {
-      const { rect } = step;
+      const rect = step.notch ?? step.rect;
       const inside = [[0.01, 0.01], [0.99, 0.01], [0.01, 0.99], [0.99, 0.99], [0.5, 0.5]].every(([a, b]) => roomAt(plan, rect.x + rect.width * a!, rect.z + rect.depth * b!) === step.room);
       const run = Math.round((step.slope[1] === 'x' ? rect.width : rect.depth) * 100);
       if (!inside) problems.push(`La porte ${index} n’a pas la place de sa ${step.stairs ? 'volée de marches' : 'rampe'} dans « ${step.room.label} » : il faut ${run} cm devant elle.`);
@@ -589,8 +589,30 @@ export const ROOM_RAISES = [0, 0.15, 0.3, 0.5, 0.75, 1] as const;
 /** Ways up to a raised opening: a ramp up to 30 cm (30 cm a metre), stairs above (50 cm a metre). */
 const CLIMB = { ramp: 0.3, rampSlope: 0.3, stairsSlope: 0.5, most: 1 } as const;
 
+/** Flat floor kept before the opening of a stairwell or a lift, at the foot of the way up into the raised room (m). */
+const RECESS_LANDING = 0.6;
+/**
+ * The raised room an opening of a stairwell or a lift (`core`) gives onto (ETAGES-ESSAI-2, docs/256). Its
+ * flights and its cabin stop at the storey's floor and leave no place for steps: the opening stays down
+ * there, and the way up is sunk into the raised floor. Undefined for any other opening, and until the
+ * author asks for its steps (PIECES-24: never by default).
+ */
+function sunkInto(door: PlanDoor, segments: readonly Segment[]) {
+  if (door.kind === 'crawl' || !door.climb) return undefined;
+  const first = segments.find(item => item.door === door);
+  const [before, after] = [first?.before, first?.after];
+  if (!first || !before || !after || (before.core === undefined) === (after.core === undefined)) return undefined;
+  const side: 0 | 1 = before.core === undefined ? 0 : 1;
+  const [room, core] = side ? [after, before] : [before, after];
+  const rise = roomFloorY(room) - roomFloorY(core);
+  if (room.elevation || core.elevation || rise <= EPS) return undefined;
+  return { first, side, room, core, rise };
+}
+
 /** Height of the sill of an opening: the floor of the higher of its two rooms. */
 export function doorBase(door: PlanDoor, segments: readonly Segment[]) {
+  const sunk = sunkInto(door, segments);
+  if (sunk) return roomFloorY(sunk.core);
   // A low passage opens from the lower floor: a duct runs under a raised floor through it (PL-10b-3b).
   const crawl = door.kind === 'crawl';
   let base = crawl ? Infinity : 0;
@@ -611,7 +633,9 @@ export interface DoorClimb {
   readonly base: number;
   /** What stands under the opening: from `low` up to `base`, a wall (`wall`) when nobody climbs it. */
   readonly sill?: { readonly rect: Rect; readonly room: PlanRoom; readonly low: number; readonly wall: boolean };
-  readonly steps: readonly { readonly rect: Rect; readonly slope: '+x' | '-x' | '+z' | '-z'; readonly stairs: boolean; readonly bottom: number; readonly room: PlanRoom; readonly side: 0 | 1 }[];
+  readonly steps: readonly { readonly rect: Rect; readonly slope: '+x' | '-x' | '+z' | '-z'; readonly stairs: boolean; readonly bottom: number; readonly room: PlanRoom; readonly side: 0 | 1;
+    /** Sunk into the raised floor of `room`: what is opened in it, the flat floor before the opening included. */
+    readonly notch?: Rect }[];
 }
 
 /** Clear height kept over a door, or the steps to one, by a duct that passes overhead (lot CONDUITS-15, m). */
@@ -633,8 +657,9 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
   for (const door of plan.doors) {
     const pieces = segments.filter(item => item.door === door);
     if (!pieces.length) continue;
+    const sunk = sunkInto(door, segments);
     const base = doorBase(door, segments);
-    if (base <= EPS) continue;
+    if (base <= EPS && !sunk) continue;
     const first = pieces[0]!;
     const from = Math.min(...pieces.map(item => item.from));
     const to = Math.max(...pieces.map(item => item.to));
@@ -643,16 +668,28 @@ export function doorClimbs(plan: FloorPlan, segments: readonly Segment[] = planS
     const across = (low: number, high: number): Rect => first.axis === 'x'
       ? { x: round(from), z: round(low), width: round(to - from), depth: round(high - low) }
       : { x: round(low), z: round(from), width: round(high - low), depth: round(to - from) };
+    const way = (rise: number) => {
+      const stairs = rise > CLIMB.ramp + EPS;
+      return { stairs, run: Math.ceil(rise / (stairs ? CLIMB.stairsSlope : CLIMB.rampSlope) / 0.05 - EPS) * 0.05 };
+    };
+    const axis = first.axis === 'x' ? 'z' : 'x';
+    if (sunk) {
+      const { stairs, run } = way(sunk.rise);
+      const foot = half + RECESS_LANDING;
+      const off = (low: number, high: number) => (sunk.side ? across(first.line + low, first.line + high) : across(first.line - high, first.line - low));
+      climbs.push({ door, base: roomFloorY(sunk.room), steps: [{ rect: off(foot, foot + run), notch: off(0, foot + run), slope: `${sunk.side ? '+' : '-'}${axis}` as '+x', stairs, bottom: base, room: sunk.room, side: sunk.side }] });
+      continue;
+    }
     const steps: DoorClimb['steps'][number][] = [];
     ([first.before, first.after] as const).forEach((room, side) => {
       if (!room || roomFloorY(room) >= base - EPS) return;
       const rise = base - roomFloorY(room);
       if (!(door.climb ?? rise <= CLIMB.most + EPS)) return;
-      const stairs = rise > CLIMB.ramp + EPS;
-      const run = Math.ceil(rise / (stairs ? CLIMB.stairsSlope : CLIMB.rampSlope) / 0.05 - EPS) * 0.05;
+      const { stairs, run } = way(rise);
       // `before` is on the smaller side of the wall: its steps run down towards smaller values.
       const rect = side === 0 ? across(first.line - half - run, first.line - half) : across(first.line + half, first.line + half + run);
-      const axis = first.axis === 'x' ? 'z' : 'x';
+      // Nobody asked for them: a shaft too small for steps has none, and the floor may still be raised.
+      if (room.core !== undefined && door.climb === undefined && subtractAll([rect], roomRects(room)).length) return;
       steps.push({ rect, slope: `${side === 0 ? '+' : '-'}${axis}` as '+x', stairs, bottom: roomFloorY(room), room, side: side as 0 | 1 });
     });
     climbs.push({ door, base, sill: { rect: across(first.line - half, first.line + half), room: higher, low: segmentBottom(first), wall: Boolean(first.before?.elevation || first.after?.elevation) }, steps });
@@ -1298,13 +1335,16 @@ function roomFloor(plan: FloorPlan, room: PlanRoom, item: Rect, id: string, labe
   if (room.elevation) return [slab(item, round(room.elevation - SLAB), raise, id, label)];
   const raiseAt = (x: number, z: number) => roomFloorY(roomAt(plan, x, z));
   const cuts = raise > EPS ? plan.ducts.filter(duct => Math.min(...ductLevels(duct)) < raise + 2).flatMap(duct => ductFootprint(duct).flatMap(rect => intersection(rect, item) ?? [])) : [];
-  if (!cuts.length) return [slab(item, -SLAB, raise, id, label)];
+  // The ways up out of a stairwell or a lift, sunk into it.
+  const notches = raise > EPS && plan.rooms.some(other => other.core !== undefined) ? doorClimbs(plan).flatMap(climb => climb.steps.flatMap(step => (step.notch && step.room.id === room.id ? intersection(step.notch, item) ?? [] : []))) : [];
+  if (!cuts.length && !notches.length) return [slab(item, -SLAB, raise, id, label)];
   const openings = plan.ducts.flatMap(duct => ductEnds(duct, raiseAt, plan.ducts).flatMap(end => (end.exit ? [end.exit.open] : [])));
-  const pieces = normalize(subtractAll([item], cuts)).sort((a, b) => area(b) - area(a));
+  const pieces = normalize(subtractAll([item], [...cuts, ...notches])).sort((a, b) => area(b) - area(a));
   return [
     ...pieces.map((rect, index) => slab(rect, -SLAB, raise, index ? `${id}-c${index + 1}` : id, label)),
     ...normalize(cuts).map((rect, index) => slab(rect, -SLAB, 0, `${id}-b${index + 1}`, `${label} (sous un conduit)`)),
-    ...normalize(subtractAll(cuts, openings)).map((rect, index) => slab(rect, round(raise - DUCT_DECK), raise, `${id}-d${index + 1}`, `${label} (au-dessus d’un conduit)`)),
+    ...normalize(subtractAll(cuts, [...openings, ...notches])).map((rect, index) => slab(rect, round(raise - DUCT_DECK), raise, `${id}-d${index + 1}`, `${label} (au-dessus d’un conduit)`)),
+    ...normalize(subtractAll(notches, cuts)).map((rect, index) => slab(rect, -SLAB, 0, `${id}-e${index + 1}`, `${label} (devant la cage)`)),
   ];
 }
 
