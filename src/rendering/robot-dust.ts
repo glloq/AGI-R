@@ -7,6 +7,7 @@ import { particlePicture, PICTURE_CELLS } from './particles/picture';
 /** In the same download: they come with the warm-up of a level, never in Éco. */
 export { Glint } from './glint';
 export { Presses } from './presses';
+export { Sway } from './sway';
 
 /**
  * What R-01's tracks leave (GRAPHISME-5, docs/257), on demand, never in Éco:

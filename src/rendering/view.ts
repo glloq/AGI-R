@@ -21,6 +21,7 @@ import type { Papers } from './papers';
 import type { Scrapes } from './scrapes';
 import type { FanShades } from './fan-shades';
 import type { Presses } from './presses';
+import type { Sway } from './sway';
 import type { DoorLight } from './door-light';
 import type { Mist } from './mist';
 import type { DoorSpill } from './door-spill';
@@ -482,6 +483,7 @@ export class View {
   /** Comes with the dust (`loadDust`): none in Éco. */
   private glint?: Glint;
   private presses?: Presses;
+  private sway?: Sway;
   /** Its projection is bent by a shock (GRAPHISME-30). */
   private bent = false;
   /** How much the view is widened by the speed (degrees, GRAPHISME-25). */
@@ -3778,11 +3780,12 @@ export class View {
   }
 
   private loadDust() {
-    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint, Presses }) => {
+    return this.dustLoading ??= import('./robot-dust').then(({ RobotDust, Glint, Presses, Sway }) => {
       if (this.disposed) return;
       this.robotDust = new RobotDust(this.playing?.filter(wetFloor));
       this.glint = new Glint(this.outlines);
       this.presses = new Presses();
+      this.sway = new Sway();
       this.scene.add(this.robotDust.group);
       this.changes++;
     }, () => undefined);
@@ -4344,11 +4347,18 @@ export class View {
       const point = rig.heldPoint(id);
       const item = this.dynamic.find(entry => entry.entity.id === id);
       if (!point || !item) {
-        if (!grip.by.has(id)) grip.drawn.delete(id);
+        if (!grip.by.has(id)) {
+          grip.drawn.delete(id);
+          this.sway?.drop(id, item?.object);
+        }
         continue;
       }
       if (item.object.position.distanceToSquared(this.heldAt.set(...point)) > 1e-10) {
         item.object.position.copy(this.heldAt);
+        this.shadowsDirty ||= castsShadow(item.entity);
+        this.changes++;
+      }
+      if (this.sway && grip.by.has(id) && this.profile !== 'eco' && !this.steadyIndicators && this.sway.update(id, item.object, point, item.entity.physics?.mass ?? 2, world.seconds)) {
         this.shadowsDirty ||= castsShadow(item.entity);
         this.changes++;
       }
