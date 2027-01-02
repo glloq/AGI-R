@@ -29,6 +29,7 @@ import type { PhotoProjection, RobotPhoto, SlideAdjust } from './robot-photo';
 import { photoProjection } from './no-photo';
 import { visuals } from './visuals';
 import { installProjectionClip, OPTIC_LAYER, setProjectionClip } from './projection-clip';
+import { installVivid } from './vivid';
 import { applyShadowFilter, installShadowFilter, SHADOW_RADIUS } from './shadow-filter';
 import { needsLights } from './lit-material';
 import { darkRoom, darkRooms, defaultReflections, lampShadowRule, shadowFilter, type EngineSettings } from '../content/engine-settings';
@@ -50,6 +51,7 @@ import { hasReflectionEnvironment, reflectionEnvironment } from './reflection-en
 // Before any lit material compiles: mirror images of the projector light only in front of their mirror.
 installProjectionClip();
 installShadowFilter();
+installVivid();
 installSpecularReflections();
 
 /** How long the warm-up works in one go, and how often it looks whether its draws are done (ms). */
