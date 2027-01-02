@@ -2,6 +2,9 @@ import * as T from 'three';
 import { TRACK_SPAN } from './floor-wear';
 import { particlePicture, PICTURE_CELLS } from './particles/picture';
 
+/** In the same download: both come with the warm-up of a level, never in Éco. */
+export { Glint } from './glint';
+
 /**
  * What R-01's tracks leave (GRAPHISME-5, docs/257), on demand, never in Éco:
  * - their print on the floor, which fades with the way driven since: standing still, nothing
@@ -13,12 +16,14 @@ import { particlePicture, PICTURE_CELLS } from './particles/picture';
  * One draw call each; prints and dust are lit by the lamps like the floor, the sparks shine alone.
  */
 
-/** One print every so many metres (at R-01's size), and how many stay: about 7 m of tracks. */
-const STEP = 0.075, PRINTS = 92;
-/** Share of a step a print covers: the gap between two cleats. */
-const PRINT = 0.62;
+/**
+ * The mark of one grouser of R-01 (`robot-tracks.ts`), at its size (m): at 45° across the belt, its outer end
+ * ahead, mirrored on the other track. One for each that touches the floor; about 7 m of them stay.
+ */
+const STEP = 0.0586, PRINTS = 120;
+export const PRINT = { middle: 0.123, wide: 0.068, thick: 0.008 } as const;
 const TRACK_WIDE = 0.08;
-const DARKEST = 0.34;
+const DARKEST = 0.42;
 /** Above the floor (m), under the contact shadows. */
 const LIFT = 0.003;
 /** Further than this in one picture (a lift, a teleport), or higher, the track starts again. */
@@ -114,7 +119,7 @@ export class RobotDust {
     fire.setAttribute('position', new T.BufferAttribute(new Float32Array(SPARKS * 12), 3).setUsage(T.DynamicDrawUsage));
     fire.setAttribute('color', new T.BufferAttribute(new Float32Array(SPARKS * 12), 3).setUsage(T.DynamicDrawUsage));
     fire.setIndex(quads(SPARKS));
-    this.glints = new T.Mesh(fire, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
+    this.glints = new T.Mesh(fire, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, fog: false, side: T.DoubleSide, toneMapped: false }));
     this.glints.material.name = 'knock-sparks';
     this.glints.renderOrder = 3;
     for (const mesh of [this.prints, this.cloud, this.glints]) {
@@ -244,7 +249,9 @@ export class RobotDust {
       const px = last.x + (x - last.x) * share, py = last.y + (y - last.y) * share + LIFT, pz = last.z + (z - last.z) * share;
       for (let track = 0; track < 2; track++) {
         [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([across, along], corner) => {
-          const side = ((track ? 1 : -1) * (TRACK_SPAN - TRACK_WIDE) + across! * TRACK_WIDE) / 2 * scale, length = along! * step * PRINT / 2;
+          // `across`: from its inner end to its outer one; the left is turned over, its corners too.
+          const way = track ? 1 : -1, out = across! * way * PRINT.wide / 2;
+          const side = way * (PRINT.middle + out) * scale, length = (along! * PRINT.thick * Math.SQRT1_2 + out) * scale;
           position.setXYZ((slot * 2 + track) * 4 + corner, px + ahead[0] * length - ahead[1] * side, py, pz + ahead[1] * length + ahead[0] * side);
         });
       }

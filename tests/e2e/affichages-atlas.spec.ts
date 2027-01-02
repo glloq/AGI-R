@@ -33,6 +33,8 @@ async function drawCalls(browser: Browser, clue: boolean) {
   await openTestRoom(page, displaysRoom(clue));
   const view = page.locator('canvas[data-robot-model]');
   await expect(view).toHaveAttribute('data-robot-position', /,/);
+  // The warm-up draws what is hidden: counted once it is through.
+  await expect(view).toHaveAttribute('data-shader-warmup', 'done', { timeout: 90_000 });
   await expect(view).toHaveAttribute('data-draw-calls', /\d+/);
   await page.waitForTimeout(800);
   if (process.env.AGI_R_SAVE_PHOTOS) await view.screenshot({ path: `${process.env.AGI_R_SAVE_PHOTOS}/affichages-atlas-${clue ? 'indices' : 'atlas'}.png` });

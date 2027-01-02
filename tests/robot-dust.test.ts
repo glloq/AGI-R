@@ -1,6 +1,7 @@
-import { PerspectiveCamera } from 'three';
+import { PerspectiveCamera, type BufferGeometry } from 'three';
 import { describe, expect, it } from 'vitest';
-import { PUFFS, RobotDust, SPARKS, type Tracks } from '../src/rendering/robot-dust';
+import { Grousers } from '../src/rendering/robot-tracks';
+import { PRINT, PUFFS, RobotDust, SPARKS, type Tracks } from '../src/rendering/robot-dust';
 
 const camera = new PerspectiveCamera();
 const stand: Tracks = { at: [0, 0, 0], heading: 0, wheel: 0, onFloor: true, scale: 1, seconds: 0 };
@@ -24,13 +25,43 @@ describe('traces et poussière des chenilles (docs/257)', () => {
     drive(dust, 40);
     const most = prints(dust).geometry.drawRange.count;
     expect(most).toBeGreaterThan(some);
-    expect(most).toBe(92 * 12);
+    expect(most).toBe(120 * 12);
     // Arrêté, la poussière retombée : plus aucune image demandée.
     const end: Tracks = { ...stand, at: [0, 0, -40], seconds: 60 };
     dust.update(end, camera);
     dust.update({ ...end, seconds: 62 }, camera);
     expect(dust.flying).toBe(0);
     expect(dust.update({ ...end, seconds: 63 }, camera)).toBe(false);
+  });
+
+  it('chaque trace est une barre fine à 45°, tournée comme celles des chenilles, en miroir', async () => {
+    const bars = new Grousers({ half: 0.15, radius: 0.055, y: 0, z: 0 }, PRINT.wide, 0.016, 0.007);
+    for (const side of [0, 1]) bars.lay(side, 0, { x: side ? PRINT.middle : -PRINT.middle, y: 0, z: 0 }, 0);
+    const dust = new RobotDust();
+    dust.update(stand, camera);
+    drive(dust, 1);
+    const marks = (dust.group.children[0] as unknown as { geometry: BufferGeometry }).geometry.getAttribute('position');
+    /** How far a bar goes back (+z) per metre outwards, on the floor. */
+    const lean = (points: [number, number][]) => {
+      const [x, z] = [0, 1].map(k => points.reduce((sum, point) => sum + point[k]!, 0) / points.length) as [number, number];
+      return points.reduce((sum, [a, b]) => sum + (Math.abs(a) - Math.abs(x)) * (b - z), 0) / points.reduce((sum, [a]) => sum + (Math.abs(a) - Math.abs(x)) ** 2, 0);
+    };
+    for (const track of [0, 1]) {
+      const mark = [0, 1, 2, 3].map(k => [marks.getX(track * 4 + k), marks.getZ(track * 4 + k)] as [number, number]);
+      expect(mark.every(([x]) => Math.sign(x) === (track ? 1 : -1))).toBe(true);
+      expect(lean(mark)).toBeCloseTo(-1, 5);
+      // Thinner than a fifth of the gap between two bars, square to it.
+      expect(Math.hypot(mark[0]![0] - mark[3]![0], mark[0]![1] - mark[3]![1]) * Math.SQRT1_2).toBeCloseTo(PRINT.thick, 6);
+      // A bar of the belt, flat on the floor: the same lean.
+      const place = bars.geometry.getAttribute('position'), half = place.count / 2;
+      const low: [number, number][] = [];
+      for (let bar = 0; bar < 16; bar++) {
+        const one = Array.from({ length: 10 }, (_, k) => half * track + bar * (half / 16) + 10 + k);
+        if (one.every(k => place.getY(k) < -0.06)) low.push(...one.map(k => [place.getX(k), place.getZ(k)] as [number, number]));
+        if (low.length) break;
+      }
+      expect(lean(low)).toBeCloseTo(-1, 1);
+    }
   });
 
   it('rien sur un tapis, une caisse ou en l’air', () => {

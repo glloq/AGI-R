@@ -1073,6 +1073,12 @@ export class RoomLightMask {
     this.texture = texture;
   }
 
+  /** How bright the ambience of a room is (its index + 1): 1 for that of the level, 0 black. */
+  ambienceOf(room: number) {
+    const at = this.ids.indexOf(room);
+    return at < 0 ? 1 : luma(this.tints.slice(at * 3, at * 3 + 3) as unknown as number[]);
+  }
+
   get active() {
     return Boolean(this.grid);
   }

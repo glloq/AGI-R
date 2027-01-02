@@ -1736,6 +1736,8 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
   const robotKey = ({ battery, settings, robotScale }: Room) => JSON.stringify([robotScale, battery, settings?.robotModes, settings?.trainee, settings?.freedArms, settings?.deckBalance, settings?.capabilities, settings?.capabilityStates]);
   /** Lamps and capsules with a light: the editor moves their lights in place (lot BUGS-1). */
   const lit = (item: Entity) => item.mechanism?.type === 'light' || (item.mechanism?.type === 'capsule' && Boolean(item.mechanism.light));
+  /** The rooms with a mist (docs/257): it follows them in place. */
+  const misty = (room: Room) => room.floorPlan?.rooms.filter(item => item.mist);
   /** Those lights as the view builds them, their place and size apart: a moved lamp keeps its look. */
   const lightLooks = (room: Room) => room.entities.filter(lit).map(item => JSON.stringify({ ...item, position: undefined, size: undefined })).join();
   /**
@@ -1790,7 +1792,7 @@ export function mountSandboxEditor(root: HTMLElement, stage: HTMLElement, toggle
       if (moved.length && !edit.moveLights(moved)) return rebuildView(next);
     }
     // Room light is applied live: sliders preview without rebuilding the view.
-    if (JSON.stringify(previous.lighting) !== JSON.stringify(next.lighting)) edit.lighting(next.lighting);
+    if (JSON.stringify([previous.lighting, misty(previous)]) !== JSON.stringify([next.lighting, misty(next)])) edit.lighting(next.lighting, next.floorPlan);
     if (JSON.stringify(previous.settings?.engine) !== JSON.stringify(next.settings?.engine)) edit.engine(next.settings?.engine);
     // A volume, a reach or a sound chosen in « Sons » changes nothing of the picture: nothing is built again for it.
     const before = new Map(previous.entities.map(item => [item.id, pictureKey(item)]));
