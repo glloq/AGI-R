@@ -33,11 +33,11 @@ if ( vAgiFoot.x > ${SHADED} || vAgiFoot.y > ${SHADED} ) {
 export function patchWallWear(material: MeshStandardMaterial) {
   return patchShader(material, 'agiWallWear', '#include <map_fragment>', shader => {
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', `#include <common>\nvarying float vAgiAlong;`)
+      .replace('#include <common>', `#include <common>\n#ifdef ${ON}\nvarying float vAgiAlong;\n#endif`)
       // Along the wall, in metres of the room: x on a wall that faces z, z on one that faces x.
-      .replace('#include <begin_vertex>', `#include <begin_vertex>\n\tvAgiAlong = dot( ( modelMatrix * vec4( position, 1.0 ) ).xz, abs( normal.zx ) );`);
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n#ifdef ${ON}\n\tvAgiAlong = dot( ( modelMatrix * vec4( position, 1.0 ) ).xz, abs( normal.zx ) );\n#endif`);
     shader.fragmentShader = shader.fragmentShader
-      .replace('#include <common>', `#include <common>\nvarying float vAgiAlong;`)
+      .replace('#include <common>', `#include <common>\n#ifdef ${ON}\nvarying float vAgiAlong;\n#endif`)
       .replace('#include <map_fragment>', `#include <map_fragment>\n${WEAR}`);
   });
 }
