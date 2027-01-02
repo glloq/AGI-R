@@ -1712,6 +1712,7 @@ export class View {
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     const lively = this.profile !== 'eco' && !this.steadyIndicators;
     this.breeze?.update(world.seconds, this.camera, this.dynamic, lively);
+    if (this.puddles?.update(world.seconds, this.camera, lively, at => world.obstruction(this.camera.position.toArray(), at as [number, number, number], 0, undefined, 'camera') > 0.97)) this.changes++;
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -2781,7 +2782,10 @@ export class View {
       }, () => undefined);
       return;
     }
-    if (!this.puddles) this.zoneResources.push(this.puddles = new module.Puddles(this.profile !== 'eco'));
+    if (!this.puddles) {
+      this.zoneResources.push(this.puddles = new module.Puddles(this.profile !== 'eco', this.playing));
+      if (this.puddles.drops) this.scene.add(this.puddles.drops);
+    }
     object.clear();
     object.add(this.puddles.build(entity));
   }

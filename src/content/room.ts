@@ -2162,6 +2162,8 @@ export const roomDocumentSchema = z.strictObject({
     breeze: z.optional(z.enum(['off', 'ribbons'])),
     /** What a puddle is made of (GRAPHISME-11). Absent: water. */
     liquid: z.optional(z.enum(['oil'])),
+    /** No drop falls from the ceiling into this puddle of water (GRAPHISME-23). Absent: they do. */
+    drips: z.optional(z.enum(['off'])),
     castShadow: z.optional(z.boolean()),
     /** Mesh configuration (v34, ADR 0079, content/mesh-config.ts): collisions, light, shadows, visibility. */
     mesh: z.optional(meshSchema),
