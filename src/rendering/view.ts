@@ -3804,7 +3804,7 @@ export class View {
       if (Math.abs(wheel) > 0.01) void this.loadDust();
       return;
     }
-    if (this.robotDust.update({ ...tracks, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward, fierce: world.bumpFierce }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
+    if (this.robotDust.update({ ...tracks, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward, fierce: world.bumpFierce }, air: world.airborne, thump: this.thumpOf(world) }, this.camera)) this.changes++;
   }
 
   private async addBeam() {

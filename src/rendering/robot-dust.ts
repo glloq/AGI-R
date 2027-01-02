@@ -61,6 +61,8 @@ export interface Tracks {
   readonly wheel: number;
   /** Its tracks are on a floor of the room: not in the air, nor on a belt, a crate or a lift. */
   readonly onFloor: boolean;
+  /** It falls or jumps. */
+  readonly air?: boolean;
   readonly scale: number;
   readonly seconds: number;
   readonly knock?: Knock;
@@ -73,6 +75,8 @@ const JOLT = { lasts: 0.3, far: 0.016, swing: 62 } as const;
 
 /** Seen by its own eyes, a fierce shock: the picture sways like a jelly, sideways then up and down. */
 const RIPPLE = { lasts: 0.55, far: 0.075, swing: 34 } as const;
+/** In the air longer than this (s), coming down raises a ring of dust (GRAPHISME-31). */
+const AIR = 0.18;
 
 interface Spark { born: number; readonly at: T.Vector3; readonly to: T.Vector3 }
 interface Puff { born: number; readonly at: T.Vector3; readonly to: T.Vector3; size: number }
@@ -119,6 +123,7 @@ export class RobotDust {
   private thumps: string | undefined;
   private jolted = { at: -Infinity, force: 0 };
   private shaken = { at: -Infinity, force: 0 };
+  private up: number | undefined;
   /** Puffs in the last picture, and sparks. */
   flying = 0;
   shining = 0;
@@ -174,6 +179,13 @@ export class RobotDust {
     this.knocks = knock?.count;
     const { thump } = tracks, came = this.thumps !== undefined && thump?.count !== this.thumps;
     if (came && thump!.force >= 0.6) this.shaken = { at: tracks.seconds, force: thump!.force };
+    // Down again from a jump: a small ring, wide with the time it was up.
+    if (tracks.air) this.up ??= tracks.seconds;
+    else if (this.up !== undefined) {
+      const aloft = tracks.seconds - this.up;
+      this.up = undefined;
+      if (aloft > AIR && tracks.onFloor && !came) this.ring(tracks, Math.min(0.5, aloft * 0.6), 8);
+    }
     if (thump && this.thumps !== undefined && thump.count !== this.thumps && tracks.onFloor) {
       this.ring(tracks, thump.force);
       this.jolted = { at: tracks.seconds, force: thump.force };
@@ -185,9 +197,9 @@ export class RobotDust {
   }
 
   /** Dust pushed out all round it. */
-  private ring({ at, scale, seconds }: Tracks, force: number) {
-    for (let k = 0; k < 12; k++) {
-      const puff = this.puffs[this.nextPuff]!, chance = (n: number) => always(this.nextPuff * 7 + n + seconds), angle = (k + chance(1) * 0.7) * Math.PI / 6;
+  private ring({ at, scale, seconds }: Tracks, force: number, puffs = 12) {
+    for (let k = 0; k < puffs; k++) {
+      const puff = this.puffs[this.nextPuff]!, chance = (n: number) => always(this.nextPuff * 7 + n + seconds), angle = (k + chance(1) * 0.7) * Math.PI * 2 / puffs;
       this.nextPuff = (this.nextPuff + 1) % PUFFS;
       const way = [Math.cos(angle), Math.sin(angle)] as const, speed = (0.35 + 0.35 * force + 0.2 * chance(2)) * scale;
       puff.born = seconds + chance(3) * 0.05;
