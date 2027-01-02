@@ -6,7 +6,7 @@ import { dressedEntities } from '../../dressed-prefabs';
 import type { Entity } from '../../room';
 import { writeNotes, type MusicNote } from '../../music-notes';
 import type { Music } from '../../music';
-import { box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, WAY_OUT_DUCT, when, zia, type NiveauPart, type Step } from './commun';
+import { MUSIC_GAIN, box, call, first, painted, paper, platform, poster, REPLAY, set, sign, wait, WAY_OUT_DUCT, when, zia, type NiveauPart, type Step } from './commun';
 import { clerkWayOut } from '../clerk-way-out';
 
 const CLERK = 'clerk-depart';
@@ -63,7 +63,7 @@ export default {
       piece(structure, 'kit:projection-screen', 'toile-scores', 'Grande toile', [-3.88, 14], { position: [-3.88, 1.85, 14], size: [0.06, 2.5, 4.4] }, 1),
       piece(structure, 'projector:ceiling-projector', 'videoprojecteur', 'Vidéoprojecteur des résultats', [2.6, 14], { position: [2.6, 3.7, 14], screen: { show: 'scores' }, projection: { width: 4, pitch: 16, format: '16:9', beam: true } }, 3),
       sign('banderole', 'FÉLICITATIONS CANDIDAT', [-3.915, 3.35, 14], 'east', [5.4, 0.7], { background: '#a8433f', color: '#ffe9a8' }),
-      piece(structure, 'speaker', 'fanfare', 'Sono de la cérémonie', [-3.8, 11.4], { position: [-3.8, 2.4, 11.4], soundReach: 16, mechanism: { type: 'speaker', message: '♪ Fanfare et applaudissements synthétiques ♪', tones: '', seconds: 4, music: fanfare() } }, 1),
+      piece(structure, 'speaker', 'fanfare', 'Sono de la cérémonie', [-3.8, 11.4], { position: [-3.8, 2.4, 11.4], soundReach: 16, soundGain: MUSIC_GAIN, mechanism: { type: 'speaker', message: '♪ Fanfare et applaudissements synthétiques ♪', tones: '', seconds: 4, music: fanfare() } }, 1),
     );
     put('kit:lectern', 'pupitre-fete', 'Pupitre des discours', [-1.6, 12.1], { position: [-1.6, 0.72, 12.1] }, 1);
     // ---- The show: beacons on the ceiling beams, confetti falling from them.
