@@ -60,31 +60,6 @@ const safetyFence: Builder = ({ body }, { size, color }) => {
   warning(body, 0, y0 + 0.65 * h, 0.3 * d + skin, 0.08 * Math.min(w, h));
 };
 
-/** Detached robot head: visor with two eyes, mouth grille, ears, antenna, cables out of the neck. */
-const robotHead: Builder = ({ body }, { size, color }) => {
-  const [w, h, d] = size;
-  const c = shades(color);
-  const put = fitted(size);
-  const y0 = -h / 2;
-  const m = Math.min(w, d);
-  body.prism([0, 0, 0], 1, y0, y0 + 0.12 * h, 0.15 * m, 8, darkSteel);
-  put(body, [-0.4, 0.4], [0.12, 0.8], [-0.42, 0.4], c.base);
-  const zf = 0.4 * d + skin;
-  body.face([0, y0 + 0.585 * h, zf], [0.64 * w, 0.27 * h, 0], 2, 1, black);
-  for (const x of [-0.15, 0.15]) body.face([x * w, y0 + 0.6 * h, zf + skin], [0.1 * w, 0.08 * h, 0], 2, 1, cyan);
-  for (const y of [0.24, 0.3, 0.36]) stroke(body, [-0.15 * w, y0 + y * h], [0.15 * w, y0 + y * h], 0.025 * h, zf, darkSteel);
-  const re = Math.min(0.12 * h, 0.1 * d);
-  for (const side of [-1, 1]) body.prism([0, y0 + 0.55 * h, 0], 0, side * 0.4 * w, side * 0.48 * w, re, 10, c.dark);
-  const ra = Math.min(0.01, 0.03 * m);
-  body.prism([0.15 * w, 0, -0.1 * d], 1, y0 + 0.8 * h, y0 + 0.88 * h, ra, 6, steel);
-  const rb = Math.min(0.035 * m, 0.05 * h);
-  body.sphere([0.15 * w, y0 + 0.88 * h + rb, -0.1 * d], rb, 8, 5, () => alarm);
-  const half = Math.min(0.004, 0.02 * h, 0.02 * m);
-  for (const [x, z, tint] of [[-0.3, 0.3, alarm], [0, 0.42, hazard], [0.3, 0.3, blue]] as const) {
-    rod(body, [0, y0 + 0.06 * h, 0], [x * w, y0 + 1.5 * half, z * d], half, tint);
-  }
-};
-
 /** Small hobby servo motor: case with mounting tabs, label, output horn. */
 const servoMotor: Builder = ({ body }, { size, color }) => {
   const [w, h, d] = size;
@@ -288,7 +263,7 @@ const calibrationTarget: Builder = ({ body }, { size }) => {
 };
 
 export const decorLot9Builders = {
-  'safety-fence': safetyFence, 'robot-head': robotHead, 'servo-motor': servoMotor,
+  'safety-fence': safetyFence, 'servo-motor': servoMotor,
   'lidar-scanner': lidarScanner, 'teach-pendant': teachPendant, 'ai-compute-rack': aiComputeRack,
   'vision-camera': visionCamera,
   'robot-controller': robotController, 'printer-3d': printer3d, 'battery-pack': batteryPack,

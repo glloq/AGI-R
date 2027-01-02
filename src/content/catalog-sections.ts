@@ -162,9 +162,9 @@ export const catalogFamilies: readonly CatalogFamily[] = [
         'kit:motorized-valve', 'kit:centrifugal-fan', 'kit:cam-timer', 'kit:mechanical-counter',
       ] },
       { id: 'robotique', label: 'Robotique', items: [
-        kits('old-robot', 'robot-head'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers',
+        kits('wreck-headless', 'old-robot', 'wreck-tipped', 'wreck-crushed', 'wreck-scattered'), kits('robot-head', 'wreck-arm', 'spare-track', 'wreck-chassis', 'wreck-battery'), 'kit:wake-pod', 'kit:charging-dock', 'kit:diagnostic-station', 'kit:robot-lockers',
         kits('servo-motor', 'battery-pack'), kits('lidar-scanner', 'vision-camera'), 'kit:teach-pendant', 'kit:robot-controller', 'kit:ai-compute-rack', 'kit:printer-3d', 'kit:calibration-target',
-        kits('parts-bin', 'robot-parts-bin'), kits('spare-track', 'eye-tray'), 'kit:robot-crate', kits('test-track', 'track-marks'),
+        kits('parts-bin', 'robot-parts-bin'), 'kit:eye-tray', 'kit:robot-crate', kits('test-track', 'track-marks'),
       ] },
       { id: 'serre', label: 'Serre et hydroponie', items: [
         'kit:grow-shelf', 'kit:hydroponic-rack', 'kit:nft-table', 'kit:dwc-raft-bed', 'kit:aeroponic-tower', 'kit:ebb-flow-table', 'kit:germination-cabinet', kits('seedling-tray', 'microgreens-trays'),
@@ -252,7 +252,7 @@ const functionOf: Readonly<Record<'meuble' | 'rangement' | 'objet' | 'plante', r
     'mug', 'thermos', 'keyboard', 'computer-mouse', 'typewriter', 'rubber-stamp', 'file-stack', 'book-stack', 'desk-phone', 'desk-globe', 'dictaphone', 'cassette-recorder', 'shortwave-radio', 'alarm-clock', 'boombox',
     'playing-cards', 'chessboard', 'umbrella', 'backpack', 'carafe-tray', 'meal-tray', 'stockpot', 'specimen-jars', 'petri-dishes', 'beaker-rack', 'test-tube-rack', 'pipette-stand',
     'bunsen-burner', 'stethoscope', 'pill-bottles', 'crutches', 'folded-linen', 'hammer', 'adjustable-wrench', 'screwdriver', 'jerrycan', 'gas-bottle', 'multimeter', 'circuit-card',
-    'power-strip', 'cable-coil', 'cable-reel', 'servo-motor', 'battery-pack', 'teach-pendant', 'spare-track', 'eye-tray', 'headset', 'patrol-clipboard', 'watering-can', 'ph-meter',
+    'power-strip', 'cable-coil', 'cable-reel', 'servo-motor', 'battery-pack', 'teach-pendant', 'spare-track', 'robot-head', 'wreck-arm', 'wreck-battery', 'eye-tray', 'headset', 'patrol-clipboard', 'watering-can', 'ph-meter',
     'terracotta-pots', 'soil-bags', 'seedling-tray', 'microgreens-trays', 'fire-extinguisher', 'mop-bucket', 'traffic-cone', 'trash-bin', 'lab-coat', 'scattered-papers', 'broken-glass',
   ],
   plante: ['plant', 'plant-snake', 'plant-cactus', 'tomato-plant', 'strawberry-gutter', 'ivy-wall', 'weeds-tuft', 'compost-bin'],

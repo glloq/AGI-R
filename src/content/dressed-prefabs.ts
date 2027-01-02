@@ -533,8 +533,8 @@ export const dressings: Readonly<Record<string, Dressing>> = {
     }, {
       label: 'Réparation de robot',
       items: ([w, h, d]) => [
-        box('robot-head', 'Tête de robot démontée', [-0.3 * w, h, 0], [Math.min(0.3, 0.25 * w), 0.28, Math.min(0.3, 0.5 * d)]),
-        box('spare-track', 'Chenille de rechange', [0.05 * w, h, 0.05 * d], [0.12, 0.08, Math.min(0.4, 0.66 * d)]),
+        box('robot-head', 'Tête de R-01 cassée', [-0.3 * w, h, 0], [0.146, 0.113, 0.123]),
+        box('spare-track', 'Chenille de R-01 arrachée', [0.05 * w, h, 0.05 * d], [0.114, 0.105, Math.min(0.4, 0.66 * d)]),
         box('servo-motor', 'Servomoteur', [0.22 * w, h, 0.25 * d], [0.07, 0.055, 0.04]),
         box('battery-pack', 'Pack batterie de robot', [0.32 * w, h, -0.25 * d], [Math.min(0.3, 0.25 * w), 0.15, Math.min(0.2, 0.33 * d)]),
         box('servo-motor', 'Servomoteur', [0.3 * w, h, 0.1 * d], [0.07, 0.055, 0.04]),
@@ -769,9 +769,9 @@ export const dressings: Readonly<Record<string, Dressing>> = {
   'dressed-robot-lockers': {
     label: 'Casiers de robots garnis', base: 'robot-lockers', baseLabel: 'Casiers de robots', size: [1.2, 1, 0.5], color: '#5a7d8c',
     items: ([w, h, d]) => [
-      box('robot-head', 'Tête de robot démontée', [-0.3 * w, h, 0], [Math.min(0.3, 0.25 * w), 0.28, Math.min(0.3, 0.6 * d)]),
+      box('robot-head', 'Tête de R-01 cassée', [-0.3 * w, h, 0], [0.146, 0.113, 0.123]),
       box('battery-pack', 'Pack batterie de robot', [0.05 * w, h, 0.1 * d], [Math.min(0.3, 0.25 * w), 0.15, Math.min(0.2, 0.4 * d)]),
-      box('spare-track', 'Chenille de rechange', [0.35 * w, h, 0], [0.12, 0.08, Math.min(0.4, 0.8 * d)]),
+      box('spare-track', 'Chenille de R-01 arrachée', [0.35 * w, h, 0], [0.114, 0.105, Math.min(0.4, 0.8 * d)]),
     ],
   },
   'dressed-sink-counter': {

@@ -6,7 +6,7 @@ Dérivé du modèle `public/robot/r01-beta.glb` du dépôt AGI-R. Cinq carcasses
 - `preview.html` : aperçu 3D autonome, à ouvrir localement dans un navigateur. Rendu plafonné à 20 FPS lorsque l'image change.
 - `manifest.json` : dimensions (X, Y, Z), triangles, tailles individuelles, choix de collisions.
 
-## Import dans le Lab
+## Import à la main dans le Lab
 
 1. Dans le **Catalogue**, ouvrir **Textures et modèles importés…**, puis **Modèles importés (Blender)** / **Importer un modèle 3D…**.
 2. Sélectionner un GLB de ce dossier. Choisir l'usage **Décor fixe** et **Ajouter au catalogue**.
@@ -23,10 +23,10 @@ Ne pas placer une AABB unique autour des épaves dont les pièces sont dispersé
 - Entre 2 663 et 3 484 triangles pour les carcasses ; entre 72 et 1 191 pour les pièces.
 - Cas d'usage : hangar du niveau 3, maintenance, stock de réforme, future ligne de recyclage du niveau 4.
 
-## Intégration future
+## Intégration
 
-Ce dossier est une banque source à importer à la demande. Les fichiers ne sont pas déclarés dans `src/content/bundled-models.ts` ni dans les prefabs : **aucune modification du runtime, du Lab ou des cartes**, aucun chargement automatique dans le jeu. Pour les fournir dans le catalogue natif, suivre [la procédure des modèles importés](../../docs/37-modeles-importes.md#modèles-fournis-avec-le-jeu-adr-0065), mesurer le budget et vérifier le rendu en jeu avant fusion.
+Les dix modèles sont des objets du jeu depuis EPAVES-1 : `convert.mjs` les convertit vers `src/rendering/kit/wrecks/`. Procédure, identifiants et collisions : [docs/258](../../docs/258-epaves-de-r01.md). Les GLB restent la source ; le jeu ne les télécharge pas.
 
 ## Validation
 
-Les dix GLB ont été importés dans Blender 4.3.2 : triangles, dimensions et pose au sol vérifiés. Contrôle du manifeste par rapport aux tailles exactes et aux plafonds documentés (8 000 triangles, dimensions de 1 cm à 10 m). Le JavaScript de l'aperçu passe `node --check`. Le Lab, les collisions, le rendu du navigateur et les performances en jeu restent à qualifier.
+Les dix GLB ont été importés dans Blender 4.3.2 : triangles, dimensions et pose au sol vérifiés. Contrôle du manifeste par rapport aux tailles exactes et aux plafonds documentés (8 000 triangles, dimensions de 1 cm à 10 m). Le JavaScript de l'aperçu passe `node --check`.

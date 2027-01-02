@@ -5,8 +5,13 @@ import { hiddenTriangles, type Soup } from './solids';
 
 /** Hard per-asset budget: the kit must stay cheap enough for a 150-entity room on old iGPUs. */
 export const KIT_TRIANGLE_BUDGET = 600;
-/** An ensemble in one asset has its own: CLERK is a robot, its counter and its library, one per level as a rule (ADR 0269). */
-const ENSEMBLE_BUDGETS: Partial<Record<KitAssetId, number>> = { 'clerk-station': 2000 };
+/**
+ * An ensemble in one asset has its own: CLERK is a robot, its counter and its library, one per level as a rule (ADR 0269);
+ * a wreck is R-01 whole, drawn with the still decor of its room: no draw call more (ADR 0335).
+ */
+const ENSEMBLE_BUDGETS: Partial<Record<KitAssetId, number>> = {
+  'clerk-station': 2000, 'old-robot': 2000, 'wreck-headless': 2000, 'wreck-tipped': 2000, 'wreck-crushed': 2000, 'wreck-scattered': 2000, 'wreck-chassis': 900,
+};
 
 /**
  * The two meshers of an asset as one rigid group. The light part may be drawn on its own, without
