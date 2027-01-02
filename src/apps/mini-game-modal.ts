@@ -10,6 +10,7 @@ import { MINI_GAMES, inkOn, gameLook, validCatalogue, windowOf, type MiniGameId,
 import type { TableBoard } from '../content/tables/kinds';
 import { TABLE_LABELS, tableWindow } from '../content/tables/labels';
 import type { CircuitSettings, MiniGameSettings, TableSettings } from '../runtime/affordance';
+import { reducedAnimations } from './layout';
 import { miniCard, miniCounters, miniPad } from './mini-game-card';
 import { wonBefore } from './mini-games/records';
 import { paletteOf, type MiniCard, type MiniGame, type MiniGameContext, type MountMiniGame } from './mini-games/stage';
@@ -119,6 +120,8 @@ export function openMiniGameWindow(options: MiniGameWindowOptions): MiniGameWind
   const dialog = document.createElement('dialog');
   dialog.className = `mini-game-window mg-frame-${look.frame} mg-size-${look.size}${own ? '' : ' mg-play'}`;
   dialog.setAttribute('aria-label', options.label);
+  // JOUEUR-2: what plays when a game is won (mini-game-window.css) stays still under « animations réduites ».
+  dialog.toggleAttribute('data-calm', reducedAnimations());
   dialog.dataset.miniGameWindow = own?.key ?? settings!.game;
   dialog.style.setProperty('--mg-bg', look.background);
   dialog.style.setProperty('--mg-frame', look.frameColor);

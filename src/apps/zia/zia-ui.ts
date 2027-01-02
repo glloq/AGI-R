@@ -133,6 +133,17 @@ function paintAvatar(target: HTMLCanvasElement, who: AiCastId, id: FaceId, done:
   else paintCast(target, who, id, done);
 }
 
+/**
+ * JOUEUR-2: a part of the page in the colours of the AI that speaks, with her own way to come in
+ * (zia-ui.css, by `data-ai`); still under « animations réduites ».
+ */
+function dress(node: HTMLElement, who: AiCastId) {
+  node.dataset.ai = who;
+  node.style.setProperty('--zia-ink', aiCast[who].ink);
+  node.style.setProperty('--zia-bg', aiCast[who].background);
+  node.toggleAttribute('data-calm', reducedAnimations());
+}
+
 const plural = (count: number, word: string) => `${count} ${word}${count > 1 ? 's' : ''}`;
 
 /** The network icon: four bars, lit as her network is. */
@@ -350,11 +361,11 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
       const last = thread(who).at(-1);
       const fresh = unreadOf(who);
       const waits = waitsFor(who);
-      const { name, role, ink } = aiCast[who];
+      const { name, role } = aiCast[who];
       const row = button('zia-phone-contact', [`Conversation avec ${name}`, ...(fresh ? [`${plural(fresh, 'message')} à lire`] : []), ...(waits ? ['attend ta réponse'] : [])].join(', '));
       row.dataset.ziaContact = who;
       row.dataset.unread = String(fresh);
-      row.style.setProperty('--zia-ink', ink);
+      dress(row, who);
       const face = faces.get(who) ?? faceCanvas(40);
       faces.set(who, face);
       paintAvatar(face, who, faceOf(who), options.wake);
@@ -394,7 +405,8 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     phoneBack.dataset.unread = others ? String(others) : '';
     phoneBack.setAttribute('aria-label', others ? `Toutes les conversations, ${plural(others, 'message')} ailleurs` : 'Toutes les conversations');
     if (shown === 'menu') {
-      phone.style.removeProperty('--zia-ink');
+      for (const name of ['--zia-ink', '--zia-bg']) phone.style.removeProperty(name);
+      delete phone.dataset.ai;
       typing.hidden = true;
       list.replaceChildren();
       renderMenu(all);
@@ -402,7 +414,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     }
     menu.replaceChildren();
     const to = shown;
-    phone.style.setProperty('--zia-ink', aiCast[to].ink);
+    dress(phone, to);
     phoneName.textContent = aiCast[to].name;
     paintAvatar(phoneFace, to, faceOf(to), options.wake);
     phoneMood.textContent = `${ZIA_MOODS[zia.moodOf(to)].label} · ♥ ${zia.affectionOf(to)}`;
@@ -456,8 +468,7 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     if (!post) return true;
     // Lot IA-3: the notification takes the colours of the AI that writes.
     const member = aiCast[post.who ?? 'zia'];
-    if (post.who) notify.style.setProperty('--zia-ink', member.ink);
-    else notify.style.removeProperty('--zia-ink');
+    dress(notify, member.id);
     notify.dataset.who = member.id;
     notifyNet.innerHTML = bars(network);
     notifyNet.dataset.level = String(network);
@@ -488,9 +499,9 @@ export function mountZiaUi(host: HTMLElement, options: ZiaUiOptions) {
     node.append(avatar, el('div', 'zia-bubble-body'));
     node.lastElementChild!.append(el('strong', 'zia-bubble-name', aiCast[who].name), words('zia-bubble-text', post, text));
     if (post.who) {
-      node.style.setProperty('--zia-ink', aiCast[post.who].ink);
       node.dataset.who = post.who;
     }
+    dress(node, who);
     bubbles.append(node);
     options.sound('zia-message', speaker.id);
     options.speak?.(post, speaker.id);
