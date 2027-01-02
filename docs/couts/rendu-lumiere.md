@@ -15,4 +15,4 @@
 - **Pistes restantes** : les passes des projecteurs habillent maillages à os, instanciés et simples d'un seul matériau (3 à 7 changements de programme par image dans leur faisceau) ; ne pas importer `floor-plan-ducts` (+12 ko) ni `floor-plan-storeys` (+4 ko) dans le rendu.
 - **Revu le** : 2027-01-01.
 
-- **GRAPHISME-1** (2027-01-01, docs/257) : ombre plus dense sous les meubles à pieds, une valeur par sommet déjà là, aucun pixel de plus. Filtrage anisotrope × 4 des sols : + 8 à 18 % en rendu logiciel, essayé puis retiré. Non mesuré sur matériel.
+- **GRAPHISME-1** (2027-01-01, docs/257) : ombre plus dense sous les meubles à pieds, une valeur par sommet déjà là, aucun pixel de plus. **GRAPHISME-2** (2027-01-02) : filtrage anisotrope × 4 des sols à motif en Normal et Qualité, + 5 à 17 % en rendu logiciel selon la part de sol à l'image ; Éco inchangé. **GRAPHISME-3 à 7** (2027-01-02) : R-01 ombré (nul), murs salis, traces et poussière des chenilles, grains dans la lampe, machines vivantes, 0,1 à 1,9 % chacun en Normal, rien en Éco. Non mesuré sur matériel.

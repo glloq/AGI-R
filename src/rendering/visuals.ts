@@ -44,6 +44,8 @@ export interface Visuals {
   readonly photo: typeof import('./photo-visuals');
   /** What R-01 does of its moods on its two legs (docs/245). */
   readonly standing: typeof import('../runtime/standing-moods');
+  /** Lamps that blink and screens that move on the machines of the decor (docs/257). */
+  readonly living: typeof import('./living-machines');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -130,5 +132,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('../runtime/standing-moods'),
     needs: ({ text }) => /"robotModes":\{[^}]*"humanoid"/.test(text),
+  },
+  living: {
+    label: 'voyants et écrans des machines du décor',
+    optional: true,
+    load: () => import('./living-machines'),
+    needs: ({ text }) => /"model":"(server-rack|card-rack|tape-drive|ups-unit|control-console|line-console|mimic-board|monitor|robot-controller)"/.test(text),
   },
 });

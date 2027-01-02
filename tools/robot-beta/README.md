@@ -4,7 +4,9 @@ Procédure pour l'export Blender final de greg (docs/120 § RIG-4). Rien à reto
 du rig tant que les noms des pièces restent ceux d'AGIR_R3.glb : les longueurs sont mesurées sur
 le modèle au chargement.
 
-1. `node tools/robot-beta/convert.mjs <export.glb>` écrit `public/robot/r01-beta.glb`.
+1. `node tools/robot-beta/convert.mjs <export.glb>` écrit `public/robot/r01-beta.glb`
+   (ombre peinte par `shade.mjs`) et garde le modèle tel quel dans `tools/robot-beta/r01-beta.plain.glb`.
+   Pour revenir au modèle sans ombre : copier `r01-beta.plain.glb` sur `public/robot/r01-beta.glb`.
    - « Pièces inconnues » : le script les liste toutes ; ajouter chacune à `PARTS` (pièce de
      l'export → charnière qui la porte, nom dans le jeu).
    - « Pièces de PARTS absentes » : simple avertissement (une pièce retirée du modèle).

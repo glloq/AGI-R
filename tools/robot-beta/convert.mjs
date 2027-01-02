@@ -15,6 +15,7 @@
  * Une pièce de l'export absente de PARTS arrête le script : un nouvel export se range d'abord ici.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
+import { shade } from './shade.mjs';
 
 /** Longueur visée des chenilles (m) : le robot tient dans sa collision (0,40 × 0,38 × 0,42 m). */
 const TRACK_LENGTH = 0.41;
@@ -514,5 +515,7 @@ const header = Buffer.alloc(12);
 header.writeUInt32LE(0x46546c67, 0); header.writeUInt32LE(2, 4); header.writeUInt32LE(12 + 8 + jsonPadded.length + 8 + binBytes.length, 8);
 const chunk = (bytes, type) => { const head = Buffer.alloc(8); head.writeUInt32LE(bytes.length, 0); head.writeUInt32LE(type, 4); return Buffer.concat([head, bytes]); };
 const glb = Buffer.concat([header, chunk(jsonPadded, 0x4e4f534a), chunk(binBytes, 0x004e4942)]);
-writeFileSync(output, glb);
+// The plain model is kept in tools/ (docs/257); the game gets the one with its shade painted in.
+if (output === 'public/robot/r01-beta.glb') writeFileSync('tools/robot-beta/r01-beta.plain.glb', glb);
+writeFileSync(output, shade(glb));
 console.log(`${output} : ${(glb.length / 1024).toFixed(1)} Ko, ${triangles} triangles (sans crampons), échelle ${scale.toFixed(4)}, ${vertices} sommets, ${json.meshes.length} maillages, ${pivots.size} charnières`);

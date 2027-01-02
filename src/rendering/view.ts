@@ -9,9 +9,12 @@ import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
+import { entityFamily } from '../content/material-sounds';
 import { behindDoors } from '../content/cabinet-doors';
 import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
+import type { RobotDust } from './robot-dust';
+import type { LivingMachines } from './living-machines';
 import { isLevelEnd, unseenVolume } from '../content/unseen-volumes';
 import { PushedShadows } from './pushed-shadows';
 import { robotSight, type PhotoAim } from '../runtime/photo-sight';
@@ -865,6 +868,12 @@ export class View {
     if (this.editable) this.scene.add(...this.aids.objects);
     this.statics = statics;
     this.followSight(world.room);
+    const living = this.editable ? undefined : visuals.loaded('living');
+    if (living) {
+      this.living = new living.LivingMachines(statics);
+      if (this.living.count) this.scene.add(this.living.mesh);
+      this.zoneResources.push(this.living);
+    }
     if (models) this.dressStatics(entity => modelVisual(models, entity), true);
     this.buildStatics();
     this.followWalls();
@@ -1605,6 +1614,7 @@ export class View {
     } else if (!this.lampBeam && !this.beamLoading && this.lamp.intensity > 0) {
       void this.loadBeam();
     }
+    this.lampBeam?.float(this.lamp, this.profile !== 'eco' && !this.hiddenIds.has('@robot'), world.seconds, this.height / 2);
     // The dynamic lights of the budget go to the robot's room (to the camera's in the editor).
     if (this.roomLights.follow(this.editable ? this.camera.position.toArray() : world.player)) {
       this.shadowsDirty = true;
@@ -1644,6 +1654,8 @@ export class View {
     this.contact.follow(world.player, world.heading, away ? undefined : this.sunOn
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
+    if (!this.editable) this.followTracks(world, size);
+    this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
     this.rig.update(size === 1 ? world.player : [world.player[0] / size, world.player[1] / size, world.player[2] / size], world.heading, world.motion.spin / size);
     // The camera aims at the eyes of the current mode (ADR 0092): unchanged for the tall tank.
@@ -1878,6 +1890,8 @@ export class View {
       // Upward look once the camera is at its lowest: see the ceiling in third person.
       const tilt = (orbit.tilt ?? 0) + LASER_VIEW.tilt * aimed;
       if (tilt) this.camera.rotateX(tilt);
+      // The jolt of a hard landing, or of R-01 unfolding (docs/257): never under « animations réduites ».
+      if (this.robotDust && !this.steadyIndicators) this.camera.position.y += this.robotDust.jolt(world.seconds) * size;
       if (this.editable && this.cutawayOn) this.cutAway(target);
       // The gizmo keeps the same size on screen whatever the distance.
       if (this.editable) this.aids.gizmo.fit(this.camera.position);
@@ -1901,6 +1915,12 @@ export class View {
     this.lifeBars?.update(this.still ? [] : this.livesOf(world), this.camera);
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
+    // What moves (a door, a character) takes no mark: it would stay in the air behind it.
+    if (this.profile === 'eco') this.laserShow?.burns.mesh.removeFromParent();
+    else if (shots) this.laserShow?.burns.update(shots, world.seconds, id => {
+      const entity = world.room.entities.find(item => item.id === id);
+      return entity && !entity.mechanism && !entity.tilt && !entity.angle && staysPut(entity) && !this.animated.has(id) ? entity : undefined;
+    });
     const fov = shot ? shot.fov : zoom;
     // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
     // view opens through the wall. Measured to the corners of a 21:9 picture.
@@ -3410,7 +3430,9 @@ export class View {
   blinkKey(world: World) {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
-    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat;
+    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+      // The marks of the laser cool, then fade: four pictures a second until they are gone.
+      + (this.laserShow?.burns.mesh.visible ? `b${Math.floor(world.seconds * 4)}` : '');
   }
 
   /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
@@ -3582,11 +3604,47 @@ export class View {
     return this.beamLoading ??= this.addBeam();
   }
 
+  /** The prints and the dust of R-01's tracks (docs/257): fetched when it first drives; none in Éco. */
+  private robotDust?: RobotDust;
+  private living?: LivingMachines;
+  private dustAsked = false;
+  private landingsSeen = 0;
+  /** R-01 weighs on the floor: it changes shape, or comes down hard (harder, more of it). */
+  private thumpOf(world: World) {
+    const landed = world.landings !== this.landingsSeen;
+    this.landingsSeen = world.landings;
+    return { count: `${world.body.mode}${world.landings}`, force: landed ? Math.min(1, world.landingSpeed / 5) : 0.45 };
+  }
+
+  private followTracks(world: World, scale: number) {
+    if (this.profile === 'eco') {
+      if (this.robotDust?.group.visible) this.robotDust.clear();
+      return;
+    }
+    const { wheel } = world.motion;
+    if (!this.robotDust) {
+      if (!this.dustAsked && Math.abs(wheel) > 0.01) {
+        this.dustAsked = true;
+        void import('./robot-dust').then(({ RobotDust }) => {
+          if (this.disposed) return;
+          this.robotDust = new RobotDust();
+          this.scene.add(this.robotDust.group);
+          this.changes++;
+        }, () => undefined);
+      }
+      return;
+    }
+    const under = world.groundEntity;
+    const onFloor = !world.airborne && !world.sinking && this.robot.visible && (under ? under.structure !== undefined && !under.mechanism : Math.abs(world.player[1]) < 0.01);
+    const [x, y, z] = world.player;
+    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward }, thump: this.thumpOf(world) }, this.camera)) this.changes++;
+  }
+
   private async addBeam() {
     const { LampBeam } = await import('./lamp-beam');
     if (this.disposed) return;
     this.lampBeam = new LampBeam(ROBOT_LAMP.angle);
-    this.scene.add(this.lampBeam.mesh);
+    this.scene.add(this.lampBeam.mesh, this.lampBeam.grains);
     this.changes++;
   }
 
@@ -4015,6 +4073,7 @@ export class View {
     this.roomLights.dispose();
     this.editBatches?.dispose();
     this.lampBeam?.dispose();
+    this.robotDust?.dispose();
     this.laserShow?.dispose();
     this.lifeBars?.dispose();
     this.throwAim?.dispose();
