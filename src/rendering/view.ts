@@ -4,7 +4,7 @@ import { fillHarmonics } from './fill-light';
 import { cutsView } from './cutaway';
 import { ceilingsOf, shellOf } from './ink-feet';
 import { fullLook, type GraphicsProfile } from '../core/graphics-profiles';
-import { DEFAULT_REFLECTIONS, operated } from '../content/room';
+import { DEFAULT_REFLECTIONS, operated, ports } from '../content/room';
 import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/light-language';
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
@@ -37,6 +37,7 @@ import type { JackLot } from './jacks/lot';
 import type { SlimeLot } from './slime/lot';
 import { slimePlace } from './slime/place';
 import { Outlines, outlinedEntity } from './outline';
+import { Glint } from './glint';
 import { leanShadowMap } from './shadow-target';
 import { ShadowReach } from './shadow-reach';
 import { casterKind, inScene, meshKind, warmDraw, type WarmDraw } from './warm-draw';
@@ -143,6 +144,7 @@ const ROBOT_INK = 'robot';
 /** The robot's ground rules, handed to the floor lines. */
 const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnder } as const;
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
+import { pushOnly } from '../runtime/action-spots';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
 import { LowPolyRobot } from './robot-lowpoly';
 import type { GripEvent, RobotRig } from './robot-rig';
@@ -257,6 +259,9 @@ const packable = (entity: Entity) => !entity.surface && !compactModel(entity) &&
 const EYE_EASE_MS = 900;
 
 /** Where the small picture of a camera is drawn over the view (CSS pixels). */
+/** What E would act on or take from where R-01 stands; nothing it only reads, nor only pushes (greg: nothing says so). */
+const usefulNow = (world: World) => world.interactables().find(entity => entity.mechanism && ports[entity.mechanism.type].interactive && !pushOnly(entity))?.id ?? world.gripTarget?.id;
+
 /** A puddle of the kit, drawn as a wet film (puddles.ts). */
 const wetFloor = (entity: Entity) => entity.model === 'puddle' && !entity.mechanism && !entity.surface;
 
@@ -465,6 +470,7 @@ export class View {
   private staticCut = false;
   /** Ink outline of the objects, when the view draws it. */
   private readonly outlines = new Outlines();
+  private readonly glint = new Glint(this.outlines);
   /** The hulls that outline the merged static decor, one per assembly. */
   private decorHulls: T.Mesh[] = [];
 
@@ -1666,6 +1672,7 @@ export class View {
       ? this.sun.position.clone().sub(this.sun.target.position).normalize()
       : this.roomLights.towardsNearestLit(world.player), away ? 0 : size, this.placeholder.quaternion.w === 1 ? undefined : this.placeholder.quaternion);
     if (!this.editable) this.followTracks(world, size);
+    if (!this.editable) this.glint.update(world.seconds, usefulNow(world), id => this.dynamic.find(item => item.entity.id === id)?.object, this.comic && this.profile !== 'eco' && !this.steadyIndicators);
     this.living?.update(world.seconds, this.camera, this.profile !== 'eco', this.steadyIndicators);
     this.breeze?.update(world.seconds, this.camera, this.dynamic, this.profile !== 'eco' && !this.steadyIndicators);
     // The rig reads the way driven in the frame of its model: drawn half as big, it runs twice as far.
@@ -3461,6 +3468,7 @@ export class View {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
     return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+      + (this.glint.shining ? `g${Math.floor(world.seconds * 20)}` : '')
       // Leaves, sheets and ribbons in the air of a grille: eight pictures a second while one is near and in sight.
       + (this.breeze?.inSight ? `v${Math.floor(world.seconds * 8)}` : '')
       // The marks of the laser cool, then fade: four pictures a second until they are gone.

@@ -32,7 +32,7 @@ export const OUTLINE_NORMAL = 'agiOutline';
  * drawn pixel.
  */
 export const OUTLINE_WIDTH = 5.5;
-const OUTLINE_COLOR = 0x06060a;
+export const OUTLINE_COLOR = 0x06060a;
 /** Share of its distance to the eye by which a hull is drawn nearer (see the shader). */
 const OUTLINE_NEARER = 0.002;
 
@@ -211,14 +211,16 @@ export class Outlines {
   readonly material = this.ink('outline');
   /** For the hulls of the joined models (R-01, the articulated machines). Shown and hidden with `material`. */
   readonly joined = this.ink('outline-joined');
+  /** Worn for a moment by the hulls of a useful thing in reach (glint.ts). */
+  readonly flash = this.ink('outline-flash');
   /** Hulls added so far, and the time spent preparing them, smoothed normals included (diagnostics). */
   hulls = 0;
   ms = 0;
 
   constructor() {
-    // One switch for both (the view sets `material.visible`, lot of the comic look).
+    // One switch for all (the view sets `material.visible`, lot of the comic look).
     const { material } = this;
-    Object.defineProperty(this.joined, 'visible', { get: () => material.visible, set: (on: boolean) => { material.visible = on; } });
+    for (const other of [this.joined, this.flash]) Object.defineProperty(other, 'visible', { get: () => material.visible, set: (on: boolean) => { material.visible = on; } });
   }
 
   private ink(name: string) {
@@ -481,5 +483,6 @@ export class Outlines {
     this.unions.clear();
     this.material.dispose();
     this.joined.dispose();
+    this.flash.dispose();
   }
 }
