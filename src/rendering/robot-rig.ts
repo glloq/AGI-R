@@ -1,5 +1,5 @@
 import type { HandGesture } from '../content/hand-traits';
-import type { Group, Object3D, Vector3Tuple } from 'three';
+import { Group, type Object3D, type Vector3Tuple } from 'three';
 import type { RobotModeId } from '../content/robot-modes';
 import type { SuspensionPose } from '../runtime/suspension';
 import type { MoodPose } from '../runtime/robot-mood';
@@ -80,4 +80,13 @@ export interface RobotRig {
   outline(points?: number[]): number[];
   readonly beltPhases: readonly number[];
   dispose(): void;
+}
+
+/** R-01 not there yet: nothing is drawn. The spare (robot-lowpoly.ts) is fetched only when the real one cannot be had. */
+export function noRobot(): RobotRig {
+  const nothing = () => undefined;
+  return {
+    group: new Group(), triangles: 0, beltPhases: [0, 0], outline: (points = []) => points,
+    setPose: nothing, crouch: nothing, express: nothing, closeEyes: nothing, fold: nothing, pointHead: nothing, holdObject: nothing, update: nothing, dispose: nothing,
+  };
 }

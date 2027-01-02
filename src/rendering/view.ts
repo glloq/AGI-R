@@ -151,8 +151,7 @@ const GROUND_RULES = { BASE_FLOOR, STEP_HEIGHT, isSlope, stairSteps, surfaceUnde
 const NO_DEBUG: DebugLayers = { colliders: false, lights: false, zones: false, optics: false, physics: false };
 import { pushOnly } from '../runtime/action-spots';
 import { orbitLook, placeOrbit, roomInterior, type Interior, type Orbit } from '../runtime/orbit-camera';
-import { LowPolyRobot } from './robot-lowpoly';
-import type { GripEvent, RobotRig } from './robot-rig';
+import { noRobot, type GripEvent, type RobotRig } from './robot-rig';
 import type { HandGesture } from '../content/hand-traits';
 import { robotDimensions } from '../runtime/robot';
 import * as T from 'three';
@@ -358,9 +357,8 @@ export class View {
   private readonly imported: { dispose(): void }[] = [];
   private readonly projection: PhotoProjection;
   private readonly placeholder = new T.Group();
-  private readonly lowPoly = new LowPolyRobot();
-  /** The robot drawn: the beta model once loaded (robot-beta.ts); before, the low-poly one, hidden unless that fails. */
-  private rig: RobotRig = this.lowPoly;
+  /** The robot drawn: the beta model once loaded (robot-beta.ts); before, none, or the low-poly one if that fails. */
+  private rig: RobotRig = noRobot();
   /** RIG-18: the flight under the robot, in the units of its model. */
   private readonly stairFlight = { riser: 0, tread: 0, steps: 0 };
   /**
@@ -923,8 +921,6 @@ export class View {
     for (const entity of world.room.entities) this.lineEntities.set(entity.id, entity);
     this.buildLines(world.room.entities);
 
-    // The low-poly R-01 is a spare only: hidden unless the real one cannot be had (CHARGEMENT-1).
-    this.placeholder.add(this.lowPoly.group);
     this.loadBetaRobot(() => world.straitjacket);
     this.placeLamp(REST_AIM, 0);
     // The head lamp casts shadows when the profile leaves it a slot (dark rooms): a small map,
@@ -3959,16 +3955,21 @@ export class View {
   private loadBetaRobot(trainee: () => boolean) {
     let skin: string | null = null;
     try { skin = localStorage.getItem('agi-r-robot'); } catch { /* storage refused: the default */ }
+    // The low-poly R-01 is a spare only: fetched when the real one cannot be had (CHARGEMENT-1).
+    const spare = async () => {
+      const { LowPolyRobot } = await import('./robot-lowpoly');
+      if (this.disposed || this.rig.triangles) return;
+      this.rig = new LowPolyRobot();
+      this.placeholder.add(this.rig.group);
+      this.rewarm();
+      this.changes++;
+    };
     if (skin === 'lowpoly') {
+      this.robotArrival = spare();
       this.expose('robotSkin', 'lowpoly');
       return;
     }
     this.expose('robotSkin', 'loading');
-    this.lowPoly.group.visible = false;
-    const spare = () => {
-      this.lowPoly.group.visible = true;
-      this.changes++;
-    };
     const late = setTimeout(spare, STAND_IN_MS);
     this.robotArrival = import('./robot-beta')
       .then(({ loadBetaRobot, BETA_ROBOT_FILE }) => loadBetaRobot(`${import.meta.env.BASE_URL}${BETA_ROBOT_FILE}`))
@@ -3992,10 +3993,9 @@ export class View {
           robot.dispose();
           return;
         }
-        this.outlines.forget(this.lowPoly.group);
-        this.lowPoly.group.removeFromParent();
-        // Drawn or not before this moment (a slow PC draws it), it leaves nothing behind.
-        this.lowPoly.freeShapes();
+        // The spare drawn meanwhile on a slow PC leaves nothing behind.
+        this.outlines.forget(this.rig.group);
+        this.rig.dispose();
         this.placeholder.add(robot.group);
         this.noCachedShadow(robot.group);
         this.outlines.add(robot.group, ROBOT_INK);
@@ -4009,8 +4009,8 @@ export class View {
       .catch(error => {
         if (this.disposed) return;
         console.warn('R-01 non téléchargé : modèle de secours', error);
-        spare();
         this.expose('robotSkin', 'lowpoly');
+        return spare();
       })
       .finally(() => clearTimeout(late));
   }
@@ -4154,8 +4154,7 @@ export class View {
     this.disposed = true;
     for (const faces of this.arcadeFaces.values()) faces.dispose();
     this.arcadeFaces.clear();
-    this.lowPoly.dispose();
-    if (this.rig !== this.lowPoly) this.rig.dispose();
+    this.rig.dispose();
     this.projection.dispose();
     this.observer.disconnect();
     this.cube.dispose();
