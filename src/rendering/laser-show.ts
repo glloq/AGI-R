@@ -224,7 +224,11 @@ export class LaserShow {
     this.rays.renderOrder = 3;
     this.rays.raycast = () => undefined;
     this.rays.visible = false;
-    scene.add(this.rays, this.burns.mesh);
+    // Room for a first shot: the warm-up has something to draw.
+    this.grow(4);
+    // Out of sight until R-01 wears it: the warm-up finds it there.
+    this.hatch.group.visible = false;
+    scene.add(this.rays, this.burns.mesh, this.hatch.group);
   }
 
   /**
@@ -239,6 +243,7 @@ export class LaserShow {
       if (this.head !== side.node) {
         this.head = side.node;
         this.hatch.group.position.fromArray(side.at);
+        this.hatch.group.visible = true;
         side.node.add(this.hatch.group);
       }
       this.hatch.show(open);

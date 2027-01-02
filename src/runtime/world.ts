@@ -3220,6 +3220,10 @@ export class World {
 
   /** Laser shots (docs/165); undefined while their code is not loaded, in a level without any. */
   lasers: Lasers | undefined;
+  /** Someone may shoot here, R-01 (now or once it gets its laser) or a slime: the shots are worth preparing. */
+  get shoots() {
+    return Boolean(this.lasers && (this.capabilities.status('laser') !== 'off' || this.slimes?.armed));
+  }
   private laserHost(): LaserHost {
     return {
       bodies: this.bodies, opaque: this.layers.opaque,

@@ -1757,6 +1757,7 @@ export function startSession(
     const sources = (projector ? 1 : 0) + fixed;
     return {
       lamp: world.capability('lamp') !== 'off',
+      laser: world.shoots,
       spots: sources ? Math.min(PHOTO_LIMITS.reflections + 1, sources + (needs.opticImages ? PHOTO_LIMITS.reflections : 0)) : 0,
     };
   }
