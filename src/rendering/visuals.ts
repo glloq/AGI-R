@@ -53,6 +53,7 @@ export interface Visuals {
   readonly doorspill: typeof import('./door-spill');
   readonly papers: typeof import('./papers');
   readonly scrapes: typeof import('./scrapes');
+  readonly fanshades: typeof import('./fan-shades');
 }
 
 export const visuals = new Systems<Visuals>({
@@ -187,5 +188,11 @@ export const visuals = new Systems<Visuals>({
     optional: true,
     load: () => import('./scrapes'),
     needs: ({ text }) => text.includes('"type":"push-block"'),
+  },
+  fanshades: {
+    label: 'ombre des ventilateurs et des grilles',
+    optional: true,
+    load: () => import('./fan-shades'),
+    needs: ({ text }) => /"model":"(fan|greenhouse-fan|pedestal-fan|extractor-fan|vent|vent-cover|cell-bars)"/.test(text),
   },
 });
