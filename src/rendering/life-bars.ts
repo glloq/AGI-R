@@ -25,6 +25,8 @@ export class LifeBars {
     this.mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);
     this.mesh.renderOrder = 2;
     this.mesh.raycast = () => undefined;
+    // With their colours from the start: added later, they would ask for another program.
+    this.mesh.setColorAt(0, EDGE);
     this.mesh.count = 0;
     this.mesh.visible = false;
     scene.add(this.mesh);

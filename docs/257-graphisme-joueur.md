@@ -58,6 +58,7 @@ Chacun a son commit, pour l'annuler seul. Coupés en Éco, qui dessine et calcul
 
 - **Une vue au repos reste au repos.** Les traces s'effacent avec la distance roulée, pas avec le temps. Les grains dérivent avec les images dessinées pour une autre raison. Les machines demandent deux images par seconde, seulement quand l'une d'elles est à l'image à moins de 12 m, jamais avec les animations réduites.
 - **Un voyant qui clignote ne dit rien du jeu.** Un objet qui a un mécanisme (lampe, terminal, écran d'une IA) n'est jamais touché : ses couleurs sont des indices.
+- **Rien ne se prépare en plein jeu.** Un effet chargé à la demande passe par `loadEffects` (view.ts), que le préchauffage attend, et met ses maillages dans la scène dès sa création, cachés : poussière, grains, tirs, marque et trappe du laser (`World.shoots`). Gardé par `lampes-nombreuses.spec.ts` et `tir-laser.spec.ts`.
 - Le métal est celui des sons (`entityFamily`) : l'étincelle va avec le bruit. Une marque de laser ne se pose que sur ce qui ne bouge pas.
 - Les traces ne se posent que sur les sols de la pièce : ni tapis, ni caisse, ni plateforme, qui bougeraient sans elles.
 

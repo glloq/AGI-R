@@ -51,3 +51,26 @@ test('un ennemi touché perd de sa barre de vie (docs/238 § 7)', async ({ page 
   await page.keyboard.up('KeyX');
   await expect(view).toHaveAttribute('data-lives', /^\[\["caisse",0\.66/, { timeout: 20_000 });
 });
+
+test('le premier tir et sa marque ne demandent aucun programme de plus (docs/257)', async ({ page }) => {
+  await page.addInitScript(() => {
+    const seen = { linked: 0 };
+    Object.defineProperty(window, '__linked', { value: seen });
+    const gl = WebGL2RenderingContext.prototype;
+    const { linkProgram } = gl;
+    gl.linkProgram = function (program) { if ((this.canvas as HTMLCanvasElement).isConnected) seen.linked++; return linkProgram.call(this, program); };
+  });
+  const linked = () => page.evaluate(() => (window as unknown as { __linked: { linked: number } }).__linked.linked);
+  await openTestRoom(page, fixtureRoom('salles/tir-laser'), { start: 'sandbox' });
+  const view = page.locator(canvas);
+  await expect(view).toHaveAttribute('data-shader-warmup', 'done', { timeout: 60_000 });
+  const before = await linked();
+  await view.focus();
+  await page.keyboard.down('KeyX');
+  await expect(page.locator(sight)).toHaveAttribute('data-laser-sight', 'aiming', { timeout: 20_000 });
+  await page.keyboard.up('KeyX');
+  await hit(page);
+  // The shot has faded, its mark is still drawn.
+  await page.waitForTimeout(1500);
+  expect(await linked()).toBe(before);
+});

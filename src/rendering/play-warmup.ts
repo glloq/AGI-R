@@ -198,7 +198,7 @@ export async function warmPlayPrograms(room: Room, profile: GraphicsProfile, idl
     await stage('precompile');
     const limit = performance.now() + ROBOT_WAIT_MS;
     while (!gone() && guest.domElement.dataset.robotSkin === 'loading' && performance.now() < limit) await wait(100);
-    await view?.loadEffects();
+    await view?.loadEffects(true, world.shoots);
     await idle();
     if (!gone()) await stage('precompile');
     await idle();
