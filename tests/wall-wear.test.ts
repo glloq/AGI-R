@@ -16,10 +16,10 @@ describe('murs moins uniformes (docs/257)', () => {
   it('se lit sur les distances au sol et au plafond, sans image de plus', () => {
     const { vertexShader, fragmentShader } = compiled(new SurfaceLibrary(undefined, 1).material('concrete|0.8'));
     expect(vertexShader.match(/varying float vAgiAlong;/g)).toHaveLength(1);
-    const block = fragmentShader.slice(fragmentShader.indexOf('#ifdef AGI_WALL_WEAR'), fragmentShader.indexOf('agiDrip )'));
+    const block = fragmentShader.slice(fragmentShader.lastIndexOf('#ifdef AGI_WALL_WEAR'), fragmentShader.indexOf('agiDrip )'));
     expect(block).toContain('vAgiFoot');
     expect(block).not.toContain('texture2D');
-    expect(fragmentShader.indexOf('varying vec4 vAgiFoot;')).toBeLessThan(fragmentShader.indexOf('#ifdef AGI_WALL_WEAR'));
+    expect(fragmentShader.indexOf('varying vec4 vAgiFoot;')).toBeLessThan(fragmentShader.lastIndexOf('#ifdef AGI_WALL_WEAR'));
   });
 
   it('coupé en Éco, absent des surfaces qui éclairent', () => {

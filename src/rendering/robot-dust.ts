@@ -7,7 +7,8 @@ import { particlePicture, PICTURE_CELLS } from './particles/picture';
  * - their print on the floor, which fades with the way driven since: standing still, nothing
  *   changes and no picture is drawn;
  * - puffs of dust when it pulls away or brakes, in the air for less than a second.
- * One draw call each, lit by the lamps like the floor.
+ * - sparks where it knocks metal (GRAPHISME-8), out in half a second.
+ * One draw call each; prints and dust are lit by the lamps like the floor, the sparks shine alone.
  */
 
 /** One print every so many metres (at R-01's size), and how many stay: about 7 m of tracks. */
@@ -26,6 +27,20 @@ const PUFF_LIFE = 0.75;
 /** Track speed (m/s, at R-01's size): under `still` it stands, over `fast` a stop raises dust. */
 const PACE = { still: 0.12, fast: 0.55 } as const;
 
+/** Sparks in the air at once; how long one lasts (s), its half-width and the pull on it (m/s²). */
+export const SPARKS = 24;
+const SPARK = { life: 0.45, half: 0.002, pull: -5 } as const;
+
+/** R-01 ran into something: what the world counts and how (`World.bumps`). */
+export interface Knock {
+  readonly count: number;
+  /** What it met rings like metal. */
+  readonly metal: boolean;
+  /** 0.3 grazing … 1 head-on. */
+  readonly strength: number;
+  readonly backward: boolean;
+}
+
 export interface Tracks {
   readonly at: readonly [number, number, number];
   readonly heading: number;
@@ -35,8 +50,10 @@ export interface Tracks {
   readonly onFloor: boolean;
   readonly scale: number;
   readonly seconds: number;
+  readonly knock?: Knock;
 }
 
+interface Spark { born: number; readonly at: T.Vector3; readonly to: T.Vector3 }
 interface Puff { born: number; readonly at: T.Vector3; readonly to: T.Vector3; size: number }
 
 const quads = (count: number) => {
@@ -57,8 +74,13 @@ export class RobotDust {
   private laid = 0;
   private last: { x: number; y: number; z: number } | undefined;
   private wheel = 0;
-  /** Puffs in the last picture. */
+  private readonly glints: T.Mesh<T.BufferGeometry, T.MeshBasicMaterial>;
+  private readonly sparks: Spark[] = Array.from({ length: SPARKS }, () => ({ born: -Infinity, at: new T.Vector3(), to: new T.Vector3() }));
+  private nextSpark = 0;
+  private knocks: number | undefined;
+  /** Puffs in the last picture, and sparks. */
   flying = 0;
+  shining = 0;
 
   constructor() {
     const ground = new T.BufferGeometry();
@@ -79,13 +101,20 @@ export class RobotDust {
     this.cloud = new T.Mesh(air, new T.MeshLambertMaterial({ color: 0x93836a, map: this.picture, vertexColors: true, transparent: true, depthWrite: false }));
     this.cloud.material.name = 'track-dust';
     this.cloud.renderOrder = 2;
-    for (const mesh of [this.prints, this.cloud]) {
+    const fire = new T.BufferGeometry();
+    fire.setAttribute('position', new T.BufferAttribute(new Float32Array(SPARKS * 12), 3).setUsage(T.DynamicDrawUsage));
+    fire.setAttribute('color', new T.BufferAttribute(new Float32Array(SPARKS * 12), 3).setUsage(T.DynamicDrawUsage));
+    fire.setIndex(quads(SPARKS));
+    this.glints = new T.Mesh(fire, new T.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, blending: T.AdditiveBlending, side: T.DoubleSide, toneMapped: false }));
+    this.glints.material.name = 'knock-sparks';
+    this.glints.renderOrder = 3;
+    for (const mesh of [this.prints, this.cloud, this.glints]) {
       mesh.frustumCulled = false;
       mesh.raycast = () => undefined;
       mesh.visible = false;
     }
     this.group.name = 'robot-dust';
-    this.group.add(this.prints, this.cloud);
+    this.group.add(this.prints, this.cloud, this.glints);
   }
 
   /** Follows the tracks; true when something drawn changed. */
@@ -98,7 +127,51 @@ export class RobotDust {
       else if (before >= PACE.fast && pace < PACE.fast) this.burst(tracks, Math.sign(this.wheel));
     }
     this.wheel = tracks.wheel;
-    return this.fly(tracks.seconds, camera) || printed;
+    const { knock } = tracks;
+    if (knock && this.knocks !== undefined && knock.count !== this.knocks && knock.metal) this.strike(tracks, knock);
+    this.knocks = knock?.count;
+    // All three: each has to go on whatever the others do.
+    const dust = this.fly(tracks.seconds, camera), sparks = this.shine(tracks.seconds, camera);
+    return dust || sparks || printed;
+  }
+
+  /** Sparks where its front (or its rear) met the metal, thrown back from it. */
+  private strike({ at, heading, scale, seconds }: Tracks, { strength, backward }: Knock) {
+    const way = backward ? -1 : 1, ahead = [-Math.sin(heading) * way, -Math.cos(heading) * way] as const;
+    for (let k = Math.round(6 + 8 * strength); k > 0; k--) {
+      const spark = this.sparks[this.nextSpark]!, chance = (n: number) => always(this.nextSpark * 5 + n + seconds);
+      this.nextSpark = (this.nextSpark + 1) % SPARKS;
+      const aside = chance(1) - 0.5;
+      spark.born = seconds;
+      spark.at.set(at[0] + (ahead[0] * 0.2 - ahead[1] * aside * 0.24) * scale, at[1] + (0.08 + 0.1 * chance(2)) * scale, at[2] + (ahead[1] * 0.2 + ahead[0] * aside * 0.24) * scale);
+      const back = -(0.3 + 0.9 * chance(3)), spread = aside * 1.8;
+      spark.to.set(ahead[0] * back - ahead[1] * spread, 0.5 + 1.3 * chance(4), ahead[1] * back + ahead[0] * spread).multiplyScalar((0.6 + 0.5 * strength) * scale);
+    }
+  }
+
+  private shine(seconds: number, camera: T.Camera) {
+    const before = this.shining;
+    const { position, color } = this.glints.geometry.attributes as Record<'position' | 'color', T.BufferAttribute>;
+    const [head, tail, side] = [new T.Vector3(), new T.Vector3(), new T.Vector3()];
+    const where = (spark: Spark, age: number, out: T.Vector3) => out.copy(spark.at).addScaledVector(spark.to, age).setY(spark.at.y + spark.to.y * age + SPARK.pull * age * age / 2);
+    this.shining = 0;
+    for (const spark of this.sparks) {
+      const age = seconds - spark.born;
+      if (!(age >= 0 && age < SPARK.life)) continue;
+      where(spark, age, head);
+      where(spark, Math.max(0, age - 0.025), tail);
+      side.subVectors(head, tail).cross(tail.clone().sub(camera.position)).normalize().multiplyScalar(SPARK.half * (1 + head.distanceTo(camera.position) * 0.4));
+      const first = this.shining++ * 4, heat = 1 - age / SPARK.life;
+      [[tail, -1], [tail, 1], [head, 1], [head, -1]].forEach(([end, way], corner) => {
+        const from = end as T.Vector3, glow = (corner > 1 ? 1 : 0.2) * heat;
+        position.setXYZ(first + corner, from.x + side.x * (way as number), from.y + side.y * (way as number), from.z + side.z * (way as number));
+        color.setXYZ(first + corner, glow, glow * (0.35 + 0.5 * heat), glow * 0.35 * heat);
+      });
+    }
+    this.glints.visible = this.shining > 0;
+    this.glints.geometry.setDrawRange(0, this.shining * 6);
+    if (this.shining) position.needsUpdate = color.needsUpdate = true;
+    return this.shining > 0 || before > 0;
   }
 
   /** A puff at each track, towards `way` along the heading. */
@@ -180,16 +253,16 @@ export class RobotDust {
 
   /** Nothing of it (Éco, another level). */
   clear() {
-    this.laid = this.flying = 0;
+    this.laid = this.flying = this.shining = 0;
     this.last = undefined;
-    this.prints.visible = this.cloud.visible = false;
-    for (const puff of this.puffs) puff.born = -Infinity;
+    this.prints.visible = this.cloud.visible = this.glints.visible = false;
+    for (const piece of [...this.puffs, ...this.sparks]) piece.born = -Infinity;
   }
 
   dispose() {
     this.group.removeFromParent();
     this.picture.dispose();
-    for (const mesh of [this.prints, this.cloud]) {
+    for (const mesh of [this.prints, this.cloud, this.glints]) {
       mesh.geometry.dispose();
       mesh.material.dispose();
     }

@@ -9,6 +9,7 @@ import { ACTIVE_GLOW, blinkOn, blinkPhase, blinks, nightGlow } from '../content/
 import { BOOT_SLICE_MS, bootPacing, nextPaint, sliceGap } from '../loading/browser';
 import { castsShadow, drawnInPlay, emissiveMechanisms, glbIndicator, isStatic, KitLibrary, markStanding, receivesShadow, STATIC_ZONE, TURNING_PART, type Indicator } from './kit/scene';
 import { fixedPosters } from '../content/static-entity';
+import { entityFamily } from '../content/material-sounds';
 import { behindDoors } from '../content/cabinet-doors';
 import type { ParticleJet } from '../content/particles';
 import type { RoomParticles } from './particles/room';
@@ -1912,6 +1913,12 @@ export class View {
     this.lifeBars?.update(this.still ? [] : this.livesOf(world), this.camera);
     if (this.laserShow) this.laserShow.update(shots ?? [], this.laserTicks, this.camera, look.laser, this.rig.headSide, this.robot.visible && this.placeholder.visible);
     else if (look.laser !== undefined || shots?.length || world.slimes?.armed) void this.loadLaser();
+    // What moves (a door, a character) takes no mark: it would stay in the air behind it.
+    if (this.profile === 'eco') this.laserShow?.burns.mesh.removeFromParent();
+    else if (shots) this.laserShow?.burns.update(shots, world.seconds, id => {
+      const entity = world.room.entities.find(item => item.id === id);
+      return entity && !entity.mechanism && !entity.tilt && !entity.angle && staysPut(entity) && !this.animated.has(id) ? entity : undefined;
+    });
     const fov = shot ? shot.fov : zoom;
     // Folded, the eye comes within 3 cm of a wall (a duct): what is that near is drawn too, or the
     // view opens through the wall. Measured to the corners of a 21:9 picture.
@@ -3421,7 +3428,9 @@ export class View {
   blinkKey(world: World) {
     // The LED behind the head blinks while the lamp overheated (lot ROBOT): two frames a second.
     const overheat = world.body.overheated && this.blinks ? `h${blinkPhase(world.seconds)}` : world.body.overheated ? 'h' : '';
-    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '');
+    return (this.blinks && world.countingDown ? blinkPhase(world.seconds) : '') + overheat + (this.living?.inSight ? `l${Math.floor(world.seconds * 2)}` : '')
+      // The marks of the laser cool, then fade: four pictures a second until they are gone.
+      + (this.laserShow?.burns.mesh.visible ? `b${Math.floor(world.seconds * 4)}` : '');
   }
 
   /** What a flat screen or a projector shows now: an AI's face, its pictures, its animation, its scores. */
@@ -3618,7 +3627,7 @@ export class View {
     const under = world.groundEntity;
     const onFloor = !world.airborne && !world.sinking && this.robot.visible && (under ? under.structure !== undefined && !under.mechanism : Math.abs(world.player[1]) < 0.01);
     const [x, y, z] = world.player;
-    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds }, this.camera)) this.changes++;
+    if (this.robotDust.update({ at: [x!, y!, z!], heading: world.heading, wheel, onFloor, scale, seconds: world.seconds, knock: { count: world.bumps, metal: /metal|grate/.test(entityFamily(world.bumpedEntity)), strength: world.bumpStrength, backward: world.bumpedBackward } }, this.camera)) this.changes++;
   }
 
   private async addBeam() {

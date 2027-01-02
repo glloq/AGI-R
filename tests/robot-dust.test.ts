@@ -1,6 +1,6 @@
 import { PerspectiveCamera } from 'three';
 import { describe, expect, it } from 'vitest';
-import { PUFFS, RobotDust, type Tracks } from '../src/rendering/robot-dust';
+import { PUFFS, RobotDust, SPARKS, type Tracks } from '../src/rendering/robot-dust';
 
 const camera = new PerspectiveCamera();
 const stand: Tracks = { at: [0, 0, 0], heading: 0, wheel: 0, onFloor: true, scale: 1, seconds: 0 };
@@ -59,5 +59,24 @@ describe('traces et poussière des chenilles (docs/257)', () => {
     dust.update({ ...stand, seconds: 8 }, camera);
     expect(dust.flying).toBe(0);
     dust.dispose();
+  });
+
+  it('des étincelles contre le métal seulement, une fois par choc', () => {
+    const dust = new RobotDust();
+    const knock = (count: number, metal: boolean) => ({ count, metal, strength: 1, backward: false });
+    // Les chocs d'avant son arrivée ne comptent pas.
+    dust.update({ ...stand, knock: knock(3, true) }, camera);
+    expect(dust.shining).toBe(0);
+    dust.update({ ...stand, seconds: 1, knock: knock(4, false) }, camera);
+    expect(dust.shining).toBe(0);
+    expect(dust.update({ ...stand, seconds: 2, knock: knock(5, true) }, camera)).toBe(true);
+    const many = dust.shining;
+    expect(many).toBeGreaterThan(6);
+    dust.update({ ...stand, seconds: 2.1, knock: knock(5, true) }, camera);
+    expect(dust.shining).toBe(many);
+    for (let k = 6; k < 20; k++) dust.update({ ...stand, seconds: 2.1 + k / 1000, knock: knock(k, true) }, camera);
+    expect(dust.shining).toBeLessThanOrEqual(SPARKS);
+    dust.update({ ...stand, seconds: 4, knock: knock(19, true) }, camera);
+    expect(dust.update({ ...stand, seconds: 5, knock: knock(19, true) }, camera)).toBe(false);
   });
 });

@@ -95,7 +95,110 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
+/** Burns at once, how long one stays (s), how long it glows, its radius (m). */
+export const BURN = { most: 12, stays: 12, glows: 1.2, radius: 0.06 } as const;
+
+const BURN_VERTEX = /* glsl */ `
+attribute vec3 agiBurn;
+varying vec3 vAgiBurn;
+void main() {
+  vAgiBurn = agiBurn;
+  gl_Position = projectionMatrix * viewMatrix * vec4(position, 1.0);
+}`;
+
+/** `agiBurn`: across, up (-1 to 1), and when it was made. Soot, uneven at its edge, and embers that cool. */
+const BURN_FRAGMENT = /* glsl */ `
+uniform float agiNow;
+varying vec3 vAgiBurn;
+void main() {
+  float age = agiNow - vAgiBurn.z;
+  float turn = atan(vAgiBurn.y, vAgiBurn.x);
+  float away = length(vAgiBurn.xy) * (1.0 + 0.12 * sin(turn * 5.0 + vAgiBurn.z * 7.0) + 0.07 * sin(turn * 11.0));
+  float left = 1.0 - clamp(age / ${BURN.stays.toFixed(1)}, 0.0, 1.0);
+  float soot = smoothstep(1.0, 0.25, away) * 0.85 * min(1.0, left * 1.6);
+  float ember = smoothstep(0.55, 0.0, away) * (1.0 - clamp(age / ${BURN.glows.toFixed(1)}, 0.0, 1.0));
+  if (soot < 0.01) discard;
+  gl_FragColor = vec4(mix(vec3(0.008, 0.007, 0.006), vec3(1.0, 0.28, 0.04), ember), soot);
+  #include <colorspace_fragment>
+}`;
+
+/** What a shot can burn: a box of the room that stays where it is. */
+export type Burnable = { readonly position: readonly number[]; readonly size: readonly number[] } | undefined;
+
+/** The side of a box a point lies on: its axis and way. Undefined inside or off it (a shape that is no box). */
+export function sideOf(at: readonly number[], { position, size }: NonNullable<Burnable>) {
+  let axis = 0, near = Infinity;
+  for (let k = 0; k < 3; k++) {
+    const gap = Math.abs(Math.abs(at[k]! - position[k]!) - size[k]! / 2);
+    if (gap < near) [axis, near] = [k, gap];
+  }
+  return near > 0.02 ? undefined : { axis, way: Math.sign(at[axis]! - position[axis]!) || 1 };
+}
+
+/** The marks the shots leave where they stop (GRAPHISME-8, docs/257): one draw, gone after a while. */
+class Burns {
+  readonly mesh: T.Mesh<T.BufferGeometry, T.ShaderMaterial>;
+  private made = 0;
+  private seen = 0;
+  private lastAt = -Infinity;
+
+  constructor() {
+    const geometry = new T.BufferGeometry();
+    for (const name of ['position', 'agiBurn']) geometry.setAttribute(name, new T.BufferAttribute(new Float32Array(BURN.most * 12), 3).setUsage(T.DynamicDrawUsage));
+    geometry.setIndex(Array.from({ length: BURN.most }, (_, quad) => [0, 1, 2, 0, 2, 3].map(corner => quad * 4 + corner)).flat());
+    this.mesh = new T.Mesh(geometry, new T.ShaderMaterial({
+      vertexShader: BURN_VERTEX, fragmentShader: BURN_FRAGMENT, uniforms: { agiNow: { value: 0 } }, transparent: true, depthWrite: false, side: T.DoubleSide, fog: false, toneMapped: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -3,
+    }));
+    this.mesh.name = this.mesh.material.name = 'laser-burns';
+    this.mesh.frustumCulled = this.mesh.visible = false;
+    this.mesh.renderOrder = 1;
+    this.mesh.raycast = () => undefined;
+  }
+
+  update(shots: readonly LaserShot[], seconds: number, burnable: (id: string) => Burnable) {
+    for (const shot of shots) {
+      if (shot.id <= this.seen) continue;
+      this.seen = shot.id;
+      for (const { at, entity } of shot.ends) {
+        const box = entity === undefined ? undefined : burnable(entity), side = box && sideOf(at, box);
+        if (side) this.burn(at, side, seconds);
+      }
+    }
+    this.mesh.material.uniforms.agiNow!.value = seconds;
+    this.mesh.visible = this.cooling(seconds);
+  }
+
+  /** One of them still fades. */
+  cooling(seconds: number) {
+    return seconds - this.lastAt < BURN.stays;
+  }
+
+  private burn(at: readonly number[], { axis, way }: { axis: number; way: number }, seconds: number) {
+    const slot = this.made++ % BURN.most, { position, agiBurn } = this.mesh.geometry.attributes as Record<'position' | 'agiBurn', T.BufferAttribute>;
+    const [u, v] = [(axis + 1) % 3, (axis + 2) % 3];
+    [[-1, -1], [1, -1], [1, 1], [-1, 1]].forEach(([x, y], corner) => {
+      const point = [...at];
+      point[axis]! += way * 0.003;
+      point[u]! += x! * BURN.radius;
+      point[v]! += y! * BURN.radius;
+      position.setXYZ(slot * 4 + corner, point[0]!, point[1]!, point[2]!);
+      agiBurn.setXYZ(slot * 4 + corner, x!, y!, seconds);
+    });
+    position.needsUpdate = agiBurn.needsUpdate = true;
+    this.mesh.geometry.setDrawRange(0, Math.min(this.made, BURN.most) * 6);
+    this.lastAt = seconds;
+  }
+
+  dispose() {
+    this.mesh.removeFromParent();
+    this.mesh.geometry.dispose();
+    this.mesh.material.dispose();
+  }
+}
+
 export class LaserShow {
+  readonly burns = new Burns();
   private readonly hatch = new Hatch();
   private head: T.Object3D | undefined;
   private readonly geometry = new T.BufferGeometry();
@@ -121,7 +224,7 @@ export class LaserShow {
     this.rays.renderOrder = 3;
     this.rays.raycast = () => undefined;
     this.rays.visible = false;
-    scene.add(this.rays);
+    scene.add(this.rays, this.burns.mesh);
   }
 
   /**
@@ -219,6 +322,7 @@ export class LaserShow {
 
   dispose() {
     this.hatch.dispose();
+    this.burns.dispose();
     this.rays.removeFromParent();
     this.geometry.dispose();
     (this.rays.material as T.Material).dispose();
