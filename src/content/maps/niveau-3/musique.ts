@@ -2,6 +2,7 @@ import { piece } from '../../demos/demo-kit';
 import type { Music } from '../../music';
 import type { Entity, Room } from '../../room';
 import { QUART_DE_NUIT } from '../complexe/quart-de-nuit';
+import { MUSIC_GAIN } from '../niveau-1/commun';
 
 /** The objectives achieved at which each track comes in: the power (1), CLERK's duct (2), the ventilation (3), the servers (4). */
 const ENTERS: Readonly<Record<string, number>> = { Clavinet: 1, Percussions: 2, Basse: 3, 'Cuivre feutré': 4 };
@@ -17,5 +18,5 @@ const SPEAKERS = [
   ['guichet', 'du guichet', [-6.8, 2.4, -12.3], 12, 0], ['aeration', 'de l’aération', [-15.85, 3.3, -2.6], 18, 1], ['serveurs', 'des serveurs', [-15.85, 3.1, 4.6], 18, 1],
 ] as const;
 export const nightSpeakers = (structure: Room): Entity[] => SPEAKERS.map(([id, where, position, soundReach, turns]) => piece(structure, 'speaker', `musique-${id}`, `Haut-parleur ${where}`, [position[0], position[2]],
-  { position: [...position], soundReach, mechanism: { type: 'speaker', message: '♪ (quart de nuit) ♪', tones: '', seconds: 4, music: NIGHT } }, turns));
+  { position: [...position], soundReach, soundGain: MUSIC_GAIN, mechanism: { type: 'speaker', message: '♪ (quart de nuit) ♪', tones: '', seconds: 4, music: NIGHT } }, turns));
 export const nightLinks = SPEAKERS.map(([id]) => ({ from: 'secteur', to: `musique-${id}`, input: 'in' as const }));

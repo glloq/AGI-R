@@ -15,7 +15,7 @@ import { surfacePresetPicker } from './surface-preset-picker';
 import { skirtingFields, skirtingText } from './skirting-fields';
 import { floorZoneFields, floorZoneText } from './floor-zone-fields';
 import { wallBaseFields, wallBaseText } from './wall-base-fields';
-import { wallCard, type WallScope } from './wall-card';
+import { ownWallsNote, wallCard, type WallScope } from './wall-card';
 import { panAt, panRooms } from '../content/wall-pans';
 import { movePileWall } from '../content/room-pile';
 import type { Face } from '../content/surface-materials';
@@ -1203,7 +1203,10 @@ export function mountObjectPanel(container: HTMLElement, editor: Editor, actions
         const custom = { ...item, [at]: next };
         delete custom.theme;
         return custom;
-      }) }), done), { room: () => editor.document })];
+      }) }), done), { room: () => editor.document }), ...(at === 'walls' ? ownWallsNote(target, (make, said) => {
+        commitPlan(current => ({ ...current, rooms: current.rooms.map(item => item.id === target.id ? make(item) : item) }), said);
+        void render(true);
+      }) : [])];
     };
     /** The skirting boards of a room (PLINTHES-1), one line until opened; open when they are what was clicked. */
     const skirtingOf = (target: FloorPlanRoom) => {

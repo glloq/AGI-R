@@ -17,6 +17,7 @@ import { skirtingFields, skirtingText } from './skirting-fields';
 import { floorZoneFields, floorZoneText } from './floor-zone-fields';
 import { wallBaseFields, wallBaseText } from './wall-base-fields';
 import { mountFurnish } from './furnish-fields';
+import { ownWallsNote } from './wall-card';
 import { el } from './dom';
 
 type PlanRoom = FloorPlan['rooms'][number];
@@ -110,7 +111,7 @@ export function mountRoomCard(host: RoomCardHost) {
     const parts: [string, string, boolean, (Node | string)[]][] = [
       ['style', `Style : ${room.theme ? ROOM_THEMES[room.theme].label : 'personnalisé'}`, true, [themes]],
       ['furnish', 'Meubler', false, [furnish.fields(id)]],
-      ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), el('b', {}, 'Plafond'), picker('ceiling')]],
+      ['surfaces', 'Revêtements', false, [el('b', {}, 'Sol'), picker('floor'), el('b', {}, 'Murs'), picker('walls'), ...ownWallsNote(room, (make, done) => host.edit(sp => patchRoom(sp, id, make), `${done}.`)), el('b', {}, 'Plafond'), picker('ceiling')]],
       ['light', `Lumière : ${roomAmbienceText(room).toLowerCase()}`, false, [el('b', {}, 'Ambiance'), mode, el('b', {}, 'Lampes du plafond'), lamps]],
       ['skirting', `Plinthes : ${skirtingText(room)}`, false, [skirting]],
       ['wall-base', `Bas de mur : ${wallBaseText(room)}`, false, [wallBase]],

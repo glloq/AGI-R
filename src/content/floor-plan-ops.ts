@@ -213,11 +213,11 @@ export function splitByWall(input: FloorPlanInput, points: readonly Point[]): { 
   const sorted = [...pieces].sort((a, b) => b.reduce((sum, item) => sum + area(item), 0) - a.reduce((sum, item) => sum + area(item), 0));
   const ids: string[] = [room.id];
   const result = attempt(() => {
-    const rooms: PlanRoom[] = [withRects(room, sorted[0]!)];
+    const rooms: PlanRoom[] = [withRects(room, sorted[0]!, true)];
     sorted.slice(1).forEach(piece => {
       const id = nextId('piece', [...plan.rooms, ...rooms]);
       ids.push(id);
-      rooms.push(withRects({ ...room, id, label: neutralLabel([...plan.rooms, ...rooms]) }, piece));
+      rooms.push(withRects({ ...room, id, label: neutralLabel([...plan.rooms, ...rooms]) }, piece, true));
     });
     // What of the interior walls now stands between two rooms becomes their wall: it goes.
     const pieceAt = (x: number, z: number) => sorted.findIndex(piece => piece.some(rect => contains(rect, x, z)));
@@ -292,8 +292,8 @@ export function splitRoom(input: FloorPlanInput, roomId: string, axis: 'x' | 'z'
   const [low, high] = cut(roomRects(room), axis, at);
   if (!low.length || !high.length || narrowest([...low, ...high]) < 1 - EPS) throw new Error('Chaque partie doit faire au moins 1 m.');
   const id = nextId(roomId.replace(/-\d+$/, '') || 'piece', plan.rooms);
-  const first = withRects(room, low);
-  const second = withRects({ ...room, id, label: neutralLabel(plan.rooms) }, high);
+  const first = withRects(room, low, true);
+  const second = withRects({ ...room, id, label: neutralLabel(plan.rooms) }, high, true);
   return floorPlanSchema.parse({ ...plan, rooms: plan.rooms.flatMap(item => item.id === roomId ? [first, second] : [item]) });
 }
 
@@ -308,7 +308,7 @@ export function mergeRooms(input: FloorPlanInput, a: string, b: string): FloorPl
   if (!first || !second) throw new Error('Pièce introuvable.');
   if (!roomRects(first).some(item => roomRects(second).some(other => touching(item, other)))) throw new Error(`« ${first.label} » et « ${second.label} » ne se touchent pas : le mur reste.`);
   const between = new Set(planSegments(plan).filter(item => item.door && ((item.before === first && item.after === second) || (item.before === second && item.after === first))).map(item => item.door!.id));
-  const merged = withRects(first, [...roomRects(first), ...roomRects(second)]);
+  const merged = withRects(first, [...roomRects(first), ...roomRects(second)], true);
   return floorPlanSchema.parse({
     ...plan,
     rooms: plan.rooms.filter(item => item.id !== b).map(item => item.id === a ? merged : item),

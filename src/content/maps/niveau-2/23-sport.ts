@@ -7,7 +7,7 @@ import { piece, turnGroup, turnOff, turnOn } from '../../demos/demo-kit';
 import type { Entity } from '../../room';
 import { pushPreset } from '../../push-presets';
 import { newGate } from '../../wall-gates';
-import { add as plus, call, first, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
+import { add as plus, call, first, MUSIC_GAIN, painted, poster, set, sign, wait, when, zia, zone, type NiveauPart, type Step } from '../niveau-1/commun';
 import { COURSE_MUSIC } from './musique-course';
 import { box, COURSE_LIMITS, INK, lowWall, NAVY, PAPER, YELLOW } from './commun';
 
@@ -191,7 +191,7 @@ export default {
     const barrier = (id: string, label: string, x: number, z: number) => put('kit:site-barrier', id, label, [x, z], { size: [0.3, 0.8, 0.9], position: [x, 0.4, z], colliders: undefined }, 1);
     HURDLES.forEach(([x, side], k) => barrier(`haie-${k + 1}`, `Haie ${k + 1}`, x, side === 'n' ? 16.52 : 17.48));
     // Its music follows the race (greg, 2027-01-01).
-    add(piece(structure, 'speaker', 'musique-course', 'Haut-parleur du gymnase', [12, 14.15], { position: [12, 3.05, 14.15], soundReach: 30, mechanism: { type: 'speaker', message: '♪ (musique de course) ♪', tones: '', seconds: 4, music: COURSE_MUSIC } }));
+    add(piece(structure, 'speaker', 'musique-course', 'Haut-parleur du gymnase', [12, 14.15], { position: [12, 3.05, 14.15], soundReach: 30, soundGain: MUSIC_GAIN, mechanism: { type: 'speaker', message: '♪ (musique de course) ♪', tones: '', seconds: 4, music: COURSE_MUSIC } }));
     // ---- Around: what a gymnasium needs, and what R-01 does not.
     put('capsule-station', 'recharge-sport', 'Station de recharge', [0.6, 15], {}, 1);
     put('kit:diagnostic-station', 'terminal-sport', 'Terminal du médecin du sport', [0.42, 17], {}, 1);
